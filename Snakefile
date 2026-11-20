@@ -55,6 +55,10 @@ rule all:
         # Reverse permutation null for Balesdent only: fm_obs shuffled, turnover kept (rule permute_fm)
         "results/04_calibration_exports/powerlaw_calibration_results_permuted_fm_balesdent.csv",
         "results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent.csv",
+        # Layer calibration exports, real data and profile-swap nulls (rule export_calibration_results_depth_resolved)
+        "results/04_calibration_exports/lognormal_calibration_results_balesdent_depth_resolved.csv",
+        expand("results/04_calibration_exports/lognormal_calibration_results_permuted_{shuffled}_balesdent_depth_resolved.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
         # Layer predictions for the profile-swap nulls (rule permute_depth_resolved)
         expand("results/04_model_predictions/depth_resolved/lognormal_model_predictions_permuted_{shuffled}.csv",
                shuffled=DEPTH_RESOLVED_SHUFFLES),
@@ -410,6 +414,21 @@ rule export_calibration_results_israd:
         "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_israd.csv",
     shell:
         "python notebooks/04_export_calibration_results.py --dataset israd"
+
+# Export the lognormal layer calibrations (the only model fit to layers), for the real data and the
+# profile-swap nulls of rule permute_depth_resolved, with each layer's identifiers and 13C observations
+rule export_calibration_results_depth_resolved:
+    input:
+        "results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results.csv",
+        expand("results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_{shuffled}.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
+        "notebooks/04_export_calibration_results.py",
+    output:
+        "results/04_calibration_exports/lognormal_calibration_results_balesdent_depth_resolved.csv",
+        expand("results/04_calibration_exports/lognormal_calibration_results_permuted_{shuffled}_balesdent_depth_resolved.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
+    shell:
+        "python notebooks/04_export_calibration_results.py --dataset balesdent_depth_resolved"
 
 # Step 03a: Calibrate power law models
 rule calibrate_powerlaw:

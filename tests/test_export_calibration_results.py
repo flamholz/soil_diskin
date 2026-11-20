@@ -124,3 +124,38 @@ def test_exports_israd_calibrations_with_identifiers(tmp_path):
     assert out.turnover.tolist() == [20., 10.]
     # fm_obs, and so A_r, stay with the profile.
     np.testing.assert_allclose(out.A_r, -np.log([.9, 1.1]) / LAMBDA_14C)
+
+
+def test_exports_layer_calibrations_and_profile_swap_nulls(tmp_path):
+    main_depth_resolved = runpy.run_path(str(SCRIPT))['main_depth_resolved']
+    real = pd.DataFrame({'profile_id': ['007', '007', 'b'], 'layer': [0, 1, 0], 'latitude': [10., 10., 20.],
+                         'longitude': [-1., -1., -2.], 'z_top_cm': [0., 10., 0.], 'z_bottom_cm': [10., 30., 20.],
+                         'land_use': ['CROP', 'CROP', 'FOREST'], 'stock_kg_m2': 2.,
+                         'turnover': [10., 50., np.nan], 'fm_obs': [1.05, .9, np.nan],
+                         'fnew_obs': [.4, .2, .3], 'Duration_labeling': [20., 20., 35.],
+                         'mu': [-1., -3., np.nan], 'sigma': [1., 1.5, np.nan], 'model_T': [10., 50., np.nan],
+                         'model_A': [100., 200., np.nan], 'model_fm': 1.,
+                         'calibration_status': ['calibrated', 'calibrated', 'invalid_input']})
+    # Both observations swapped between the two profiles, each with its own donor.
+    both = real.assign(replicate=0, layer_index=[0, 1, 2], turnover_original=real.turnover,
+                       turnover_donor_profile_id=['b', 'b', '007'], turnover=[np.nan, np.nan, 20.],
+                       fm_obs_original=real.fm_obs, fm_donor_profile_id=['007', '007', 'b'])
+    real.to_csv(tmp_path/'lognormal_model_optimization_results.csv', index=False)
+    both.to_csv(tmp_path/'lognormal_model_optimization_results_permuted_turnover_fm.csv', index=False)
+
+    main_depth_resolved(tmp_path, tmp_path/'out', suffixes=['', '_permuted_turnover_fm'])
+
+    identifiers = ['profile_id', 'layer', 'latitude', 'longitude', 'z_top_cm', 'z_bottom_cm', 'land_use']
+    fits = ['A_r', 'fnew_obs', 'labeling_duration', 'mu', 'sigma', 'model_T', 'model_A', 'calibration_status']
+    out = pd.read_csv(tmp_path/'out'/'lognormal_calibration_results_balesdent_depth_resolved.csv',
+                      dtype={'profile_id': str})
+    assert list(out.columns) == ['source_row', *identifiers, 'turnover', 'fm_obs', *fits]
+    assert out.profile_id.tolist() == ['007', '007', 'b']  # Read as text, keeping leading zeros.
+    assert out.fnew_obs.tolist() == [.4, .2, .3] and out.labeling_duration.tolist() == [20., 20., 35.]
+    out = pd.read_csv(tmp_path/'out'/'lognormal_calibration_results_permuted_turnover_fm_balesdent_depth_resolved.csv',
+                      dtype={'profile_id': str, 'turnover_donor_profile_id': str, 'fm_donor_profile_id': str})
+    assert list(out.columns) == ['replicate', 'source_row', *identifiers, 'turnover', 'turnover_original',
+                                 'fm_obs', 'fm_obs_original', 'turnover_donor_profile_id',
+                                 'fm_donor_profile_id', *fits]
+    assert out.turnover_donor_profile_id.tolist() == ['b', 'b', '007']
+    assert out.calibration_status.tolist() == ['calibrated', 'calibrated', 'invalid_input']
