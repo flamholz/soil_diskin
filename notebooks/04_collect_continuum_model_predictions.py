@@ -170,6 +170,20 @@ def main():
         output.parent.mkdir(parents=True, exist_ok=True)
         result.to_csv(output, index=False)
 
+    #%% Lognormal layer fits to the profile-swap nulls (02d_permute_layer_profiles.py)
+
+    # One row per (replicate, layer); each row carries its layer's labeling duration and fnew_obs.
+    # Turnover, fm or both (independent donors) swapped between profiles.
+    for suffix in ['_permuted_turnover', '_permuted_fm', '_permuted_turnover_fm']:
+        source = Path(f'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results{suffix}.csv')
+        if not source.exists():
+            continue  # Layer calibration is optional in the bulk pipeline.
+        params = pd.read_csv(source, dtype={'profile_id': str, 'turnover_donor_profile_id': str,
+                                            'fm_donor_profile_id': str})
+        result = generate_predictions(LognormalDisKin, params, ['mu', 'sigma'], params)
+        result.to_csv(f'results/04_model_predictions/depth_resolved/lognormal_model_predictions{suffix}.csv',
+                      index=False)
+
 
 if __name__ == '__main__':
     main()

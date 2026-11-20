@@ -18,6 +18,8 @@ ISRAD_COMMIT = "2cf05252bd12b7afd1bcf5d9ab15213fcd0d851b"
 ISRAD_URL = f"https://github.com/International-Soil-Radiocarbon-Database/ISRaD/raw/{ISRAD_COMMIT}/ISRaD_data_files/database/ISRaD_database_files.zip"
 ISRAD_SHA256 = "d37558b9aeded060619a80763cc9a29c7f15717a2aba20b434ffcca4d0a45df1"
 ISRAD_LAYERS = "data/ISRaD/ISRaD_data_flat_layer_v 2.9.9.2025-08-14.csv"  # in the pinned zip
+# Depth-resolved permutation nulls (rule permute_depth_resolved): file suffix -> columns 02d shuffles
+DEPTH_RESOLVED_SHUFFLES = {"turnover": "turnover", "fm": "fm_obs", "turnover_fm": "turnover fm_obs"}
 
 
 def verify_checksum(path, expected, algorithm="md5"):
@@ -53,6 +55,9 @@ rule all:
         # Reverse permutation null for Balesdent only: fm_obs shuffled, turnover kept (rule permute_fm)
         "results/04_calibration_exports/powerlaw_calibration_results_permuted_fm_balesdent.csv",
         "results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent.csv",
+        # Layer predictions for the profile-swap nulls (rule permute_depth_resolved)
+        expand("results/04_model_predictions/depth_resolved/lognormal_model_predictions_permuted_{shuffled}.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
         # ISRaD bulk profiles, their calibrations with the permuted-turnover null, and exports (also the `israd` target)
         "results/israd/israd_turnover.csv",
         "results/03_calibrate_models/israd/powerlaw_model_optimization_results.csv",
@@ -248,6 +253,29 @@ rule turnover_14C_layered:
         meta="results/all_sites_14C_turnover_depth_resolved.json",
     shell:
         "python notebooks/02c_get_layer_turnover_14C.py -i {input.layers:q} -o {output.csv:q} --shi {input.shi:q} --npp {input.npp:q}"
+
+# Step 02d: Permutation nulls for the layers -- whole profiles of turnover ({shuffled} = turnover),
+# radiocarbon (fm), or both with independent donors (turnover_fm) swapped between Balesdent profiles,
+# each layer keeping its own 13C labeling observations and whatever was not shuffled. Shuffling
+# single layers would mostly test the depth trends; swapping profiles keeps them. Profiles report
+# different layer bounds, so donor values are recomputed over each recipient layer: turnover from the
+# donor's stock (even within its layers) and input, fm from the Shi map at the donor's location.
+# Same replicates and seed as the bulk nulls.
+rule permute_depth_resolved:
+    input:
+        layers="results/all_sites_14C_turnover_depth_resolved.csv",
+        shi="data/shi_2020/global_delta_14C.nc",
+        config="config.yaml",
+        code=["notebooks/02d_permute_layer_profiles.py", "soil_diskin/site_inputs.py"],
+    output:
+        "results/all_sites_14C_turnover_depth_resolved_permuted_{shuffled}.csv"
+    wildcard_constraints:
+        shuffled="|".join(DEPTH_RESOLVED_SHUFFLES)
+    params:
+        columns=lambda wildcards: DEPTH_RESOLVED_SHUFFLES[wildcards.shuffled]
+    shell:
+        "python notebooks/02d_permute_layer_profiles.py --input {input.layers:q} --output {output:q} "
+        "--shi {input.shi:q} --config {input.config:q} --shuffle {params.columns}"
 
 # ISRaD: pseudo-bulk 0-100 cm profiles with radiocarbon, NPP and turnover times, the
 # ISRaD counterpart of steps 01-02, their calibrations and exports. Part of `all`; `snakemake
@@ -484,6 +512,25 @@ rule run_layered_lognormal_calibration_python:
             --output-dir results/03_calibrate_models/depth_resolved --n-jobs {threads}
         """
 
+# Layer fits to the profile-swap nulls (rule permute_depth_resolved), one row per (replicate, layer)
+rule run_layered_lognormal_calibration_permuted:
+    input:
+        sites="results/all_sites_14C_turnover_depth_resolved_permuted_{shuffled}.csv",
+        atm="data/14C_atm_annot.csv",
+        code=["notebooks/03b_lognormal_calibration.py", "soil_diskin/calibration.py",
+              "soil_diskin/continuum_models.py", "soil_diskin/radiocarbon_utils.py"],
+    output:
+        "results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_{shuffled}.csv",
+    wildcard_constraints:
+        shuffled="|".join(DEPTH_RESOLVED_SHUFFLES)
+    threads: workflow.cores
+    shell:
+        """
+        python notebooks/03b_lognormal_calibration.py --input {input.sites:q} \
+            --output-dir results/03_calibrate_models/depth_resolved \
+            --output-name lognormal_model_optimization_results_permuted_{wildcards.shuffled}.csv --n-jobs {threads}
+        """
+
 rule run_lognormal_calibration_permuted_turnover:
     input:
         sites="results/all_sites_14C_turnover_permuted_turnover.csv",
@@ -581,6 +628,8 @@ rule continuum_model_predictions:
         "results/03_calibrate_models/weibull_model_optimization_results.csv",
         "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_turnover.csv",
         "results/03_calibrate_models/lognormal_model_optimization_results_permuted_turnover.csv",
+        expand("results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_{shuffled}.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
     output:
         "results/04_model_predictions/weibull_model_predictions.csv",
         "results/04_model_predictions/power_law_model_predictions.csv",
@@ -592,6 +641,8 @@ rule continuum_model_predictions:
         "results/04_model_predictions/soft_cutoff_power_law_model_predictions_alpha_sweep.csv",
         "results/04_model_predictions/power_law_model_predictions_permuted_turnover.csv",
         "results/04_model_predictions/lognormal_model_predictions_permuted_turnover.csv",
+        expand("results/04_model_predictions/depth_resolved/lognormal_model_predictions_permuted_{shuffled}.csv",
+               shuffled=DEPTH_RESOLVED_SHUFFLES),
     script:
         "notebooks/04_collect_continuum_model_predictions.py"
 
