@@ -43,7 +43,7 @@ import pandas as pd
 import yaml
 
 INPUT_PATH = 'results/all_sites_14C_turnover.csv'
-OUTPUT_PATH = 'results/all_sites_14C_turnover_permuted.csv'
+OUTPUT_PATH = 'results/all_sites_14C_turnover_permuted_turnover.csv'
 
 
 def permute(sites, replicates, seed, column='turnover', include=None):

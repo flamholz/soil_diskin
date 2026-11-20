@@ -142,9 +142,9 @@ def main():
     for model_class, param_names, model_name, prediction_name in [
             (PowerLawDisKin, ['t_min', 't_max'], 'powerlaw', 'power_law'),
             (LognormalDisKin, ['mu', 'sigma'], 'lognormal', 'lognormal')]:
-        params = pd.read_csv(f'results/03_calibrate_models/{model_name}_model_optimization_results_permuted.csv')
+        params = pd.read_csv(f'results/03_calibrate_models/{model_name}_model_optimization_results_permuted_turnover.csv')
         result = generate_sweep_predictions(model_class, params, param_names, site_data, by='replicate')
-        result.to_csv(f'results/04_model_predictions/{prediction_name}_model_predictions_permuted.csv', index=False)
+        result.to_csv(f'results/04_model_predictions/{prediction_name}_model_predictions_permuted_turnover.csv', index=False)
 
     #%% Weibull / hockey-stick model
     fname = 'weibull_model_optimization_results.csv'

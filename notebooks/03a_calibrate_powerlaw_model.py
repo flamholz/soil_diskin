@@ -12,7 +12,7 @@ observations, and for the permutation null its replicate, site_index and
 turnover_original), as 03b_lognormal_calibration.py does.
 
 Snakemake also runs this script on the permutation null (--input
-results/all_sites_14C_turnover_permuted.csv, see 02b_permute_data.py) and on the
+results/all_sites_14C_turnover_permuted_turnover.csv, see 02b_permute_data.py) and on the
 ISRaD profiles (--input results/israd/israd_turnover.csv --year-column
 sampling_year), where each profile is fit with the atmosphere of its sampling year.
 """

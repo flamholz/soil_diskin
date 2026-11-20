@@ -1,12 +1,16 @@
 """Export calibrated lognormal and power-law results as one tidy CSV per model and dataset.
 
-Files are named {model}_calibration_results[_permuted]_{dataset}.csv, with
-dataset balesdent or israd, all in results/04_calibration_exports.
+Files are named {model}_calibration_results[_permuted_{column}]_{dataset}.csv,
+with dataset balesdent or israd, all in results/04_calibration_exports. For the
+permutation null, {column} names the observation that was shuffled (turnover or
+fm).
 
 Each row is a processed Balesdent site. Columns are the site identifiers and
 observations (source_row, latitude, longitude, turnover, fm_obs, A_r), the
+site's 13C labeling observations (fnew_obs, the 0-100 cm fraction of new carbon,
+total_fnew in the processed sites, after labeling_duration years), the
 calibrated parameters, and the model's steady-state turnover (model_T)
-and mean age (model_A).
+and mean age (model_A). fnew_obs is not used in calibration.
 
 A_r is the apparent radiocarbon age, -ln(fm)/LAMBDA_14C, computed from the
 observed fm_obs with the project's 14C decay constant. It is not the model's mean
@@ -16,15 +20,17 @@ source_row is the 0-based row of results/processed_balesdent_2018.csv. Rows are
 site-level means, so it does not map back to a single row of the raw workbook.
 
 Each model is also exported for the permutation null (02b_permute_data.py) as
-{model}_calibration_results_permuted_balesdent.csv, with the same columns plus a
+{model}_calibration_results_permuted_turnover_balesdent.csv, with the same columns plus a
 leading replicate column and the shuffled column's original value: turnover is
 shuffled across sites, so turnover is the shuffled value the model was calibrated
-to and turnover_original the site's own, while fm_obs and A_r are the site's own.
-(Were fm_obs shuffled instead, the table would carry fm_obs_original, and A_r
-would be the apparent age of the shuffled fm.)
+to and turnover_original the site's own, while fm_obs, A_r and fnew_obs are the site's own.
+The reverse null, with fm_obs shuffled instead (Snakefile rule permute_fm), is
+exported as {model}_calibration_results_permuted_fm_balesdent.csv with
+--suffixes _permuted_fm; it carries fm_obs_original, and A_r is the apparent age
+of the shuffled fm.
 
 With --dataset israd, the ISRaD calibrations (results/03_calibrate_models/israd)
-are exported the same way, as {model}_calibration_results[_permuted]_israd.csv. Each row is a
+are exported the same way, as {model}_calibration_results[_permuted_turnover]_israd.csv. Each row is a
 pseudo-bulk profile and sampling year, identified by entry_name, site_name,
 pro_name and sampling_year as in ISRaD; source_row is the 0-based row of
 results/israd/israd_turnover.csv. fm_obs refers to the sampling year, and so does
@@ -34,7 +40,7 @@ parameters. The permutation null is exported as for Balesdent, with
 turnover_original.
 
 Run from the project root directory:
-    python notebooks/04_export_calibration_results.py [--dataset israd]
+    python notebooks/04_export_calibration_results.py [--dataset israd] [--suffixes _permuted_fm]
 """
 import argparse
 from pathlib import Path
@@ -60,6 +66,8 @@ MODELS = {
                    'model_T': 'model_T', 'model_A': 'model_A'}),
 }
 OBSERVATIONS = ['turnover', 'fm_obs']
+# Balesdent 13C labeling observations, {output column: processed sites column}; never shuffled.
+LABELING = {'fnew_obs': 'total_fnew', 'labeling_duration': 'Duration_labeling'}
 
 
 def observation_columns(calibration):
@@ -98,6 +106,8 @@ def export_model(sites, calibration_path, columns):
     for name in observation_columns(calibration):
         out[name] = calibration[name]
     out['A_r'] = apparent_radiocarbon_age(out.fm_obs)
+    for name, source in LABELING.items():
+        out[name] = sites.loc[rows, source].to_numpy()
     for name, source in columns.items():
         out[name] = calibration[source]
     return out
@@ -129,19 +139,20 @@ def main_israd(calibration_dir=ISRAD_CALIBRATION_DIR, out_dir=OUT_DIR):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for model, (filename, columns) in MODELS.items():
-        for suffix in ['', '_permuted']:
+        for suffix in ['', '_permuted_turnover']:
             out = export_israd_model(Path(calibration_dir)/filename.replace('.csv', f'{suffix}.csv'), columns)
             path = out_dir/f'{model}_calibration_results{suffix}_israd.csv'
             out.to_csv(path, index=False)
             print(f'Wrote {path} ({len(out)} rows)')
 
 
-def main(sites_path=SITES_PATH, calibration_dir=CALIBRATION_DIR, out_dir=OUT_DIR):
+def main(sites_path=SITES_PATH, calibration_dir=CALIBRATION_DIR, out_dir=OUT_DIR, suffixes=('', '_permuted_turnover')):
+    """Export each model's calibration file for each suffix ('' is the real data)."""
     sites = pd.read_csv(sites_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     for model, (filename, columns) in MODELS.items():
-        for suffix in ['', '_permuted']:
+        for suffix in suffixes:
             calibration_path = Path(calibration_dir)/filename.replace('.csv', f'{suffix}.csv')
             out = export_model(sites, calibration_path, columns)
             path = out_dir/f'{model}_calibration_results{suffix}_balesdent.csv'
@@ -156,8 +167,10 @@ if __name__ == '__main__':
     parser.add_argument('--sites', type=Path, default=SITES_PATH, help='Balesdent sites (not used for israd)')
     parser.add_argument('--calibration-dir', type=Path, help='default: by dataset')
     parser.add_argument('--output-dir', type=Path, default=OUT_DIR)
+    parser.add_argument('--suffixes', nargs='+', default=['', '_permuted_turnover'],
+                        help="calibration file suffixes to export, '' for the real data (not used for israd)")
     args = parser.parse_args()
     if args.dataset == 'israd':
         main_israd(args.calibration_dir or ISRAD_CALIBRATION_DIR, args.output_dir)
     else:
-        main(args.sites, args.calibration_dir or CALIBRATION_DIR, args.output_dir)
+        main(args.sites, args.calibration_dir or CALIBRATION_DIR, args.output_dir, args.suffixes)

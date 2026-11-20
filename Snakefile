@@ -47,19 +47,22 @@ rule all:
         "figures/figS8.png",
         # Calibration exports, including the permutation null
         "results/04_calibration_exports/powerlaw_calibration_results_balesdent.csv",
-        "results/04_calibration_exports/powerlaw_calibration_results_permuted_balesdent.csv",
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_turnover_balesdent.csv",
         "results/04_calibration_exports/lognormal_calibration_results_balesdent.csv",
-        "results/04_calibration_exports/lognormal_calibration_results_permuted_balesdent.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_balesdent.csv",
+        # Reverse permutation null for Balesdent only: fm_obs shuffled, turnover kept (rule permute_fm)
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_fm_balesdent.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent.csv",
         # ISRaD bulk profiles, their calibrations with the permuted-turnover null, and exports (also the `israd` target)
         "results/israd/israd_turnover.csv",
         "results/03_calibrate_models/israd/powerlaw_model_optimization_results.csv",
         "results/03_calibrate_models/israd/lognormal_model_optimization_results.csv",
-        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted.csv",
-        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted_turnover.csv",
+        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted_turnover.csv",
         "results/04_calibration_exports/powerlaw_calibration_results_israd.csv",
-        "results/04_calibration_exports/powerlaw_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_turnover_israd.csv",
         "results/04_calibration_exports/lognormal_calibration_results_israd.csv",
-        "results/04_calibration_exports/lognormal_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_israd.csv",
 
 # Step 00: Download necessary data files using curl.
 # NOTE: wget was hard to install with UV for some reason. Using curl instead.
@@ -202,10 +205,26 @@ rule permute_turnover:
         config="config.yaml",
         code="notebooks/02b_permute_data.py",
     output:
-        "results/all_sites_14C_turnover_permuted.csv"
+        "results/all_sites_14C_turnover_permuted_turnover.csv"
     shell:
         "python notebooks/02b_permute_data.py --input {input.sites:q} --output {output:q} --config {input.config:q} "
         "--column turnover"
+
+# Step 02b (fm): The reverse permutation null -- fm_obs shuffled across sites, each keeping its own
+# turnover. Together with permute_turnover, this asks whether each observation adds skill beyond the
+# other. Only done for Balesdent: all its radiocarbon refers to the year 2000 (Shi et al. map), so
+# fm can move between sites; ISRaD fm is tied to each profile's sampling year. Same replicates and
+# seed as permute_turnover (config.yaml), so replicate r pairs the same shuffle order with either column.
+rule permute_fm:
+    input:
+        sites="results/all_sites_14C_turnover.csv",
+        config="config.yaml",
+        code="notebooks/02b_permute_data.py",
+    output:
+        "results/all_sites_14C_turnover_permuted_fm.csv"
+    shell:
+        "python notebooks/02b_permute_data.py --input {input.sites:q} --output {output:q} --config {input.config:q} "
+        "--column fm_obs"
 
 # Step 01c: Reported Balesdent layers; missing stocks backfilled from SoilGrids
 rule preprocess_balesdent_layers:
@@ -238,12 +257,12 @@ rule israd:
         "results/israd/israd_turnover.csv",
         "results/03_calibrate_models/israd/powerlaw_model_optimization_results.csv",
         "results/03_calibrate_models/israd/lognormal_model_optimization_results.csv",
-        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted.csv",
-        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted_turnover.csv",
+        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted_turnover.csv",
         "results/04_calibration_exports/powerlaw_calibration_results_israd.csv",
-        "results/04_calibration_exports/powerlaw_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_turnover_israd.csv",
         "results/04_calibration_exports/lognormal_calibration_results_israd.csv",
-        "results/04_calibration_exports/lognormal_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_israd.csv",
 
 rule preprocess_israd:
     input:
@@ -316,51 +335,51 @@ rule permute_turnover_israd:
         config="config.yaml",
         code="notebooks/02b_permute_data.py",
     output:
-        "results/israd/israd_turnover_permuted.csv"
+        "results/israd/israd_turnover_permuted_turnover.csv"
     shell:
         "python notebooks/02b_permute_data.py --input {input.sites:q} --output {output:q} --config {input.config:q} "
         "--column turnover --year-column sampling_year --atm {input.atm:q}"
 
-rule calibrate_powerlaw_israd_permuted:
+rule calibrate_powerlaw_israd_permuted_turnover:
     input:
-        sites="results/israd/israd_turnover_permuted.csv",
+        sites="results/israd/israd_turnover_permuted_turnover.csv",
         atm="data/14C_atm_annot.csv",
         code=["notebooks/03a_calibrate_powerlaw_model.py", "soil_diskin/calibration.py",
               "soil_diskin/continuum_models.py", "soil_diskin/radiocarbon_utils.py"],
     threads: workflow.cores
     output:
-        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted.csv"
+        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted_turnover.csv"
     shell:
         "python notebooks/03a_calibrate_powerlaw_model.py --input {input.sites:q} --output {output:q} "
         "--year-column sampling_year --n-jobs {threads}"
 
-rule calibrate_lognormal_israd_permuted:
+rule calibrate_lognormal_israd_permuted_turnover:
     input:
-        sites="results/israd/israd_turnover_permuted.csv",
+        sites="results/israd/israd_turnover_permuted_turnover.csv",
         atm="data/14C_atm_annot.csv",
         code=["notebooks/03b_lognormal_calibration.py", "soil_diskin/calibration.py",
               "soil_diskin/continuum_models.py", "soil_diskin/radiocarbon_utils.py"],
     threads: workflow.cores
     output:
-        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted.csv"
+        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted_turnover.csv"
     shell:
         "python notebooks/03b_lognormal_calibration.py --input {input.sites:q} "
         "--output-dir results/03_calibrate_models/israd "
-        "--output-name lognormal_model_optimization_results_permuted.csv --year-column sampling_year --n-jobs {threads}"
+        "--output-name lognormal_model_optimization_results_permuted_turnover.csv --year-column sampling_year --n-jobs {threads}"
 
 # Export the ISRaD calibrations with their ISRaD identifiers, for the real and permuted turnover
 rule export_calibration_results_israd:
     input:
         "results/03_calibrate_models/israd/powerlaw_model_optimization_results.csv",
-        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/israd/powerlaw_model_optimization_results_permuted_turnover.csv",
         "results/03_calibrate_models/israd/lognormal_model_optimization_results.csv",
-        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/israd/lognormal_model_optimization_results_permuted_turnover.csv",
         "notebooks/04_export_calibration_results.py",
     output:
         "results/04_calibration_exports/powerlaw_calibration_results_israd.csv",
-        "results/04_calibration_exports/powerlaw_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_turnover_israd.csv",
         "results/04_calibration_exports/lognormal_calibration_results_israd.csv",
-        "results/04_calibration_exports/lognormal_calibration_results_permuted_israd.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_israd.csv",
     shell:
         "python notebooks/04_export_calibration_results.py --dataset israd"
 
@@ -378,16 +397,30 @@ rule calibrate_powerlaw:
     shell:
         "python notebooks/03a_calibrate_powerlaw_model.py --input {input[0]:q} --output {output:q} --n-jobs {threads}"
 
-rule calibrate_powerlaw_permuted:
+rule calibrate_powerlaw_permuted_turnover:
     input:
-        "results/all_sites_14C_turnover_permuted.csv",
+        "results/all_sites_14C_turnover_permuted_turnover.csv",
         "data/14C_atm_annot.csv",
         "soil_diskin/calibration.py",
         "soil_diskin/continuum_models.py",
         "notebooks/03a_calibrate_powerlaw_model.py",
     threads: workflow.cores
     output:
-        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted.csv"
+        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_turnover.csv"
+    shell:
+        "python notebooks/03a_calibrate_powerlaw_model.py --input {input[0]:q} --output {output:q} --n-jobs {threads}"
+
+# Power law calibrated to the fm_obs-shuffled null (rule permute_fm)
+rule calibrate_powerlaw_permuted_fm:
+    input:
+        "results/all_sites_14C_turnover_permuted_fm.csv",
+        "data/14C_atm_annot.csv",
+        "soil_diskin/calibration.py",
+        "soil_diskin/continuum_models.py",
+        "notebooks/03a_calibrate_powerlaw_model.py",
+    threads: workflow.cores
+    output:
+        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_fm.csv"
     shell:
         "python notebooks/03a_calibrate_powerlaw_model.py --input {input[0]:q} --output {output:q} --n-jobs {threads}"
 
@@ -451,19 +484,35 @@ rule run_layered_lognormal_calibration_python:
             --output-dir results/03_calibrate_models/depth_resolved --n-jobs {threads}
         """
 
-rule run_lognormal_calibration_permuted:
+rule run_lognormal_calibration_permuted_turnover:
     input:
-        sites="results/all_sites_14C_turnover_permuted.csv",
+        sites="results/all_sites_14C_turnover_permuted_turnover.csv",
         atm="data/14C_atm_annot.csv",
         code=["notebooks/03b_lognormal_calibration.py", "soil_diskin/calibration.py",
               "soil_diskin/continuum_models.py", "soil_diskin/radiocarbon_utils.py"],
     output:
-        "results/03_calibrate_models/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/lognormal_model_optimization_results_permuted_turnover.csv",
     threads: workflow.cores
     shell:
         """
         python notebooks/03b_lognormal_calibration.py --input {input.sites:q} \
-            --output-name lognormal_model_optimization_results_permuted.csv --n-jobs {threads}
+            --output-name lognormal_model_optimization_results_permuted_turnover.csv --n-jobs {threads}
+        """
+
+# Lognormal calibrated to the fm_obs-shuffled null (rule permute_fm)
+rule run_lognormal_calibration_permuted_fm:
+    input:
+        sites="results/all_sites_14C_turnover_permuted_fm.csv",
+        atm="data/14C_atm_annot.csv",
+        code=["notebooks/03b_lognormal_calibration.py", "soil_diskin/calibration.py",
+              "soil_diskin/continuum_models.py", "soil_diskin/radiocarbon_utils.py"],
+    output:
+        "results/03_calibrate_models/lognormal_model_optimization_results_permuted_fm.csv",
+    threads: workflow.cores
+    shell:
+        """
+        python notebooks/03b_lognormal_calibration.py --input {input.sites:q} \
+            --output-name lognormal_model_optimization_results_permuted_fm.csv --n-jobs {threads}
         """
 
 # Step 03d: Calibrate weibull model
@@ -530,8 +579,8 @@ rule continuum_model_predictions:
         "results/03_calibrate_models/general_powerlaw_model_alpha_sweep.csv",
         "results/03_calibrate_models/soft_cutoff_powerlaw_model_alpha_sweep.csv",
         "results/03_calibrate_models/weibull_model_optimization_results.csv",
-        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted.csv",
-        "results/03_calibrate_models/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_turnover.csv",
+        "results/03_calibrate_models/lognormal_model_optimization_results_permuted_turnover.csv",
     output:
         "results/04_model_predictions/weibull_model_predictions.csv",
         "results/04_model_predictions/power_law_model_predictions.csv",
@@ -541,8 +590,8 @@ rule continuum_model_predictions:
         "results/04_model_predictions/general_power_law_model_predictions_alpha_half.csv",
         "results/04_model_predictions/general_power_law_model_predictions_alpha_sweep.csv",
         "results/04_model_predictions/soft_cutoff_power_law_model_predictions_alpha_sweep.csv",
-        "results/04_model_predictions/power_law_model_predictions_permuted.csv",
-        "results/04_model_predictions/lognormal_model_predictions_permuted.csv",
+        "results/04_model_predictions/power_law_model_predictions_permuted_turnover.csv",
+        "results/04_model_predictions/lognormal_model_predictions_permuted_turnover.csv",
     script:
         "notebooks/04_collect_continuum_model_predictions.py"
 
@@ -551,17 +600,31 @@ rule export_calibration_results:
     input:
         "results/processed_balesdent_2018.csv",
         "results/03_calibrate_models/powerlaw_model_optimization_results.csv",
-        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_turnover.csv",
         "results/03_calibrate_models/lognormal_model_optimization_results.csv",
-        "results/03_calibrate_models/lognormal_model_optimization_results_permuted.csv",
+        "results/03_calibrate_models/lognormal_model_optimization_results_permuted_turnover.csv",
         "notebooks/04_export_calibration_results.py",
     output:
         "results/04_calibration_exports/powerlaw_calibration_results_balesdent.csv",
-        "results/04_calibration_exports/powerlaw_calibration_results_permuted_balesdent.csv",
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_turnover_balesdent.csv",
         "results/04_calibration_exports/lognormal_calibration_results_balesdent.csv",
-        "results/04_calibration_exports/lognormal_calibration_results_permuted_balesdent.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_turnover_balesdent.csv",
     shell:
         "python notebooks/04_export_calibration_results.py"
+
+# Export the fm_obs-shuffled calibrations (rule permute_fm). Separate from the rule above so that the
+# reverse null can be run on its own; the exports carry fm_obs_original instead of turnover_original.
+rule export_calibration_results_permuted_fm:
+    input:
+        "results/processed_balesdent_2018.csv",
+        "results/03_calibrate_models/powerlaw_model_optimization_results_permuted_fm.csv",
+        "results/03_calibrate_models/lognormal_model_optimization_results_permuted_fm.csv",
+        "notebooks/04_export_calibration_results.py",
+    output:
+        "results/04_calibration_exports/powerlaw_calibration_results_permuted_fm_balesdent.csv",
+        "results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent.csv",
+    shell:
+        "python notebooks/04_export_calibration_results.py --suffixes _permuted_fm"
 
 # Run CLM4.5
 rule CLM45_model_predictions:
