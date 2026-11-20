@@ -31,7 +31,7 @@ if os.getcwd().endswith('notebooks'):
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap, LogNorm, Normalize
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 from numpy.polynomial.hermite_e import hermegauss
 from scipy.interpolate import interp1d
 from scipy.stats import norm
@@ -302,12 +302,14 @@ for _, row in df.iterrows():
     axCollapse.errorbar(row['z_c'], row['F_obs'], xerr=xerr, fmt='none',
                          ecolor='k', elinewidth=0.5, capsize=2, zorder=3)
 
-tau_cmap = plt.cm.viridis
-tau_norm = LogNorm(vmin=df['t_c'].min(), vmax=df['t_c'].max())
-sc = axCollapse.scatter(df['z_c'], df['F_obs'], c=df['t_c'], cmap=tau_cmap, norm=tau_norm,
+# Color by ln T (turnover = stock/NPP) as in Dan's progress note (Nov 9);
+# coloring by tau_c just repeats the x-axis.
+lnT = np.log(df['turnover'])
+sc = axCollapse.scatter(df['z_c'], df['F_obs'], c=lnT, cmap=plt.cm.viridis,
+                         norm=Normalize(vmin=lnT.min(), vmax=lnT.max()),
                          edgecolor='k', linewidths=0.5, s=20, zorder=4)
 cbar = fig.colorbar(sc, ax=axCollapse, pad=0.02)
-cbar.set_label(r'time since transition, $\tau_c$ (yr)')
+cbar.set_label(r'$\ln T$')
 cbar.outline.set_visible(False)
 
 for sid in low_sigma_ids:
@@ -315,7 +317,8 @@ for sid in low_sigma_ids:
     axCollapse.annotate(sid, (r['z_c'], r['F_obs']), fontsize=5, color='0.2',
                          xytext=(3, 3), textcoords='offset points')
 
-axCollapse.set_xlim(-3.5, 3.5)
+# Zoom to the data (z spans ~-1.4 to 1.1) rather than the full sigmoid.
+axCollapse.set_xlim(df['z_c'].min() - 0.15, df['z_c'].max() + 0.15)
 axCollapse.set_ylim(0, 1)
 axCollapse.set_xlabel(r'$z = (\ln \tau - E[\ln A]) \,/\, \mathrm{SD}[\ln A]$')
 axCollapse.set_ylabel('$F_A$')
