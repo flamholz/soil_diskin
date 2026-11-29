@@ -39,3 +39,16 @@ wcs:
 permutation:
   replicates: 10
   seed: 20261028
+
+# Fujisaki et al. (2026), long-term experiments in temperate croplands for evaluating soil organic
+# carbon models (Recherche Data Gouv). Version 1.0 is one zip archive; rule download_fujisaki2026
+# fetches it, checks its MD5 and unpacks the tables used here into data/fujisaki2026/.
+fujisaki2026:
+  doi: 10.57745/WKQHW2
+  version: "1.0"
+  archive_url: https://entrepot.recherche.data.gouv.fr/api/access/datafile/717395
+  archive_name: LTE_soil_c_models_dataset_20260126.zip
+  archive_md5: 10d0ce570577c07540ebaf0f519f4cbf
+  # Bare-fallow plots (notebooks/fig_log_time.py): 0 plots t > 0 on the log time axis (every
+  # series is 1 at t = 0 by construction); 1 plots against t + 1 yr, so t = 0 is shown too.
+  plot_time_offset_yr: 0

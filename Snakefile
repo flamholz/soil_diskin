@@ -6,6 +6,7 @@ import pandas as pd
 import zipfile
 import os
 import requests
+import subprocess
 from os import path
 
 HE_2016_URL = "https://git.bgc-jena.mpg.de/csierra/Persistence/-/archive/master/Persistence-master.zip"
@@ -21,6 +22,23 @@ ISRAD_LAYERS = "data/ISRaD/ISRaD_data_flat_layer_v 2.9.9.2025-08-14.csv"  # in t
 # Depth-resolved permutation nulls (rule permute_depth_resolved): file suffix -> columns 02d shuffles
 DEPTH_RESOLVED_SHUFFLES = {"turnover": "turnover", "fm": "fm_obs", "turnover_fm": "turnover fm_obs"}
 
+# Settings that are not file inputs (the Fujisaki et al. 2026 dataset version, plotting options).
+# Rules that read the permutation settings also list config.yaml as an input.
+configfile: "config.yaml"
+
+# Fujisaki et al. (2026) tables used here: file in data/fujisaki2026/ -> path in the archive
+FUJISAKI_DIR = "data/fujisaki2026"
+FUJISAKI_FILES = {
+    "soc.csv": "data/soc.csv",
+    "site_metadata.csv": "metadata/site_metadata.csv",
+    "treatments_info.csv": "metadata/treatments_info.csv",
+    "climate_site_metadata.csv": "metadata/climate_site_metadata.csv",
+    "soil_cover.csv": "data/soil_cover.csv",
+    # Documentation: column descriptions and units
+    "variables_metadata.csv": "metadata/variables_metadata.csv",
+    "readme.txt": "readme.txt",
+}
+
 
 def verify_checksum(path, expected, algorithm="md5"):
     """Raise if the checksum of a downloaded file differs from its expected value."""
@@ -28,6 +46,38 @@ def verify_checksum(path, expected, algorithm="md5"):
         digest = hashlib.file_digest(stream, algorithm).hexdigest()
     if digest != expected:
         raise ValueError(f"{path}: {algorithm} {digest} does not match the expected {expected}")
+
+
+def fetch_fujisaki2026(folder, files, settings):
+    """Download the Fujisaki et al. (2026) archive and unpack `files` into `folder`.
+
+    Does nothing if every file is already there (e.g. placed by hand). The
+    repository has been unreliable, so if the download or its checksum fails,
+    raises with instructions for placing the files manually.
+    """
+    missing = [name for name in files if not path.exists(path.join(folder, name))]
+    if not missing:
+        return
+    os.makedirs(folder, exist_ok=True)
+    archive = path.join(folder, settings["archive_name"])
+    try:
+        subprocess.run(["curl", "-fL", "--retry", "3", "--connect-timeout", "30", "--max-time", "900",
+                        "-o", archive, settings["archive_url"]], check=True)
+        verify_checksum(archive, settings["archive_md5"], "md5")
+        with zipfile.ZipFile(archive) as contents:
+            for name, member in files.items():
+                with contents.open(member) as source, open(path.join(folder, name), "wb") as target:
+                    target.write(source.read())
+    except Exception as error:
+        raise RuntimeError(
+            f"Could not download the Fujisaki et al. (2026) dataset ({error}).\n"
+            f"Download {settings['archive_name']} (version {settings['version']}) by hand from "
+            f"https://doi.org/{settings['doi']}, unzip it, and copy these files into {folder}/:\n"
+            + "\n".join(f"  {member} -> {folder}/{name}" for name, member in files.items())
+            + "\nthen rerun Snakemake. Missing now: " + ", ".join(missing)) from error
+    finally:
+        if path.exists(archive):
+            os.remove(archive)
 
 # Define the final target files
 rule all:
@@ -62,6 +112,14 @@ rule all:
         # Layer predictions for the profile-swap nulls (rule permute_depth_resolved)
         expand("results/04_model_predictions/depth_resolved/lognormal_model_predictions_permuted_{shuffled}.csv",
                shuffled=DEPTH_RESOLVED_SHUFFLES),
+        # Log-time figure (Balesdent F_new and bare fallows) and the Fujisaki et al. (2026) bare-fallow
+        # table and plots (also the `fujisaki2026` target)
+        "results/fujisaki2026/bare_fallow_soc.csv",
+        "figures/fig_log_time.png",
+        "figures/bare_fallow_grassland_prior.png",
+        "figures/bare_fallow_arable_prior.png",
+        "figures/bare_fallow_grassland.png",
+        "figures/bare_fallow_grassland_linear.png",
         # ISRaD bulk profiles, their calibrations with the permuted-turnover null, and exports (also the `israd` target)
         "results/israd/israd_turnover.csv",
         "results/03_calibrate_models/israd/powerlaw_model_optimization_results.csv",
@@ -161,6 +219,14 @@ rule download_whittaker_biomes:
         mkdir -p data/whittaker_biomes
         curl -L -o {output} https://raw.githubusercontent.com/kunstler/BIOMEplot/refs/heads/master/inst/extdata/biomes.csv
         """
+
+# Fujisaki et al. (2026) long-term experiments (version and DOI in config.yaml). Not rerun once the
+# files exist; if the repository is down, place them by hand as the error message explains.
+rule download_fujisaki2026:
+    output:
+        expand("{folder}/{name}", folder=FUJISAKI_DIR, name=FUJISAKI_FILES),
+    run:
+        fetch_fujisaki2026(FUJISAKI_DIR, FUJISAKI_FILES, config["fujisaki2026"])
 
 # Step 01: Preprocess Balesdent data
 rule preprocess_balesdent:
@@ -281,6 +347,57 @@ rule permute_depth_resolved:
     shell:
         "python notebooks/02d_permute_layer_profiles.py --input {input.layers:q} --output {output:q} "
         "--shi {input.shi:q} --config {input.config:q} --shuffle {params.columns}"
+
+# Fujisaki et al. (2026): SOC stocks of the long-term bare fallows, normalized to their stock at the
+# start of the fallow, and plots of them against log time. No model fitting yet. Part of `all`;
+# `snakemake fujisaki2026` runs just these.
+rule fujisaki2026:
+    input:
+        "results/fujisaki2026/bare_fallow_soc.csv",
+        "figures/fig_log_time.png",
+        "figures/bare_fallow_grassland_prior.png",
+        "figures/bare_fallow_arable_prior.png",
+        "figures/bare_fallow_grassland.png",
+        "figures/bare_fallow_grassland_linear.png",
+
+rule preprocess_fujisaki2026:
+    input:
+        soc=f"{FUJISAKI_DIR}/soc.csv",
+        sites=f"{FUJISAKI_DIR}/site_metadata.csv",
+        treatments=f"{FUJISAKI_DIR}/treatments_info.csv",
+        code="notebooks/01_preprocess_fujisaki2026.py",
+    output:
+        csv="results/fujisaki2026/bare_fallow_soc.csv",
+        meta="results/fujisaki2026/bare_fallow_soc.json",
+    params:
+        doi=config["fujisaki2026"]["doi"],
+        version=config["fujisaki2026"]["version"],
+    shell:
+        "python notebooks/01_preprocess_fujisaki2026.py --soc {input.soc:q} --sites {input.sites:q} "
+        "--treatments {input.treatments:q} -o {output.csv:q} --doi {params.doi} --version {params.version}"
+
+# Log-time figure: A, Balesdent F_new (new carbon accumulates as ln t); B, the grassland-prior bare
+# fallows (old carbon is lost as ln t). Also writes the other bare-fallow figures.
+rule plot_fig_log_time:
+    input:
+        balesdent="results/processed_balesdent_2018.csv",
+        bare_fallow="results/fujisaki2026/bare_fallow_soc.csv",
+        code=["notebooks/fig_log_time.py", "notebooks/style.mpl", "notebooks/viz.py"],
+    output:
+        main="figures/fig_log_time.png",
+        grassland_prior="figures/bare_fallow_grassland_prior.png",
+        arable_prior="figures/bare_fallow_arable_prior.png",
+        grassland="figures/bare_fallow_grassland.png",
+        grassland_linear="figures/bare_fallow_grassland_linear.png",
+    params:
+        # 0: plot t > 0 only; 1: plot against t + 1 yr (config.yaml)
+        offset=config["fujisaki2026"]["plot_time_offset_yr"],
+    shell:
+        "python -m notebooks.fig_log_time --balesdent {input.balesdent:q} --bare-fallow {input.bare_fallow:q} "
+        "--time-offset {params.offset} --output {output.main:q} "
+        "--output-grassland-prior {output.grassland_prior:q} --output-arable-prior {output.arable_prior:q} "
+        "--output-grassland {output.grassland:q} "
+        "--output-grassland-linear {output.grassland_linear:q}"
 
 # ISRaD: pseudo-bulk 0-100 cm profiles with radiocarbon, NPP and turnover times, the
 # ISRaD counterpart of steps 01-02, their calibrations and exports. Part of `all`; `snakemake
