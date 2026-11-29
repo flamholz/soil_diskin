@@ -16,7 +16,7 @@ main = runpy.run_path(str(SCRIPT))['main']
 def test_exports_real_and_permuted_calibrations(tmp_path, shuffled):
     """The permutation null shuffles turnover (02b_permute_data.py's default) or fm_obs; either way
     the export keeps the shuffled column's original value right after it."""
-    sites = pd.DataFrame({'Latitude': [10., 20., 30.], 'Longitude': [-1., -2., -3.],
+    sites = pd.DataFrame({'Latitude': [10., 20., 30.], 'Longitude': [-1., -2., -3.], 'site_id': ['N1', 'N2', 'N3'],
                           'total_fnew': [.1, .2, .3], 'Duration_labeling': [5., 10., 15.]})
     sites.to_csv(tmp_path/'sites.csv', index=False)
     calibration = tmp_path/'calibration'
@@ -35,14 +35,15 @@ def test_exports_real_and_permuted_calibrations(tmp_path, shuffled):
     main(tmp_path/'sites.csv', calibration, tmp_path/'out')
 
     out = pd.read_csv(tmp_path/'out'/'lognormal_calibration_results_balesdent.csv')
-    assert list(out.columns) == ['source_row', 'latitude', 'longitude', 'turnover', 'fm_obs', 'A_r',
+    assert list(out.columns) == ['source_row', 'site_id', 'latitude', 'longitude', 'turnover', 'fm_obs', 'A_r',
                                  'fnew_obs', 'labeling_duration', 'mu', 'sigma', 'model_T', 'model_A']
     out = pd.read_csv(tmp_path/'out'/'powerlaw_calibration_results_permuted_turnover_balesdent.csv')
     observations = ['turnover', 'turnover_original', 'fm_obs'] if shuffled == 'turnover' else \
         ['turnover', 'fm_obs', 'fm_obs_original']
-    assert list(out.columns) == ['replicate', 'source_row', 'latitude', 'longitude'] + observations + \
+    assert list(out.columns) == ['replicate', 'source_row', 'site_id', 'latitude', 'longitude'] + observations + \
         ['A_r', 'fnew_obs', 'labeling_duration', 't_min', 't_max', 'model_T', 'model_A']
     assert out.source_row.tolist() == [2, 0, 1]
+    assert out.site_id.tolist() == ['N3', 'N1', 'N2']
     # 13C labeling observations are never shuffled: they follow source_row.
     assert out.fnew_obs.tolist() == [.3, .1, .2]
     assert out.labeling_duration.tolist() == [15., 5., 10.]
@@ -55,7 +56,7 @@ def test_exports_real_and_permuted_calibrations(tmp_path, shuffled):
 
 def test_exports_only_the_requested_suffixes(tmp_path):
     """The fm_obs-shuffled null (Snakefile rule permute_fm) is exported on its own, as _permuted_fm."""
-    sites = pd.DataFrame({'Latitude': [10., 20.], 'Longitude': [-1., -2.],
+    sites = pd.DataFrame({'Latitude': [10., 20.], 'Longitude': [-1., -2.], 'site_id': ['N1', 'N2'],
                           'total_fnew': [.1, .2], 'Duration_labeling': [5., 10.]})
     sites.to_csv(tmp_path/'sites.csv', index=False)
     calibration = tmp_path/'calibration'
@@ -77,7 +78,7 @@ def test_exports_only_the_requested_suffixes(tmp_path):
 
 
 def test_misaligned_coordinates_are_rejected(tmp_path):
-    sites = pd.DataFrame({'Latitude': [10., 20.], 'Longitude': [-1., -2.],
+    sites = pd.DataFrame({'Latitude': [10., 20.], 'Longitude': [-1., -2.], 'site_id': ['N1', 'N2'],
                           'total_fnew': [.1, .2], 'Duration_labeling': [5., 10.]})
     sites.to_csv(tmp_path/'sites.csv', index=False)
     calibration = tmp_path/'calibration'

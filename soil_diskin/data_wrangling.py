@@ -79,15 +79,33 @@ def process_balesdent_data(raw_data: pd.DataFrame, keep_missing_soc: bool = Fals
         keep_missing_soc (bool): If True, keep sites with missing SOC data for backfilling.
                                 If False (default), remove sites with missing SOC data.
 
+    Workbook rows at one location with one labeling duration and land use are
+    averaged into one site (e.g. fertilization treatments, cultivars or tree
+    species). Different land uses at one location (e.g. a pasture and a cane
+    field) are different transitions and are kept apart. Sites are sorted by
+    Latitude, Longitude, Duration_labeling and Land_Use; downstream steps pair
+    rows by position, so this order is the site order of the pipeline.
+
+    Args:
+        raw_data (pd.DataFrame): The raw data loaded from the Excel file (the
+            Profiles sheet, read with skiprows=7), including Identifier_1,
+            Internal_profile_ID, Bibliographic_reference and Land_Use.
+        keep_missing_soc (bool): If True, keep sites with missing SOC data for backfilling.
+                                If False (default), remove sites with missing SOC data.
+
     Returns:
-        pd.DataFrame: The processed data.
-            columns include:
-                - Latitude
-                - Longitude
-                - Duration_labeling
-                - total_fnew: total fraction of new carbon in the top 1 meter of soil
-                - weight_0, weight_10, ..., weight_90: weights for each 10 cm soil layer
-                - Ctotal_0-100estim: estimated total SOC in the top 1 meter of soil
+        pd.DataFrame: The processed data, one row per site, with columns:
+            - Latitude, Longitude, Duration_labeling, Land_Use: what defines a site
+            - site_id: the Identifier_1 of the site's first workbook row; stable
+              across changes to the site order
+            - total_fnew: total fraction of new carbon in the top 1 meter of soil
+            - weight_0, weight_10, ..., weight_90: weights for each 10 cm soil layer
+            - Ctotal_0-100estim: estimated total SOC in the top 1 meter of soil
+            - Identifier_1, Internal_profile_ID, Bibliographic_reference: those of
+              the averaged workbook rows, joined with ';' (references with ' | '),
+              in workbook order and without repeats
+            - workbook_rows: the 0-based rows of raw_data averaged into the site,
+              joined with ';', and n_workbook_rows, their number
     """
     # The Balesdent 2018 dataset has columns with names like Ctotal_0-10,
     # Ctotal_0-20, C_total_0-30, etc. that give the total carbon content in 
@@ -144,10 +162,22 @@ def process_balesdent_data(raw_data: pd.DataFrame, keep_missing_soc: bool = Fals
         # So this check will do nothing in practice, but is here for completeness.
         all_sites = all_sites[~all_sites['Ctotal_0-100estim'].isna()]
 
-    # Calculate data for unique sites 
-    group_cols = ['Latitude','Longitude','Duration_labeling']
+    # Calculate data for unique sites: average the rows at one location, labeling duration and land use,
+    # keeping which workbook rows they were (see the docstring).
+    group_cols = ['Latitude','Longitude','Duration_labeling','Land_Use']
     output_cols = ['total_fnew'] + weight_columns + ['Ctotal_0-100estim']
-    return all_sites.groupby(group_cols)[output_cols].mean().reset_index()
+    all_sites = all_sites.assign(workbook_row=all_sites.index)
+    sites = all_sites.groupby(group_cols, dropna=False)
+
+    def join(values, separator=';'):
+        return separator.join(dict.fromkeys(str(value) for value in values))
+
+    identity = sites.agg(site_id=('Identifier_1', 'first'), Identifier_1=('Identifier_1', join),
+                         Internal_profile_ID=('Internal_profile_ID', join),
+                         Bibliographic_reference=('Bibliographic_reference', lambda refs: join(refs, ' | ')),
+                         workbook_rows=('workbook_row', join), n_workbook_rows=('workbook_row', 'size'))
+    result = sites[output_cols].mean().join(identity).reset_index()
+    return result[group_cols + ['site_id'] + output_cols + list(identity.columns.drop('site_id'))]
 
 
 def point_in_polygon(x, y, polygon_coords):

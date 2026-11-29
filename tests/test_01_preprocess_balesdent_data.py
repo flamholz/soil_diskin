@@ -1,5 +1,8 @@
+from pathlib import Path
+
 import pandas as pd
 import numpy as np
+import pytest
 from unittest import TestCase
 
 from soil_diskin.data_wrangling import process_balesdent_data
@@ -11,6 +14,10 @@ pbd = process_balesdent_data
 # The column with index 3 has a NaN for Ctotal_0-100estim that should be
 # but in the raw data this case does not occur, so it will remain as is. 
 MOCK_DATA = {
+    'Identifier_1':     ['N001', 'N002', 'N003', 'N004', 'N005', 'N006'],
+    'Internal_profile_ID': ['a', 'b', 'c', 'd', 'e', 'f'],
+    'Bibliographic_reference': ['Ref A', 'Ref A', 'Ref B', 'Ref C', 'Ref D', 'Ref D'],
+    'Land_Use':         ['CROP', 'CROP', 'FOREST', 'GRASSLAND', 'CROP', 'CROP'],
     'Latitude':         [10.0,  15.0,   20.0,   25.0,   30.0,   30.0],
     'Longitude':        [100.0, 105.0,  110.0,  115.0,  120.0,  120.0],
     'Duration_labeling':[10,    20,     10,     20,     100,    100],
@@ -207,3 +214,53 @@ class TestProcessBalesdentData(TestCase):
         self.assertTrue(mask.any())
         self.assertEqual(processed_data.loc[mask, 'Ctotal_0-100estim'].values[0], 50.0)
 
+
+
+def test_sites_keep_their_workbook_identities():
+    """Averaged rows are listed in the site's identifier columns; site_id is the first one."""
+    sites = pbd(mock_raw_data(), keep_missing_soc=True)
+    merged = sites[sites.Latitude == 30.0].iloc[0]
+    assert merged.site_id == 'N005' and merged.Identifier_1 == 'N005;N006'
+    assert merged.Internal_profile_ID == 'e;f' and merged.Bibliographic_reference == 'Ref D'
+    assert merged.workbook_rows == '4;5' and merged.n_workbook_rows == 2
+    assert sites.site_id.is_unique
+
+
+def test_land_uses_at_one_location_are_separate_sites():
+    """Rows that share a location and duration but not a land use are different transitions."""
+    raw = mock_raw_data()
+    raw.loc[5, 'Land_Use'] = 'GRASSLAND'
+    sites = pbd(raw, keep_missing_soc=True)
+    at_30 = sites[sites.Latitude == 30.0]
+    assert at_30.Land_Use.tolist() == ['CROP', 'GRASSLAND']
+    assert at_30.Identifier_1.tolist() == ['N005', 'N006']
+    assert (at_30.n_workbook_rows == 1).all()
+
+
+WORKBOOK = Path(__file__).resolve().parents[1]/'data/balesdent_2018/balesdent_2018_raw.xlsx'
+PROCESSED = Path(__file__).resolve().parents[1]/'results/processed_balesdent_2018.csv'
+LAYERS = Path(__file__).resolve().parents[1]/'results/processed_balesdent_2018_sampled_soilgrids.csv'
+
+
+@pytest.mark.skipif(not WORKBOOK.exists(), reason='Balesdent workbook not downloaded')
+def test_every_workbook_row_is_in_exactly_one_site():
+    raw = pd.read_excel(WORKBOOK, skiprows=7)
+    sites = pbd(raw, keep_missing_soc=True)
+    rows = [int(row) for rows in sites.workbook_rows for row in rows.split(';')]
+    assert sorted(rows) == list(range(len(raw)))
+    identifiers = [i for ids in sites.Identifier_1 for i in ids.split(';')]
+    assert sorted(identifiers) == sorted(raw.Identifier_1)
+    assert sites.site_id.is_unique and len(sites) == 101  # 112 rows; 10 sites average 2-3 rows of one land use
+    # No site averages different land uses.
+    for site in sites.itertuples():
+        rows = [int(row) for row in site.workbook_rows.split(';')]
+        assert set(raw.Land_Use[rows]) == {site.Land_Use}
+
+
+@pytest.mark.skipif(not (PROCESSED.exists() and LAYERS.exists()), reason='run the preprocessing step first')
+def test_processed_sites_link_to_the_layer_profiles():
+    """The bulk and depth-resolved tables share the workbook's Identifier_1."""
+    sites = pd.read_csv(PROCESSED)
+    layers = pd.read_csv(LAYERS, dtype={'profile_id': str})
+    identifiers = {i for ids in sites.Identifier_1 for i in ids.split(';')}
+    assert set(layers.Identifier_1) <= identifiers

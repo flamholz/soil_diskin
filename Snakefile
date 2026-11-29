@@ -165,12 +165,13 @@ rule download_whittaker_biomes:
 # Step 01: Preprocess Balesdent data
 rule preprocess_balesdent:
     input:
-        "data/balesdent_2018/balesdent_2018_raw.xlsx"
+        raw="data/balesdent_2018/balesdent_2018_raw.xlsx",
+        code=["notebooks/01_preprocess_balesdent_data.py", "soil_diskin/data_wrangling.py"],
     output:
         csv="results/processed_balesdent_2018.csv",
         meta="results/processed_balesdent_2018.json",
     shell:
-        "python notebooks/01_preprocess_balesdent_data.py -i {input} -o {output.csv} --backfill"
+        "python notebooks/01_preprocess_balesdent_data.py -i {input.raw:q} -o {output.csv:q} --backfill"
 
 # Step 01b: Preprocess 14C atmospheric history data
 rule preprocess_14C_data:

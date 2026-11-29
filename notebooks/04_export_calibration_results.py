@@ -6,7 +6,7 @@ permutation null, {column} names the observation that was shuffled (turnover or
 fm).
 
 Each row is a processed Balesdent site. Columns are the site identifiers and
-observations (source_row, latitude, longitude, turnover, fm_obs, A_r), the
+observations (source_row, site_id, latitude, longitude, turnover, fm_obs, A_r), the
 site's 13C labeling observations (fnew_obs, the 0-100 cm fraction of new carbon,
 total_fnew in the processed sites, after labeling_duration years), the
 calibrated parameters, and the model's steady-state turnover (model_T)
@@ -17,7 +17,9 @@ observed fm_obs with the project's 14C decay constant. It is not the model's mea
 age and is negative where fm_obs > 1 (post-bomb carbon).
 
 source_row is the 0-based row of results/processed_balesdent_2018.csv. Rows are
-site-level means, so it does not map back to a single row of the raw workbook.
+site-level means of workbook rows with one location, labeling duration and land
+use; site_id is the workbook Identifier_1 of the site's first row, and the
+processed table lists all of its rows (Identifier_1, workbook_rows).
 
 Each model is also exported for the permutation null (02b_permute_data.py) as
 {model}_calibration_results_permuted_turnover_balesdent.csv, with the same columns plus a
@@ -119,7 +121,8 @@ def export_model(sites, calibration_path, columns):
     for name, source in [('Latitude', 'latitude'), ('Longitude', 'longitude')]:
         if name in calibration and not np.allclose(calibration[name], sites.loc[rows, name], equal_nan=True):
             raise ValueError(f'{calibration_path} {name} does not match {SITES_PATH} row order')
-    out = pd.DataFrame({'source_row': rows, 'latitude': sites.loc[rows, 'Latitude'].to_numpy(),
+    out = pd.DataFrame({'source_row': rows, 'site_id': sites.loc[rows, 'site_id'].to_numpy(),
+                        'latitude': sites.loc[rows, 'Latitude'].to_numpy(),
                         'longitude': sites.loc[rows, 'Longitude'].to_numpy()})
     if 'replicate' in calibration:
         out.insert(0, 'replicate', calibration['replicate'])
