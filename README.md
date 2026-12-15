@@ -262,13 +262,21 @@ points. Coefficients are saved in `mu_vs_sigma_linear_fits.csv`:
 uv run python notebooks/experimental/lognormal_randomization_experiment.py --n-jobs 4
 ```
 
-The default seed is 42. Results, donor row indices, exclusions, fit diagnostics,
-and the two-panel `mu_vs_sigma.png` (also PDF/SVG) are saved in
-`results/experimental/lognormal_randomization/`. Original fit columns use an
+The default seed is 42. Results, donor row indices, exclusions and fit
+diagnostics are saved in `results/experimental/lognormal_randomization/`, and the
+two-panel `mu_vs_sigma.png` (also PDF/SVG) in
+`figures/experimental/lognormal_randomization/`. Original fit columns use an
 `original_` prefix in each fits CSV. Layers are pooled across sites
 and depths; only positive, finite turnover–Fm observations enter either pool.
 This is one randomization, not a significance test. To repeat with another
 seed, supply `--seed` and a new `--output-dir`; existing runs are preserved.
+
+This holds for every run-style experiment in `notebooks/experimental/`: a
+run's figures go to `figures/experimental/<run>`, named after its output folder
+`results/experimental/<run>`, and a run stops before writing anything if either
+folder already holds files. `--figure-dir` names another figure folder; add
+`--overwrite-figures` to write into one that already holds files. An output
+folder outside the repository keeps its figures beside its tables.
 
 ## Synthetic lognormal parameter recovery
 
@@ -282,7 +290,8 @@ uv run python notebooks/experimental/lognormal_recovery_experiment_direct.py --n
 Synthetic turnover and Fm contain no measurement noise. The fitter sees only
 those observations and retains its normal higher-σ solution preference.
 `results/experimental/lognormal_recovery_direct/` contains all true/fitted values,
-errors, a run summary, and `true_vs_fitted.png` (also PDF/SVG). The historical
+errors and a run summary; `figures/experimental/lognormal_recovery_direct/`
+contains `true_vs_fitted.png` (also PDF/SVG). The historical
 LOWESS and multiple-root experiments remain in their original scripts.
 
 ## Power law with a smooth slow-rate cutoff
@@ -302,13 +311,14 @@ Fit both existing exponents, `exp(-EulerGamma)` and half that value, to the
 ```
 
 Outputs in `results/experimental/soft_cutoff_powerlaw/` include fitted parameters
-and diagnostics, predictions, RMSE/KGE scores, and PNG/PDF/SVG figures. The
+and diagnostics, predictions and RMSE/KGE scores; the PNG/PDF/SVG figures are in
+`figures/experimental/soft_cutoff_powerlaw/`. The
 Figure 4-style scatter plots compare saved shifted-cutoff predictions with the
 new fits, including the available SoilGrids stock q05/q95 scenarios. Observed
 new-carbon fractions do not enter calibration. The rate plots show input
 `p(k)` against a logarithmic rate axis and density per decade `ln(10)*k*p(k)`;
 `--site-row` selects an example (default 0), and another figure shows all records.
-Use `--output PATH` for a new run; existing output directories are preserved.
+Use `--output PATH` for a new run; existing runs (tables and figures) are preserved.
 
 The fitter uses three starts in log parameters and checks every selected fit
 against adaptive rate quadrature. The atmospheric history and its oldest-age
@@ -324,8 +334,10 @@ To compare 19 equally spaced fixed exponents from 0.05 to 0.95 (step 0.05):
 ```
 
 This fits the 99 central-stock records for each alpha and saves
-`fits_and_predictions.csv`, `metrics.csv`, and `metrics_vs_alpha.png` (also PDF
-and SVG) in `results/experimental/soft_cutoff_alpha_sweep_interior/`. Use
+`fits_and_predictions.csv` and `metrics.csv` in
+`results/experimental/soft_cutoff_alpha_sweep_interior/`, and
+`metrics_vs_alpha.png` (also PDF and SVG) in
+`figures/experimental/soft_cutoff_alpha_sweep_interior/`. Use
 `--n-alphas`, `--alpha-min`, and `--alpha-max` to change the grid, or `--output`
 for another run. Near zero, the fitter expands the
 lower beta bound when necessary, recording the bound used and any remaining
@@ -364,8 +376,9 @@ those fits. Observed new-carbon fractions enter only the subsequent RMSE/KGE
 comparison, with the same record weighting and KGE definition as Figure 4.
 
 Results in `results/experimental/generalized_lognormal_scan/` include all fits
-and predictions, the score table, `metrics_vs_beta` and `best_shape_scatter`
-figures in PNG/PDF/SVG, and provenance. Use `--beta-min`, `--beta-max`,
+and predictions, the score table and provenance; the `metrics_vs_beta` and
+`best_shape_scatter` figures (PNG/PDF/SVG) are in
+`figures/experimental/generalized_lognormal_scan/`. Use `--beta-min`, `--beta-max`,
 `--n-betas`, or a fresh `--output` directory for another scan. Quadrature is
 centered on the resident-rate distribution rather than truncating the input
 tail; every final fit is checked with adaptive integration and exact atmospheric

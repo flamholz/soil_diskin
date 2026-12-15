@@ -34,11 +34,11 @@ from soil_diskin import constants  # noqa: E402
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import default_atmosphere, load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 
 fit_lognormal = import_module("soil_diskin.experimental.lognormal").fit_observation
 SITES = ROOT / "results/all_sites_14C_turnover.csv"
 OUTPUT = ROOT / "results/experimental/bulk_log_rate_shuffle"
-FIGURES = ROOT / "figures/experimental/bulk_log_rate_shuffle"
 MODELS = ["lognormal", "hockey_stick"]
 
 
@@ -172,10 +172,11 @@ def plot_results(original, example, null, summary, output):
         plt.close(fig)
 
 
-def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_fit_cache=None, figure_dir=None):
+def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_fit_cache=None, figure_dir=None,
+         overwrite_figures=False):
     output = Path(output_dir)
-    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     sites = pd.read_csv(SITES)
     assert np.isfinite(sites[["turnover", "fm"]]).all().all()
     assert sites[["turnover", "fm"]].gt(0).all().all()
@@ -309,6 +310,6 @@ if __name__ == "__main__":
     parser.add_argument("--n-permutations", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=20261019)
     parser.add_argument("--n-jobs", type=int, default=4)
-    parser.add_argument("--figure-dir", type=Path, default=FIGURES, help="Folder for the figures; the tables stay in the output folder.")
+    add_figure_arguments(parser)
     parser.add_argument("--pair-fit-cache", type=Path, help="Optional completed pair tables from a matching interrupted run.")
     main(**vars(parser.parse_args()))

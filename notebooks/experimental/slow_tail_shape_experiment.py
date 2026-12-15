@@ -36,10 +36,10 @@ sys.path.insert(0, str(ROOT))
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, diskin_C_of_t, inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 
 INPUT = ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv"
 OUTPUT = ROOT / "results/experimental/slow_tail_shape"
-FIGURES = ROOT / "figures/experimental/slow_tail_shape"
 TIMES = np.array([10., 30., 100.])
 CUTOFFS = [300., 1000., 10000.]
 
@@ -188,10 +188,10 @@ def plot_results(bounds, atoms, inputs, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None):
+def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None, overwrite_figures=False):
     output = Path(output)
-    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     inputs = pd.read_csv(INPUT)
     if limit is not None:
         inputs = inputs.iloc[:limit].copy()
@@ -289,8 +289,9 @@ def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
-    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
+    add_figure_arguments(parser)
     parser.add_argument('--grid-size', type=int, default=2001)
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
-    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir)
+    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir,
+         overwrite_figures=args.overwrite_figures)

@@ -25,6 +25,7 @@ from soil_diskin.continuum_models import LognormalDisKin
 from soil_diskin.experimental.lognormal import lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.run_output import require_empty_output, run_record
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir
 from soil_diskin.utils import file_digest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +34,6 @@ BASELINE = ROOT / 'results/04_model_predictions/depth_resolved/lognormal_model_p
 BULK = ROOT / 'results/04_model_predictions/lognormal_model_predictions.csv'
 SHI = ROOT / 'data/shi_2020/global_delta_14C.nc'
 OUTPUT = ROOT / 'results/experimental/depth_no_cutoff'
-FIGURES = ROOT / 'figures/experimental/depth_no_cutoff'
 from soil_diskin.experimental import lognormal as calibration  # noqa: E402
 from soil_diskin.experimental import site_inputs as turnover  # noqa: E402
 generate_predictions = import_module('notebooks.04_collect_continuum_model_predictions').generate_predictions
@@ -150,10 +150,10 @@ def validate_fits(fits):
     return diagnostics
 
 
-def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None):
+def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None, overwrite_figures=False):
     output_dir = Path(output_dir)
-    figures = output_dir if figure_dir is None else Path(figure_dir)
     require_empty_output(output_dir)
+    figures = run_figure_dir(output_dir, figure_dir, overwrite_figures)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = [INPUT, INPUT.with_suffix('.json'), BASELINE, BULK, SHI,
              ROOT / calibration.ATM_PATH, Path(__file__), Path(calibration.__file__),
@@ -216,5 +216,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
     parser.add_argument('--n-jobs', type=int, default=4)
-    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
+    add_figure_arguments(parser)
     main(**vars(parser.parse_args()))

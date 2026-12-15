@@ -39,12 +39,12 @@ sys.path.insert(0, str(ROOT))
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 
 fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
 BULK_INPUT = ROOT/'results/all_sites_14C_turnover.csv'
 LAYERED_INPUT = ROOT/'results/all_sites_14C_turnover_depth_resolved.csv'
 OUTPUT = ROOT/'results/experimental/lognormal_randomization'
-FIGURES = ROOT/'figures/experimental/lognormal_randomization'
 
 
 def randomize_inputs(sites, seed):
@@ -131,10 +131,11 @@ def plot_parameters(tables, seed, output_dir, figures):
     pd.DataFrame(regressions).to_csv(output_dir/'mu_vs_sigma_linear_fits.csv', index=False)
 
 
-def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, seed=42, n_jobs=4, figure_dir=None):
+def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, seed=42, n_jobs=4, figure_dir=None,
+         overwrite_figures=False):
     output_dir = Path(output_dir)
-    figures = output_dir if figure_dir is None else Path(figure_dir)
     require_empty_output(output_dir)
+    figures = run_figure_dir(output_dir, figure_dir, overwrite_figures)
     inputs = {'Bulk': Path(bulk_input), 'Depth-resolved': Path(layered_input)}
     prepared = {name: randomize_inputs(pd.read_csv(path, dtype={'profile_id': str}), seed)
                 for name, path in inputs.items()}
@@ -174,7 +175,7 @@ def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, 
             print(f'{name}: {metadata["datasets"][name]}', flush=True)
         figures.mkdir(parents=True, exist_ok=True)
         plot_parameters(tables, seed, output_dir, figures)
-    print(f'Saved experiment and mu-versus-sigma figure to {output_dir}', flush=True)
+    print(f'Saved experiment to {output_dir} and mu-versus-sigma figure to {figures}', flush=True)
 
 
 if __name__ == '__main__':
@@ -182,7 +183,7 @@ if __name__ == '__main__':
     parser.add_argument('--bulk-input', type=Path, default=BULK_INPUT)
     parser.add_argument('--layered-input', type=Path, default=LAYERED_INPUT)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT, help='Use a new or empty directory.')
-    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
+    add_figure_arguments(parser)
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--n-jobs', type=int, default=4)
     main(**vars(parser.parse_args()))

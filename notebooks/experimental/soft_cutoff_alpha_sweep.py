@@ -31,6 +31,7 @@ from soil_diskin import constants  # noqa: E402
 from soil_diskin.experimental.soft_cutoff import GIGPowerLawDisKin  # noqa: E402
 from soil_diskin.radiocarbon_utils import AtmC14  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
 
 
@@ -88,11 +89,13 @@ def plot_metrics(metrics, output):
     save_figure(fig, output, "metrics_vs_alpha")
 
 
-def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None):
+def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None, figure_dir=None,
+         overwrite_figures=False):
     if n_alphas < 2 or not 0 <= alpha_min < alpha_max <= 1:
         raise ValueError("n-alphas must be at least two and 0 <= alpha-min < alpha-max <= 1")
     output = Path(output)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     sources = [ROOT / "results/all_sites_14C_turnover.csv",
                ROOT / "results/processed_balesdent_2018.csv", ROOT / "data/14C_atm_annot.csv",
                Path(__file__), ROOT / "notebooks/experimental/soft_cutoff_powerlaw.py",
@@ -137,11 +140,12 @@ def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None):
             print(f"alpha={alpha:.2f}: RMSE={score['RMSE']:.6f}, KGE={score['KGE']:.6f}; "
                   f"calibrated={score['calibrated_N']}/{len(sites)}, boundaries={score['boundary_N']}", flush=True)
         metrics = pd.DataFrame(scores)
-        plot_metrics(metrics, output)
+        figures.mkdir(parents=True, exist_ok=True)
+        plot_metrics(metrics, figures)
         metadata.update(all_calibrated=bool(metrics.calibrated_N.eq(len(sites)).all()),
                         best_rmse_alpha=float(metrics.loc[metrics.RMSE.idxmin(), "alpha"]),
                         best_kge_alpha=float(metrics.loc[metrics.KGE.idxmax(), "alpha"]))
-        print(f"Saved {len(alphas)} alpha fits and metrics to {output}", flush=True)
+        print(f"Saved {len(alphas)} alpha fits and metrics to {output} and the figure to {figures}", flush=True)
 
 
 if __name__ == "__main__":
@@ -151,4 +155,5 @@ if __name__ == "__main__":
     parser.add_argument("--alpha-min", type=float, default=.05)
     parser.add_argument("--alpha-max", type=float, default=.95)
     parser.add_argument("--limit", type=int)
+    add_figure_arguments(parser)
     main(**vars(parser.parse_args()))

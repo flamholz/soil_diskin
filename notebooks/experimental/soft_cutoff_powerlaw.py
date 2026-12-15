@@ -33,6 +33,7 @@ from soil_diskin.experimental.soft_cutoff import GIGPowerLawDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal import inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import AtmC14  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
 
 ALPHAS = (float(np.exp(-constants.GAMMA)), float(np.exp(-constants.GAMMA) / 2))
@@ -195,10 +196,10 @@ def make_distributions(fits, sites, site_row, output, figures):
     save_figure(fig, figures, "rate_distributions_all_sites")
 
 
-def main(output, site_row=0, limit=None, figure_dir=None):
+def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=False):
     output = Path(output)
-    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     sources = [ROOT / "results/all_sites_14C_turnover.csv",
                ROOT / "results/processed_balesdent_2018.csv",
                ROOT / "data/14C_atm_annot.csv"]
@@ -266,8 +267,7 @@ def main(output, site_row=0, limit=None, figure_dir=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "results/experimental/soft_cutoff_powerlaw")
-    parser.add_argument("--figure-dir", type=Path, default=ROOT / "figures/experimental/soft_cutoff_powerlaw",
-                        help="Folder for the figures; the tables stay in the output folder.")
+    add_figure_arguments(parser)
     parser.add_argument("--site-row", type=int, default=0)
     parser.add_argument("--limit", type=int)
     main(**vars(parser.parse_args()))

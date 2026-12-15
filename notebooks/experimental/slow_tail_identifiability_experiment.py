@@ -41,12 +41,12 @@ sys.path.insert(0, str(ROOT))
 from soil_diskin.experimental.lognormal import diskin_C_of_t  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 from notebooks.experimental.slow_tail_shape_experiment import radio_response  # noqa: E402
 
 INPUT = ROOT/'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv'
 OBS = ROOT/'results/processed_balesdent_2018.csv'
 OUTPUT = ROOT/'results/experimental/slow_tail_identifiability'
-FIGURES = ROOT/'figures/experimental/slow_tail_identifiability'
 CUTOFFS = [100., 300., 1000., 10000.]
 TIMES = [10., 30., 100.]
 
@@ -259,10 +259,10 @@ def make_figures(bounds, mass_bounds, summary, coverage, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, grid_size=3601, limit=None, figure_dir=None):
+def main(output=OUTPUT, grid_size=3601, limit=None, figure_dir=None, overwrite_figures=False):
     output = Path(output)
-    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     inputs, observations = pd.read_csv(INPUT), pd.read_csv(OBS)
     align = ['Latitude', 'Longitude', 'Ctotal_0-100estim']
     np.testing.assert_allclose(inputs[align], observations[align], atol=1e-12, rtol=1e-12)
@@ -362,8 +362,9 @@ def main(output=OUTPUT, grid_size=3601, limit=None, figure_dir=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
-    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
+    add_figure_arguments(parser)
     parser.add_argument('--grid-size', type=int, default=3601)
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
-    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir)
+    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir,
+         overwrite_figures=args.overwrite_figures)

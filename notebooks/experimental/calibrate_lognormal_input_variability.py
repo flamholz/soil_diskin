@@ -8,7 +8,8 @@ Each observation is fitted with soil_diskin.calibration.fit_observation and
 lognormal_spec(), as script 03b does, so starts, bounds and tolerances match the
 real calibration.
 
-Outputs:
+Outputs (the CSV beside the input; the figures in the matching figure folder,
+figures/experimental/ for an input in results/experimental/):
     <input stem>_calibration.csv: simulated sites with fitted mu, sigma and fit status.
     <input stem>_calibration.png: calibrated sigma vs. mu, with the true values
         used in the simulation for reference.
@@ -39,6 +40,7 @@ sys.path.insert(0, str(ROOT))  # Support direct execution.
 
 from soil_diskin.calibration import fit_observation, lognormal_spec
 from soil_diskin.radiocarbon_utils import load_atm14c
+from notebooks.experimental.figure_paths import figure_dir_for
 
 INPUT = ROOT/'results/experimental/lognormal_input_variability.csv'
 CALIBRATION = ROOT/'results/03_calibrate_models/lognormal_model_optimization_results.csv'
@@ -175,7 +177,10 @@ def main(input=INPUT, n_jobs=-1):
     input = Path(input)
     result = calibrate(pd.read_csv(input), n_jobs)
     # Build names directly; with_suffix would cut stems that contain dots, e.g. cv0.05.
-    csv, png = (input.with_name(f'{input.stem}_calibration.{ext}') for ext in ['csv', 'png'])
+    csv = input.with_name(f'{input.stem}_calibration.csv')
+    figures = figure_dir_for(input.parent)
+    figures.mkdir(parents=True, exist_ok=True)
+    png = figures/f'{input.stem}_calibration.png'
     result.to_csv(csv, index=False)
     fig = plot(result)
     fig.savefig(png, dpi=300)
@@ -186,7 +191,7 @@ def main(input=INPUT, n_jobs=-1):
     # This is a more direct comparison to the real calibration, which was done on those sites.
     reference = pd.read_csv(CALIBRATION)
     reference = reference[reference.calibration_status.eq('calibrated')]
-    png_range = input.with_name(f'{input.stem}_calibration_observed_range.png')
+    png_range = figures/f'{input.stem}_calibration_observed_range.png'
     fig = plot_observed_range(result, reference)
     fig.savefig(png_range, dpi=300)
     plt.close(fig)

@@ -29,7 +29,7 @@ Fm = R exp(lambda (year - 1950)), so R = Fm exp(-lambda (year - 1950)) when only
 is reported. The atmospheric record ends in 2013, so later profiles are dropped.
 As elsewhere in the pipeline, one atmospheric curve is used for both hemispheres.
 
-Outputs (results/experimental/):
+Outputs (tables in results/experimental/, the figure in figures/experimental/):
     israd_npp.csv: cached NPP mean and SD per location (g C/m²/yr).
     israd_lognormal_calibration.csv: pseudo-bulk profiles with NPP, turnover and fits.
     israd_lognormal_calibration.png: calibrated sigma vs. mu.
@@ -59,6 +59,7 @@ from soil_diskin.calibration import fit_observation, lognormal_spec
 from soil_diskin.israd import DEPTH, load_layers, pseudo_bulk
 from soil_diskin.npp import fetch_modis_npp, initialize
 from soil_diskin.radiocarbon_utils import load_atm14c
+from notebooks.experimental.figure_paths import figure_dir_for
 
 ISRAD = ROOT/'data/ISRaD/ISRaD_data_flat_layer_v 2.9.9.2025-08-14.csv'
 BALESDENT = ROOT/'results/processed_balesdent_2018.csv'
@@ -235,7 +236,10 @@ def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR):
     profiles = profiles[profiles.turnover.gt(0) & np.isfinite(profiles.turnover)]
     result = calibrate(profiles.reset_index(drop=True), n_jobs)
 
-    csv, png = (output_dir/f'israd_lognormal_calibration.{ext}' for ext in ['csv', 'png'])
+    csv = output_dir/'israd_lognormal_calibration.csv'
+    figures = figure_dir_for(output_dir)
+    figures.mkdir(parents=True, exist_ok=True)
+    png = figures/'israd_lognormal_calibration.png'
     result.to_csv(csv, index=False)
     reference = pd.read_csv(CALIBRATION)
     fig = plot(result, reference)

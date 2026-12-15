@@ -1,7 +1,8 @@
 """Re-score Figure 4 with 1 m Cnew/Ctotal observations; keep predictions fixed.
 
 Run from the repository root: python -m notebooks.experimental.fig4_stock_ratio
-Outputs go to results/fig4_stock_ratio; the normal Figure 4 is not overwritten.
+Tables go to results/fig4_stock_ratio and figures to figures/experimental/fig4_stock_ratio;
+the normal Figure 4 is not overwritten.
 """
 from pathlib import Path
 import hashlib
@@ -12,11 +13,14 @@ import numpy as np
 import pandas as pd
 from permetrics.regression import RegressionMetric
 
+from notebooks.experimental.figure_paths import figure_dir_for
 from notebooks.viz import color_palette
 from soil_diskin.data_wrangling import process_balesdent_data
 
 OUT = Path('results/fig4_stock_ratio')
 OUT.mkdir(parents=True, exist_ok=True)
+FIGURES = figure_dir_for(OUT)
+FIGURES.mkdir(parents=True, exist_ok=True)
 PRED = Path('results/04_model_predictions')
 RAW = Path('data/balesdent_2018/balesdent_2018_raw.xlsx')
 SITES = Path('results/processed_balesdent_2018.csv')
@@ -131,7 +135,7 @@ for cohort, selector in [('all', pd.Series(True, index=observations.index)),
                      'estimated': 'Cnew / Ctotal, estimated 0–100 cm'}[column]
             fig.suptitle(f'{label} · {len(x)} records', fontsize=9)
             for ext in ['png', 'pdf']:
-                fig.savefig(OUT / f'fig4_{cohort}_{column}.{ext}', dpi=300, bbox_inches='tight')
+                fig.savefig(FIGURES / f'fig4_{cohort}_{column}.{ext}', dpi=300, bbox_inches='tight')
             plt.close(fig)
 
 metrics = pd.DataFrame(metrics)

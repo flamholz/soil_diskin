@@ -37,12 +37,12 @@ sys.path.insert(0, str(ROOT))
 from soil_diskin.experimental.lognormal import diskin_C_of_t, lognormal_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
+from notebooks.experimental.figure_paths import add_figure_arguments, run_figure_dir  # noqa: E402
 from notebooks.experimental.slow_tail_shape_experiment import radio_response  # noqa: E402
 
 INPUT = ROOT/'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv'
 OBS = ROOT/'results/processed_balesdent_2018.csv'
 OUTPUT = ROOT/'results/experimental/slow_tail_removal'
-FIGURES = ROOT/'figures/experimental/slow_tail_removal'
 CUTOFFS = [100., 300., 1000., 10000.]
 FIT_TOL = 1e-7
 
@@ -218,10 +218,10 @@ def make_figures(predictions, scores, calibration, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, limit=None, draws=10000, figure_dir=None):
+def main(output=OUTPUT, limit=None, draws=10000, figure_dir=None, overwrite_figures=False):
     output = Path(output)
-    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
+    figures = run_figure_dir(output, figure_dir, overwrite_figures)
     inputs, observations = pd.read_csv(INPUT), pd.read_csv(OBS)
     align = ['Latitude', 'Longitude', 'Ctotal_0-100estim']
     np.testing.assert_allclose(inputs[align], observations[align], rtol=1e-12, atol=1e-12)
@@ -304,8 +304,9 @@ def main(output=OUTPUT, limit=None, draws=10000, figure_dir=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
-    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
+    add_figure_arguments(parser)
     parser.add_argument('--limit', type=int)
     parser.add_argument('--bootstrap-draws', type=int, default=10000)
     args = parser.parse_args()
-    main(args.output_dir, args.limit, args.bootstrap_draws, figure_dir=args.figure_dir)
+    main(args.output_dir, args.limit, args.bootstrap_draws, figure_dir=args.figure_dir,
+         overwrite_figures=args.overwrite_figures)
