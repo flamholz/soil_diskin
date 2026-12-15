@@ -112,7 +112,7 @@ gfortran --version  # Verify installation
 uv run pytest tests/
 
 # Run specific test file
-uv run pytest tests/test_models.py -v
+uv run pytest tests/test_continuum_models.py -v
 ```
 
 ### Run the analysis pipeline
@@ -200,7 +200,9 @@ local mu/sigma fitting. They informed the choice to remove transport.
 To tune h with separate train/validation/test locations:
 
 ```sh
-uv run python notebooks/tune_layered_input_depth.py --output-dir results/my_h_search
+# removed in commit 0b37d11; recover it with
+# git show 0b37d11^:notebooks/tune_layered_input_depth.py > tune_layered_input_depth.py
+uv run python tune_layered_input_depth.py --output-dir results/my_h_search
 ```
 
 This selects h by validation RMSE and then evaluates it against the fixed 30 cm
@@ -296,10 +298,12 @@ LOWESS and multiple-root experiments remain in their original scripts.
 
 ## Power law with a smooth slow-rate cutoff
 
-`SoftCutoffPowerLawDisKin(beta, epsilon, alpha)` uses the normalized input-rate
-density `p(k) ∝ k^(alpha-1) exp(-beta*k - epsilon/k)`. Here `beta` is a time in
-years, `epsilon` is a rate in year⁻¹ (not a hard minimum), and `alpha` is the
-exponent called `beta` in the older `GeneralPowerLawDisKin` class. Survival,
+`GIGPowerLawDisKin(beta, epsilon, alpha)` in `soil_diskin/experimental/soft_cutoff.py`
+uses the normalized input-rate density `p(k) ∝ k^(alpha-1) exp(-beta*k - epsilon/k)`.
+Here `beta` is a time in years, `epsilon` is a rate in year⁻¹ (not a hard
+minimum), and `alpha` is the exponent of `GeneralPowerLawDisKin`. It is the same
+model as the pipeline's `SoftCutoffPowerLawDisKin(t_min, t_max, alpha)` in
+`soil_diskin/continuum_models.py`, at `t_min = beta` and `t_max = 1/epsilon`. Survival,
 hazard, turnover, mean age, and steady-state new-carbon fraction use analytic
 scaled-Bessel expressions. Resident-carbon rates have density `p(k)/(k*T)`.
 
@@ -322,7 +326,8 @@ Use `--output PATH` for a new run; existing runs (tables and figures) are preser
 
 The fitter uses three starts in log parameters and checks every selected fit
 against adaptive rate quadrature. The atmospheric history and its oldest-age
-constant tail match the original generalized power-law model. Parameter bounds,
+constant tail are the pipeline's (main holds the last record value, 1.5285,
+beyond the record; fits saved before the merge used 1.359). Parameter bounds,
 source hashes, convergence, residuals, and boundary flags are saved with each
 run. Run `pytest tests/test_soft_cutoff_powerlaw.py` for independent Laplace,
 normalization, moment, hazard, age-CDF, and synthetic recovery checks.
@@ -347,7 +352,7 @@ alpha from these scores is model selection on the Balesdent observations.
 ## Generalized lognormal shape scan
 
 `GeneralizedLognormalDisKin(mu, scale, beta)` in
-`soil_diskin/generalized_lognormal.py` uses a symmetric generalized normal
+`soil_diskin/experimental/generalized_lognormal.py` uses a symmetric generalized normal
 distribution for natural log rates:
 
 ```text
@@ -370,9 +375,9 @@ Scan 20 fixed shapes from 1.2 to 5.0 in steps of 0.2:
 For each shape and bulk record, turnover determines mu at each candidate scale;
 the fitter finds radiocarbon roots over scale=0.01–32 and prefers the largest
 scale when it detects multiple roots, matching the existing lognormal policy.
-The atmosphere, including the constant ancient-tail convention, matches the
-saved lognormal fits. The beta=2 case can therefore be checked directly against
-those fits. Observed new-carbon fractions enter only the subsequent RMSE/KGE
+The atmosphere is the pipeline's, with main's ancient tail (the last record
+value, 1.5285). Lognormal fits saved before the merge used a tail of 1.359, so
+the beta=2 case matches them only after a refit with the current tail. Observed new-carbon fractions enter only the subsequent RMSE/KGE
 comparison, with the same record weighting and KGE definition as Figure 4.
 
 Results in `results/experimental/generalized_lognormal_scan/` include all fits

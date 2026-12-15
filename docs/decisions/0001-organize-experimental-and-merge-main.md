@@ -105,8 +105,8 @@ Also held back, on Lead's word:
 | Path | Size | Why |
 |---|---|---|
 | `data/fujisaki_2026/` (7 files) | 1.3 MB | Yinon's own copy of the Fujisaki tables. It is the same bytes as the archive and is kept, not deleted. |
-| `output/pdf/powerlaw_radiocarbon_derivation.pdf` | 476 KB | Its links point to `file:///Users/yinonmb/...`. Its source, `docs/notes/modeling/powerlaw_radiocarbon_derivation.md`, is committed and has no machine paths. |
-| `notebooks/tracer_simulation_test copy.ipynb` | 287 KB | Its outputs carry `/Users/yinonmb/soil_diskin` paths. |
+| `output/pdf/powerlaw_radiocarbon_derivation.pdf` | 476 KB | Its links point to files on Yinon's Mac (absolute `file://` paths). Its source, `docs/notes/modeling/powerlaw_radiocarbon_derivation.md`, is committed and has no machine paths. |
+| `notebooks/tracer_simulation_test copy.ipynb` | 287 KB | Its outputs carry absolute paths on Yinon's Mac. |
 
 ## Exit checks
 
@@ -132,7 +132,7 @@ Also held back, on Lead's word:
 
 ### Imports
 
-Every script in `notebooks/experimental/` was imported in a fresh clone on oort, in two modes. Module mode is `import notebooks.experimental.X` from the root. File mode is what `python notebooks/experimental/X.py` sees: its own folder on the path, not the root. The checker is `import_check.py`; its outputs sit beside the clone in `/home/yinonmb/projects/soil_diskin_freshclone_20261215/`.
+Every script in `notebooks/experimental/` was imported in a fresh clone on oort, in two modes. Module mode is `import notebooks.experimental.X` from the root. File mode is what `python notebooks/experimental/X.py` sees: its own folder on the path, not the root. The checker is `import_check.py`; its outputs sit beside the clone on oort.
 
 | Commit | Job | Module mode | File mode |
 |---|---|---|---|
