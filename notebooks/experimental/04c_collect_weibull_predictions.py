@@ -15,13 +15,10 @@ The 5%/95% columns propagate the turnover-uncertainty calibrations.
 Run from the repository root:
     .venv/bin/python notebooks/experimental/04c_collect_weibull_predictions.py
 """
-import sys
-from os import path
 
 import pandas as pd
 
-sys.path.insert(0, path.join(path.dirname(__file__)))
-from continuum_models_experimental import WeibullDisKin
+from notebooks.experimental.continuum_models_experimental import WeibullDisKin
 
 # Load the site data
 site_data = pd.read_csv('results/processed_balesdent_2018.csv')

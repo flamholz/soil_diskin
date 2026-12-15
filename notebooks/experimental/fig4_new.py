@@ -36,7 +36,7 @@ from numpy.polynomial.hermite_e import hermegauss
 from scipy.interpolate import interp1d
 from scipy.stats import norm
 from permetrics.regression import RegressionMetric
-import viz
+from notebooks import viz
 
 plt.style.use('notebooks/style.mpl')
 pal = viz.color_palette()

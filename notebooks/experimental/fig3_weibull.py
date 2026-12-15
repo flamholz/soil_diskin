@@ -15,16 +15,13 @@ Run from the notebooks/ directory so the local `viz` module imports:
     cd notebooks && ../.venv/bin/python experimental/fig3_weibull.py
 """
 import os
-import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from permetrics.regression import RegressionMetric
 from sklearn.metrics import root_mean_squared_error
 
-# viz lives in notebooks/; make it importable regardless of where we run from
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import viz
+from notebooks import viz
 
 # allow running from repo root or from notebooks/
 if os.getcwd().endswith("experimental"):

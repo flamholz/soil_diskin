@@ -21,7 +21,6 @@ Run from the repo root:
 """
 
 import os
-import sys
 
 import numpy as np
 import pandas as pd
@@ -31,8 +30,7 @@ from sklearn.metrics import root_mean_squared_error
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(REPO_ROOT)
-sys.path.insert(0, os.path.join(REPO_ROOT, "notebooks"))  # for the local `viz` module
-import viz  # noqa: E402
+from notebooks import viz  # noqa: E402
 
 all_sites = pd.read_csv("results/processed_balesdent_2018.csv")
 plt.style.use("notebooks/style.mpl")

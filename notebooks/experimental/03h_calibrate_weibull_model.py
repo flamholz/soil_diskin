@@ -29,7 +29,6 @@ AbstractDiskinModel.radiocarbon_age_integrand).
 Run from the repository root:
     .venv/bin/python notebooks/experimental/03h_calibrate_weibull_model.py
 """
-import sys
 from os import path
 
 import numpy as np
@@ -39,8 +38,7 @@ from scipy.optimize import minimize
 from scipy.special import gamma
 from tqdm import tqdm
 
-sys.path.insert(0, path.join(path.dirname(__file__)))
-from continuum_models_experimental import WeibullDisKin
+from notebooks.experimental.continuum_models_experimental import WeibullDisKin
 
 
 def objective_function(params, merged_site_data):

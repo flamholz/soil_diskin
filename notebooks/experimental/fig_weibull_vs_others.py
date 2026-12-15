@@ -11,7 +11,6 @@ Run from anywhere:
     .venv/bin/python notebooks/experimental/fig_weibull_vs_others.py
 """
 import os
-import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -21,8 +20,7 @@ if os.getcwd().endswith("experimental"):
 elif os.getcwd().endswith("notebooks"):
     os.chdir("..")
 
-sys.path.insert(0, os.path.join("notebooks"))
-import viz
+from notebooks import viz
 
 plt.style.use("notebooks/style.mpl")
 pal = viz.color_palette()

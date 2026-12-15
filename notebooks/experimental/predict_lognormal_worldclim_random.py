@@ -16,10 +16,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.metrics.pairwise import haversine_distances
 from sklearn.model_selection import GridSearchCV, KFold
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root
 from notebooks.experimental.predict_lognormal_worldclim import (  # noqa: E402
     COORDS, METHODS, OUTPUT as PREVIOUS, REPEATS, ROOT, SEED, TARGETS,
     VARIABLES, evaluate_fold, model_specs,

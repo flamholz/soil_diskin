@@ -45,8 +45,8 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["soil_diskin*"]
-exclude = ["tests*", "notebooks*", "data*", "results*", "__pycache__*", "*.egg-info*"]
+include = ["soil_diskin*", "notebooks*"]
+exclude = ["tests*", "data*", "results*", "__pycache__*", "*.egg-info*"]
 
 [tool.setuptools.package-data]
 soil_diskin = ["py.typed"]

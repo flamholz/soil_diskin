@@ -8,10 +8,7 @@ import matplotlib.pyplot as plt
 
 from soil_diskin.continuum_models import PowerLawDisKin
 from scipy.interpolate import interp1d
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root
 from notebooks import viz  # noqa: E402
 colors = viz.color_palette()
 
