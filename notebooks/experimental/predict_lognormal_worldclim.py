@@ -30,7 +30,10 @@ from sklearn.model_selection import GridSearchCV, GroupKFold, KFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from plot_mu_worldclim_correlations import VARIABLES
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repository root
+from notebooks.experimental.plot_mu_worldclim_correlations import VARIABLES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'results/worldclim_prediction'
