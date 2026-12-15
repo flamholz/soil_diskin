@@ -80,24 +80,30 @@ coordinates, depth bounds, land use, vegetation, and site NPP columns. It return
 layer input rates; `InputAllocation` supplies the existing exponential distribution.
 Local fitting and the numerical solver are unchanged.
 
-The existing `LognormalDisKinFast` owns the numerical evaluator and updates
-mu/sigma in place. Its optional cached quadrature integrates the resident
-density across the fitting bounds. Its separate survival discretization uses
-the input density; those weights are intentionally different. `layer_model(atmosphere)`
-is a small factory configuring that existing model for layer fits.
-Both lognormal classes share the analytic turnover helper in `lognormal.py`.
+Script 03b uses `LognormalDisKinFast` with an optional `fm_evaluator` returned
+by `cached_radiocarbon(atm)` in `lognormal.py`. The cache is prepared once;
+each parameter trial uses the model's turnover, mean age, and radiocarbon method.
+Without an evaluator, the original adaptive radiocarbon calculation is retained.
+The older `layer_model(atmosphere)` uses `LognormalQuadrature` for its combined
+stock and f_new predictions; script 03b has no dependency on that module.
+Both caches use the same atmospheric integral, resident-density weights, and grid.
 
-- Fit stock residual / (0.1 × observed stock) and fm residual / 0.02.
-- Keep mu bounds [-15,10], sigma bounds [0.05,5], without depth regularization.
+- Script 03b minimizes squared relative turnover and Fm errors, with equal
+  weight for equal percentage errors. The older `layered_workflow` retains
+  stock residual / (0.1 × observed stock) and fm residual / 0.02.
+- Keep mu bounds [-15,10], sigma bounds [0.01,5], without depth regularization.
+- Use least-squares tolerances `ftol=xtol=gtol=1e-13`, up to 2,000 evaluations
+  per start, and log-rate quadrature steps 0.005 (fit) and 0.0025 (verification).
 - Use starting sigmas (2.5,1,4), initializing mu from stock/input.
-- Retain all starts as `FitResult` records, including failures. The smallest
-  objective is primary; f_new never participates in that choice.
+- If multiple converged fits match relative stock and absolute Fm to 1e-10,
+  select the highest sigma; otherwise select the lowest weighted objective.
+- Retain all starts as `FitResult` records, including failures. Observed f_new
+  never participates in candidate selection.
 - Report convergence, bound proximity, Jacobian rank, and a twice-finer grid
   check. Keep failed fits visible rather than reducing the evaluation cohort.
 - `layers.csv` includes inputs, parameters, predictions, residuals, diagnostics,
-  `implied_turnover_years` (observed stock / modeled input), and
-  `model_turnover_years` (T_i). `observed_turnover_years` remains a legacy alias
-  for the implied quantity, which is not an independent observation.
+  `turnover` (observed stock / modeled input, in years), and
+  `model_turnover_years` (T_i). Stock/input turnover is not an independent observation.
 - Retain all starts, requested-time predictions, near-best prediction ranges,
   exclusions, and settings/source fingerprints. Runs preserve existing output
   directories and mark interruptions or plotting failures explicitly.
