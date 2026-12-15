@@ -183,11 +183,21 @@ radiocarbon, then predicts its new-carbon fraction. The
 [pipeline guide](docs/notes/modeling/layered_lognormal_usage.md) walks through the
 three source files and the equations.
 
+Its code was removed in 32ebca6 and 0b37d11 (2026-09-28): `soil_diskin.layered_workflow`,
+`soil_diskin.layered_evaluation`, `notebooks/tune_layered_input_depth.py` and
+`notebooks/compare_jackson_inputs.py`, and step 02 has changed since. Revision 4996c4e
+is the last that holds all of it, so the commands below are that revision's and run in a
+worktree of it, with its own environment:
+
+```sh
+git worktree add ../soil_diskin_layered 4996c4e
+cd ../soil_diskin_layered
+uv sync
+```
+
 ```sh
 uv run python notebooks/01_preprocess_balesdent_data.py --depth-resolved
-uv run python notebooks/02a_fetch_npp.py  # needs Earth Engine; skip if results/02_npp/site_npp.csv exists
-uv run python notebooks/02c_get_layer_turnover_14C.py -i results/processed_balesdent_2018_sampled.csv \
-  -o results/all_sites_14C_turnover_sampled.csv
+uv run python notebooks/02_get_turnover_14C.py --depth-resolved
 uv run python -m soil_diskin.layered_workflow \
   --output-dir results/layered_no_transport
 ```
@@ -200,9 +210,7 @@ local mu/sigma fitting. They informed the choice to remove transport.
 To tune h with separate train/validation/test locations:
 
 ```sh
-# removed in commit 0b37d11; recover it with
-# git show 0b37d11^:notebooks/tune_layered_input_depth.py > tune_layered_input_depth.py
-uv run python tune_layered_input_depth.py --output-dir results/my_h_search
+uv run python notebooks/tune_layered_input_depth.py --output-dir results/my_h_search
 ```
 
 This selects h by validation RMSE and then evaluates it against the fixed 30 cm
@@ -212,7 +220,7 @@ for the protocol, results, and calibration trade-off.
 To include usable layers from profiles with missing depth observations at h = 10 cm:
 
 ```sh
-uv run python notebooks/02c_get_layer_turnover_14C.py -i results/processed_balesdent_2018_sampled.csv --input-depth 10 \
+uv run python notebooks/02_get_turnover_14C.py --depth-resolved --input-depth 10 \
   --output results/all_sites_14C_turnover_depth_h10.csv
 uv run python -m soil_diskin.layered_workflow \
   --input-table results/all_sites_14C_turnover_depth_h10.csv --allow-partial \
@@ -307,8 +315,10 @@ model as the pipeline's `SoftCutoffPowerLawDisKin(t_min, t_max, alpha)` in
 hazard, turnover, mean age, and steady-state new-carbon fraction use analytic
 scaled-Bessel expressions. Resident-carbon rates have density `p(k)/(k*T)`.
 
-Fit both existing exponents, `exp(-EulerGamma)` and half that value, to the
-99 bulk turnover/radiocarbon records and compare with Balesdent new-carbon data:
+Fit both existing exponents, `exp(-EulerGamma)` and half that value, to every
+bulk turnover/radiocarbon record and compare with Balesdent new-carbon data. The
+saved runs used the October 2026 step 01 output, 99 records; main's step 01 keeps
+101 (two land uses apart at two locations), so a rerun fits 101:
 
 ```sh
 .venv/bin/python notebooks/experimental/soft_cutoff_powerlaw.py
@@ -338,7 +348,8 @@ To compare 19 equally spaced fixed exponents from 0.05 to 0.95 (step 0.05):
 .venv/bin/python notebooks/experimental/soft_cutoff_alpha_sweep.py
 ```
 
-This fits the 99 central-stock records for each alpha and saves
+This fits every central-stock record (99 in the saved October runs, 101 from
+main's step 01) for each alpha and saves
 `fits_and_predictions.csv` and `metrics.csv` in
 `results/experimental/soft_cutoff_alpha_sweep_interior/`, and
 `metrics_vs_alpha.png` (also PDF and SVG) in
