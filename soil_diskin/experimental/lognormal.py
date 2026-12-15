@@ -295,8 +295,7 @@ def calibrate_table(n_jobs=-1, sites_path='results/all_sites_14C_turnover.csv', 
     from joblib import Parallel, delayed
 
     sites = read_output(sites_path, dtype={'profile_id': str})
-    # read_output already gives fm next to fm_obs; keep one.
-    sites = sites.drop(columns=['fm_obs'] if {'fm', 'fm_obs'} <= set(sites) else []).rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'})
+    sites = sites.rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'})
     missing = [c for c in ('turnover', 'fm') if c not in sites]
     if missing:  # The stock scenarios (turnover_q05/_q95) may be absent; these may not.
         raise KeyError(f'{sites_path} lacks {missing}')

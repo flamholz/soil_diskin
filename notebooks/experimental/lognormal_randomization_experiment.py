@@ -50,8 +50,7 @@ OUTPUT = ROOT/'results/experimental/lognormal_randomization'
 
 def randomize_inputs(sites, seed):
     """Return shuffled usable rows and excluded rows; source_row is zero-based."""
-    # read_output already gives fm next to fm_obs; keep one.
-    sites = sites.drop(columns=['fm_obs'] if {'fm', 'fm_obs'} <= set(sites) else []).rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'}).copy()
+    sites = sites.rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'}).copy()
     sites['source_row'] = np.arange(len(sites))
     sites[['turnover', 'fm']] = sites[['turnover', 'fm']].apply(pd.to_numeric, errors='coerce')
     valid = np.isfinite(sites[['turnover', 'fm']]).all(axis=1) & sites.turnover.gt(0) & sites.fm.gt(0)

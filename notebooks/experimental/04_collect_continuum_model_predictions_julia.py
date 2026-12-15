@@ -96,7 +96,8 @@ fname = 'general_powerlaw_model_optimization_results.csv'
 general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating generalized power-law model predictions...")
-result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params, ['t_min', 't_max', 'alpha'])
+result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params.rename(columns={'beta': 'alpha'}),
+                              ['t_min', 't_max', 'alpha'])
 result.to_csv('results/04_model_predictions/general_power_law_model_predictions.csv', index=False)
 
 #%% Generalized Power-law model with alpha = np.exp(-GAMMA) / 2
@@ -106,7 +107,8 @@ fname = 'general_powerlaw_model_optimization_results_alpha_half.csv'
 general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating generalized power-law model predictions...")
-result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params, ['t_min', 't_max', 'alpha'])
+result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params.rename(columns={'beta': 'alpha'}),
+                              ['t_min', 't_max', 'alpha'])
 result.to_csv('results/04_model_predictions/general_power_law_model_predictions_alpha_half.csv', index=False)
 
 #%% Lognormal model

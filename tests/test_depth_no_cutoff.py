@@ -53,3 +53,26 @@ def test_input_allocation_conserves_npp_across_the_full_depth_domain():
     np.testing.assert_allclose(out.input_kg_m2_yr.iloc[0], 1.4*(.25 + .5*(1-np.exp(-5/30))))
     np.testing.assert_allclose(out.input_kg_m2_yr.iloc[3:].sum(), .7*np.exp(-100/30))
     assert out.input_kg_m2_yr.gt(0).all()
+
+
+def test_saved_layers_give_every_reader_the_extended_fm(tmp_path):
+    """Main's step 02c leaves fm_obs NaN below 100 cm, and the experiment extends fm there. Every
+    Fm column in the saved table must hold the extended value, so the frozen fitter (which reads fm)
+    and anything reading fm_obs see the same layers. Shallow control, a layer crossing 100 cm, and
+    one wholly below it."""
+    from soil_diskin.experimental.pipeline_tables import read_output
+    from tests.test_02_turnover import layer_row, npp_table, step02c, synthetic_shi
+    data = pd.DataFrame([layer_row(0, 10), layer_row(90, 110), layer_row(110, 120)])
+    main_layers = tmp_path / 'all_sites_14C_turnover_depth_resolved.csv'
+    step02c.layer_turnover(data, synthetic_shi(), npp_table(data)).to_csv(main_layers, index=False)
+    delta = np.tile(-10.*np.arange(100), (len(data), 1))  # synthetic_shi's profile at the site
+    prepared = prepare_layers(read_output(main_layers), delta, np.zeros_like(delta, dtype=bool))
+    saved = tmp_path / 'all_sites_14C_turnover.csv'
+    prepared.to_csv(saved, index=False)
+
+    # 0-10 cm: mean of levels 0-9; 90-110 cm: levels 90-99 then 10 cm at level 99; 110-120 cm: level 99.
+    expected = [1-.045, 1-.9675, 1-.99]
+    raw = pd.read_csv(saved)
+    for column in {'fm', 'fm_obs'} & set(raw):
+        np.testing.assert_allclose(raw[column], expected, rtol=1e-12, err_msg=column)
+    np.testing.assert_allclose(read_output(saved).fm, expected, rtol=1e-12)

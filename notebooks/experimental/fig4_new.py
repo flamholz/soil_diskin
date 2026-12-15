@@ -119,7 +119,7 @@ print(f"\nLoaded {DATA_PATH}: {df.shape}")
 print(df.dtypes)
 
 required_cols = ['Latitude', 'Longitude', 'turnover', 'turnover_q05', 'turnover_q95',
-                  'model_A', 'model_A_05', 'model_A_95']
+                  'modeled_age', 'modeled_age_05', 'modeled_age_95']
 missing = [c for c in required_cols if c not in df.columns]
 if missing:
     raise SystemExit(f"Expected columns missing from {DATA_PATH}: {missing}")
@@ -141,18 +141,18 @@ df['system_id'] = [f"site{i:03d}" for i in range(len(df))]
 # %% ------------------------------------------------------------------
 # Validation: pred > turnover must hold (<A>/<T> = exp(sigma^2) >= 1).
 # -----------------------------------------------------------------------
-valid_mask = df['model_A'] > df['turnover']
+valid_mask = df['modeled_age'] > df['turnover']
 n_excluded = int((~valid_mask).sum())
 if n_excluded:
     print(f"\n{n_excluded} system(s) violate pred > turnover; excluding from the figure:")
-    print(df.loc[~valid_mask, ['system_id', 'Latitude', 'Longitude', 'turnover', 'model_A']]
+    print(df.loc[~valid_mask, ['system_id', 'Latitude', 'Longitude', 'turnover', 'modeled_age']]
           .to_string(index=False))
 else:
     print("\nValidation passed: pred > turnover for all systems.")
 
 df = df.loc[valid_mask].reset_index(drop=True)
 
-df['mu'], df['sigma'] = invert_mu_sigma(df['turnover'], df['model_A'])
+df['mu'], df['sigma'] = invert_mu_sigma(df['turnover'], df['modeled_age'])
 df['z_c'] = z_transform(df['t_c'], df['mu'], df['sigma'])
 df['F_pred'] = age_cdf(df['t_c'], df['mu'], df['sigma'], NODES, WEIGHTS)
 df['residual'] = df['F_obs'] - df['F_pred']
@@ -174,7 +174,7 @@ if low_sigma_ids:
 # interpolant -- this reproduces the true (anti-correlated) coupling instead
 # of assuming independence or a positively-correlated variant.
 # -----------------------------------------------------------------------
-has_ci = df[['turnover_q05', 'turnover_q95', 'model_A_05', 'model_A_95']].notna().all(axis=1)
+has_ci = df[['turnover_q05', 'turnover_q95', 'modeled_age_05', 'modeled_age_95']].notna().all(axis=1)
 n_ci = int(has_ci.sum())
 print(f"\n{n_ci} of {len(df)} systems have 90% CI data (SoilGrids-backfilled stock "
       f"uncertainty); the other {len(df) - n_ci} are plotted as point estimates with no error bars.")
@@ -194,7 +194,7 @@ for idx in df.index[has_ci]:
     turnover_draws = np.exp(log_med + sigma_log_turnover * rng.standard_normal(N_MC))
 
     log_t_pts = np.log([row['turnover_q05'], row['turnover'], row['turnover_q95']])
-    log_p_pts = np.log([row['model_A_05'], row['model_A'], row['model_A_95']])
+    log_p_pts = np.log([row['modeled_age_05'], row['modeled_age'], row['modeled_age_95']])
     order = np.argsort(log_t_pts)
     interp = interp1d(log_t_pts[order], log_p_pts[order], kind='linear',
                        fill_value='extrapolate', assume_sorted=True)
@@ -216,7 +216,7 @@ for idx in df.index[has_ci]:
 # %% ------------------------------------------------------------------
 # Summary table + caption text
 # -----------------------------------------------------------------------
-summary_cols = ['system_id', 'turnover', 'model_A', 'mu', 'sigma', 'z_c', 'F_pred', 'F_obs', 'residual']
+summary_cols = ['system_id', 'turnover', 'modeled_age', 'mu', 'sigma', 'z_c', 'F_pred', 'F_obs', 'residual']
 print("\nSummary table:")
 print(df[summary_cols].to_string(index=False, float_format=lambda x: f"{x:0.4g}"))
 
@@ -268,7 +268,7 @@ t_grid_raw = np.logspace(np.log10(t_grid_lo), 6, 400)
 for (_, row), color in zip(picked.iterrows(), example_colors):
     curve = age_cdf(t_grid_raw, row['mu'], row['sigma'], NODES, WEIGHTS)
     axRaw.plot(t_grid_raw, curve, color=color, lw=1.6,
-               label=f"{row['system_id']} ($A$ = {row['model_A']:.0f} yr)")
+               label=f"{row['system_id']} ($A$ = {row['modeled_age']:.0f} yr)")
     axRaw.plot(row['t_c'], row['F_obs'], marker='o', color=color,
                mec='k', mew=0.5, markersize=5, zorder=3)
 

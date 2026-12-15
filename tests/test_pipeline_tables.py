@@ -1,4 +1,5 @@
 """Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -20,7 +21,7 @@ def test_rules_are_found_for_pipeline_outputs():
 
 def test_main_step02_table_gets_the_experiments_fm():
     table = to_experiment_names(pd.DataFrame({'turnover': [10.], 'fm_obs': [.9]}), BULK)
-    assert table.fm.tolist() == [.9] and table.fm_obs.tolist() == [.9]
+    assert table.fm.tolist() == [.9] and 'fm_obs' not in table
 
 
 def test_pre_merge_step02_table_is_read_with_a_warning_naming_its_rule():
@@ -82,3 +83,27 @@ def test_a_rule_table_that_is_not_a_calibration_table_gets_no_calibration_names(
                           'calibration_status': ['calibrated'], 'predicted_fnew': [.3]})
     translated = to_experiment_names(table, path)
     assert sorted(set(translated) - set(table)) == ['fm']
+
+
+def test_a_table_whose_two_names_for_one_quantity_disagree_is_refused(tmp_path):
+    """A table saved after a change to only one of fm_obs and fm holds two answers for one layer."""
+    path = tmp_path / 'layers.csv'
+    pd.DataFrame({'fm_obs': [.955, np.nan], 'fm': [.955, .0325]}).to_csv(path, index=False)
+    with pytest.raises(ValueError, match='fm_obs and fm disagree in 1 row'):
+        read_output(path)
+    # Control: names that agree, NaN included, are read as the one experiments' name.
+    pd.DataFrame({'fm_obs': [.955, np.nan], 'fm': [.955, np.nan]}).to_csv(path, index=False)
+    table = read_output(path)
+    assert 'fm_obs' not in table and table.fm.iloc[0] == .955 and np.isnan(table.fm.iloc[1])
+
+
+def test_a_changed_calibration_column_leaves_no_stale_second_name():
+    """Sibling of the depth layers' fm: an experiment rescales the modeled Fm of main's calibration
+    table under its own name; no column may keep the old value under main's name."""
+    main = pd.DataFrame({'t_min': [1.], 't_max': [9.], 'alpha': [.56], 'model_T': [5.], 'model_fm': [.9],
+                         'objective': [0.], 'calibration_status': ['calibrated']})
+    table = to_experiment_names(main, GENERAL)
+    table['modeled_14C'] = table['modeled_14C']/2
+    table['beta'] = .28
+    for names, value in [(('model_fm', 'modeled_14C'), .45), (('alpha', 'beta'), .28)]:
+        assert [table[n].iloc[0] for n in names if n in table] == [value]

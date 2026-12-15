@@ -201,7 +201,7 @@ def plot(result, reference):
                         label='ISRaD pseudo-bulk 0-100 cm')
     fig.colorbar(points, ax=ax, label='turnover T (yr)')
     plot_observations(ax_obs, [
-        (reference.turnover, reference.fm_obs, dict(s=8, color='lightgrey'), 'grey'),
+        (reference.turnover, reference.fm, dict(s=8, color='lightgrey'), 'grey'),
         (result.turnover, result.R, dict(c=result.sigma, cmap='plasma', s=10,
                                          edgecolor='black', linewidth=.3), 'C0')],
         colorbar_label=r'calibrated $\sigma$')
