@@ -25,7 +25,8 @@ def fit_layers(layers, fm_evaluator):
     """Keep every source row and fit each available stock scenario independently."""
     out = layers.assign(alpha=1.0)
     for column, suffix in [('turnover', ''), ('turnover_q05', '_05'), ('turnover_q95', '_95')]:
-        targets = layers.reindex(columns=[column, 'fm'])
+        # Plain indexing: a missing column (e.g. a table with the pre-merge name fm) must raise, not fit nothing.
+        targets = layers[[column, 'fm_obs']]
         valid = np.isfinite(targets).all(axis=1) & targets.gt(0).all(axis=1)
         fits = [fit_observation(fm_evaluator, tau, fm)
                 for tau, fm in targets.loc[valid].itertuples(index=False, name=None)]
