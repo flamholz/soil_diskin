@@ -13,10 +13,9 @@ from tests.conftest import require_inputs
 # from my need to copy this code from the script running the RC models.
 # TODO: more clearly document and simplify the interface for this class.
 def make_RC_params():
-    require_inputs('results/processed_balesdent_2018.csv', 'results/all_sites_14C_turnover.csv')
+    require_inputs('results/processed_balesdent_2018.csv')
     # Load the site data
     site_data = pd.read_csv('results/processed_balesdent_2018.csv')
-    turnover_14C = pd.read_csv('results/all_sites_14C_turnover.csv')
 
     #%% Create reduced complexity model predictions
     print("Generating reduced complexity model predictions...")
