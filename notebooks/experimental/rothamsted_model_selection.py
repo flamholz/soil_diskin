@@ -58,9 +58,9 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, save  # noqa: E402
 from notebooks.experimental.rothamsted_site_calibration import DATA, site_observations  # noqa: E402
 from soil_diskin.continuum_models import GeneralPowerLawDisKin, PowerLawDisKin  # noqa: E402
-from soil_diskin.generalized_lognormal import GeneralizedLognormalDisKin  # noqa: E402
-from soil_diskin.lognormal import C14_MEAN_LIFE  # noqa: E402
-from soil_diskin.lognormal_quadrature import LognormalQuadrature  # noqa: E402
+from soil_diskin.experimental.generalized_lognormal import GeneralizedLognormalDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE  # noqa: E402
+from soil_diskin.experimental.lognormal_quadrature import LognormalQuadrature  # noqa: E402
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
@@ -105,8 +105,8 @@ class Radiocarbon:
         """Fm of GeneralPowerLawDisKin: atmosphere jumps times decay-weighted age tails (beta < 1)."""
         atmosphere = self.powerlaw[year]
         rate = 1 / model.t_max + LAMBDA
-        a = 1 - model.beta
-        log_tail = (model.beta * np.log(model.t_min) + rate * model.t_min + (model.beta - 1) * np.log(rate)
+        a = 1 - model.alpha
+        log_tail = (model.alpha * np.log(model.t_min) + rate * model.t_min + (model.alpha - 1) * np.log(rate)
                     + gammaln(a) + np.log(gammaincc(a, rate * (model.t_min + atmosphere.fit_ages))) - np.log(model.T))
         return float(np.sum(atmosphere.fit_jumps * np.exp(log_tail)))
 
@@ -143,7 +143,7 @@ def powerlaw(p, times):
 
 def general_powerlaw(p, times):
     t_min = np.exp(p[0])
-    model = GeneralPowerLawDisKin(t_min, t_min * np.exp(p[1]), beta=p[2])
+    model = GeneralPowerLawDisKin(t_min, t_min * np.exp(p[1]), alpha=p[2])
     fm = {year: radiocarbon().general_powerlaw(year, model) for year in YEARS_14C}
     return 1 - model.cdfA(times), model.T, fm
 

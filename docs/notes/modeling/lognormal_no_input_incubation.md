@@ -4,7 +4,7 @@ Date: 2026-09-24. This is a derivation for the existing model, not a fit to incu
 
 ## Model and assumptions
 
-The repository defines `mu` and `sigma` for the **input** distribution of first-order rates, not the distribution of rates in resident carbon. See [lognormal.py](../../../soil_diskin/lognormal.py), [layered_lognormal.py](../../../soil_diskin/layered_lognormal.py), and [CONTEXT.md](../../../CONTEXT.md).
+The repository defines `mu` and `sigma` for the **input** distribution of first-order rates, not the distribution of rates in resident carbon. See [lognormal.py](../../../soil_diskin/experimental/lognormal.py), [layered_lognormal.py](../../../soil_diskin/layered_lognormal.py), and [CONTEXT.md](../../../CONTEXT.md).
 
 Let the pre-incubation input be constant, I0, and let p(k) be a lognormal density with ln(k) ~ N(mu, sigma²). Rates k and all times must use the same units (years in the repository). Assume carbon stocks were at steady state, all modeled losses are CO₂ respiration, external carbon inputs stop at t=0, and rates initially remain unchanged. Carbon stock steady state does **not** imply radiocarbon steady state: the atmospheric bomb history must still be propagated.
 

@@ -36,11 +36,11 @@ from scipy.stats import linregress
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 
-fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_observation
+fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
 BULK_INPUT = ROOT/'results/all_sites_14C_turnover.csv'
 LAYERED_INPUT = ROOT/'results/all_sites_14C_turnover_depth_resolved.csv'
 OUTPUT = ROOT/'results/experimental/lognormal_randomization'

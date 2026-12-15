@@ -38,9 +38,12 @@ from scipy.optimize import brentq
 from scipy.stats import lognorm, norm
 
 from soil_diskin.continuum_models import LogUniformDisKin, PowerLawDisKin
-from soil_diskin.lognormal import diskin_C_of_t
+from soil_diskin.experimental.lognormal import diskin_C_of_t
+from soil_diskin.radiocarbon_utils import AtmC14
 
 ROOT = Path(__file__).resolve().parents[2]
+# A constant atmosphere of Fm 1: these models' radiocarbon is not used here.
+UNIT_ATMOSPHERE = AtmC14(np.array([0.]), np.array([1.]))
 FITS = ROOT / "results/03_calibrate_models"
 LN, MODE, MEDIAN, EARLY = "#243746", "#B96515", "#7761A7", "#BBC4CD"
 COLORS = {"lognormal": LN, "FL": MODE, "loguniform": MEDIAN}
@@ -81,8 +84,8 @@ def load_data():
 
 def models(row):
     # Atmospheric history is irrelevant to these age-distribution evaluations.
-    fl = PowerLawDisKin(row.t_min, row.t_max, interp_r_14c=lambda _: 1.)
-    lu = LogUniformDisKin(row.k_min, row.log_width, interp_r_14c=lambda _: 1.)
+    fl = PowerLawDisKin(row.t_min, row.t_max, atm=UNIT_ATMOSPHERE)
+    lu = LogUniformDisKin(row.k_min, row.log_width, atm=UNIT_ATMOSPHERE)
     turnover = np.exp(-row.mu + row.sigma**2 / 2)
     np.testing.assert_allclose([turnover, fl.T, lu.T], row.turnover, rtol=3e-8)
     return fl, lu, turnover

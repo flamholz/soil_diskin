@@ -24,7 +24,7 @@ import pandas as pd
 from scipy.optimize import brentq
 
 from soil_diskin.age_dist_utils import calc_age_dist_cdf
-from soil_diskin.lognormal import C14_MEAN_LIFE, diskin_C_of_t
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, diskin_C_of_t
 
 
 DECAY = 1.0 / C14_MEAN_LIFE

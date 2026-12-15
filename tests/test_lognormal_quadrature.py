@@ -1,9 +1,9 @@
 """The fitting cache agrees with the original adaptive model and stock scaling."""
 import numpy as np
 
-from soil_diskin.continuum_models import LognormalDisKinFast
-from soil_diskin.lognormal import diskin_C_of_t
-from soil_diskin.lognormal_quadrature import LognormalQuadrature
+from soil_diskin.continuum_models import LognormalDisKin
+from soil_diskin.experimental.lognormal import diskin_C_of_t
+from soil_diskin.experimental.lognormal_quadrature import LognormalQuadrature
 from soil_diskin.radiocarbon_utils import AtmC14
 
 
@@ -12,7 +12,7 @@ def test_cached_predictions_match_original_model_and_reuse_atmosphere():
     model = LognormalQuadrature(atm)
     cached_response = model.radio_response
     for mu, sigma in [(-1., .8), (.1, 2.3)]:
-        reference = LognormalDisKinFast(mu, sigma, atm, fast_rtol=1e-11)
+        reference = LognormalDisKin(mu, sigma, atm)
         prediction = model.predict(mu, sigma, .2, (0., 20., 100.))
         assert model.radio_response is cached_response
         assert (model.mu, model.sigma) == (mu, sigma)

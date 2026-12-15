@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from notebooks.fig4 import ROOT as ROOT, plot_panel as plot_panel, main as generate_figure
+from notebooks.fig3 import ROOT as ROOT, plot_panel as plot_panel, main as generate_figure
 
 
 def main(exclude_layered_soilgrids=False):

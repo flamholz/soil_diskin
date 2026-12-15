@@ -5,13 +5,13 @@ from notebooks.experimental.fig4a_lognormal_fm_sensitivity import (
     AGES,
     calibrate_and_predict,
 )
-from soil_diskin.lognormal import lognormal_radiocarbon, scan_ages
+from soil_diskin.experimental.lognormal import lognormal_radiocarbon, scan_ages
 from soil_diskin.radiocarbon_utils import AtmC14
 
 
 def test_fm_error_propagates_through_calibration_and_collapses_at_zero():
     """Recover a synthetic measurement and forward-check both perturbed fits."""
-    atm = AtmC14(np.array([0.0, 100.0]), np.ones(2), mean_R=1.0)
+    atm = AtmC14(np.array([0.0, 100.0]), np.ones(2), tail_fm=1.0)
     turnover, known_age, duration = 10.0, 5000.0, 25.0
     fm = lognormal_radiocarbon(atm, turnover, known_age)
     scan = scan_ages(atm, turnover, AGES)

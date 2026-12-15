@@ -17,11 +17,12 @@ class PowerLawAtmosphere:
         if (ages.ndim != 1 or not len(ages) or fm.shape != ages.shape
                 or not np.isfinite(ages).all() or ages[0] != 0 or np.any(np.diff(ages) <= 0)
                 or not np.isfinite(fm).all() or np.any(fm < 0)
-                or not np.isfinite(atmosphere.mean_R) or atmosphere.mean_R < 0):
+                or not np.isfinite(atmosphere.tail_fm) or atmosphere.tail_fm < 0):
             raise ValueError("atmosphere needs increasing ages from zero and finite nonnegative Fm")
+        self.atmosphere = atmosphere
         self.ages = ages
-        # The final interval extends to infinity at mean_R, as in inner_integral.
-        self.levels = np.r_[fm[:-1], atmosphere.mean_R]
+        # The final interval extends to infinity at tail_fm, as in inner_integral.
+        self.levels = np.r_[fm[:-1], atmosphere.tail_fm]
         jumps = np.diff(self.levels, prepend=0.)
         changed = jumps != 0
         self.jump_ages, self.jumps = ages[changed], jumps[changed]
@@ -91,7 +92,7 @@ def fit_observation(atmosphere_evaluator, turnover, fm):
     def model_at(width, scale=1.):
         ratio = np.exp(-width)
         t_min = turnover * scale / (np.exp(ratio) * exp1(ratio))
-        return PowerLawDisKin(t_min, t_min / ratio, interp_r_14c=atmosphere_evaluator.at_age)
+        return PowerLawDisKin(t_min, t_min / ratio, atm=atmosphere_evaluator.atmosphere)
 
     def fm_error(width):
         return atmosphere_evaluator(model_at(width)) - fm

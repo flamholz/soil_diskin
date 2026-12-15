@@ -47,10 +47,10 @@ from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E40
 from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
     ATMOSPHERE, GRID, INK, MUTED, POWERLAW_FM, SEARCH, TABLE, remaining, save, scaled_sse)
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation as fit_fl  # noqa: E402
 
-fit_lognormal = import_module('notebooks.03b_lognormal_calibration').fit_observation
+fit_lognormal = import_module('soil_diskin.experimental.lognormal').fit_observation
 MODELS = {'powerlaw': 'FL', 'lognormal': 'Lognormal'}
 SOURCES = {'products': 'gridded products', 'site data': 'site data where available'}
 

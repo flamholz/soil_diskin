@@ -27,11 +27,11 @@ from joblib import Parallel, delayed
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from soil_diskin.lognormal import cached_radiocarbon, lognormal_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 
-fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_observation
+fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
 OUTPUT = ROOT/'results/experimental/lognormal_recovery_direct'
 FIGURES = ROOT/'figures/experimental/lognormal_recovery_direct'
 MU_RANGE, SIGMA_RANGE = (-4., 6.), (1., 4.)
@@ -104,7 +104,7 @@ def main(output_dir=OUTPUT, seed=42, n_draws=100, n_jobs=4, figure_dir=None):
     output_dir.mkdir(parents=True, exist_ok=True)
     metadata = {'seed': seed, 'n_draws': n_draws, 'mu_range': MU_RANGE, 'sigma_range': SIGMA_RANGE,
                 'measurement_noise': 0, 'forward_rtol': 1e-10,
-                'fitter': 'notebooks.03b_lognormal_calibration.fit_observation',
+                'fitter': 'soil_diskin.experimental.lognormal.fit_observation',
                 'branch_selection': 'Existing higher-sigma exact-fit preference; truth not used.',
                 'recovery_tolerances': {'mu': MU_TOLERANCE, 'sigma': SIGMA_TOLERANCE}}
     with run_record(output_dir/'run.json', metadata):

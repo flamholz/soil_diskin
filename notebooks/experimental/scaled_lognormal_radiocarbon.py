@@ -13,8 +13,8 @@ from scipy.fft import irfft, rfft, rfftfreq
 from scipy.interpolate import CubicSpline, PPoly, RectBivariateSpline
 from scipy.optimize import elementwise
 
-from soil_diskin.lognormal import C14_MEAN_LIFE, inner_integral
-from soil_diskin.radiocarbon_utils import scaled_fraction_modern
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral
+from soil_diskin.experimental.radiocarbon import scaled_fraction_modern
 
 
 SIGMA = np.linspace(0, 14, 561)
@@ -55,7 +55,7 @@ def ln_predictions(data, c_t, c_ar, atmosphere, *, reference_fm=1.):
         raise ValueError("Turnover or labeling duration outside response table")
     # k/(k+lambda) <= sqrt(k/lambda)/2. Averaging over stock and bounding the
     # atmosphere by its maximum proves there are no roots beyond our last knot.
-    max_atm = max(np.max(atmosphere.fm), atmosphere.mean_R)
+    max_atm = max(np.max(atmosphere.fm), atmosphere.tail_fm)
     tail_bound = .5 * max_atm * np.sqrt(C14_MEAN_LIFE / turnover) * np.exp(-SIGMA[-1]**2/8)
     if not np.all(np.isfinite(targets) & (targets > tail_bound)):
         raise ValueError("Scaled radiocarbon target needs a wider sigma search")

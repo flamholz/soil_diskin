@@ -13,8 +13,8 @@ def test_recovers_broad_root_and_predicts_independent_layer_scenarios():
     # A bomb peak admits two exact timescale pairs. Generate the broad branch's
     # target with direct age integration, including the constant ancient tail.
     atm = AtmC14(np.array([0, 10, 25, 45, 55]), np.array([1, 1.2, 1.9, 1.1, 1.3]), 1.)
-    truth = PowerLawDisKin(.4, 1000., interp_r_14c=lambda age: 1.)
-    periods = zip(atm.ages, [*atm.ages[1:], np.inf], [*atm.fm[:-1], atm.mean_R])
+    truth = PowerLawDisKin(.4, 1000., atm=AtmC14(np.array([0.]), np.array([1.])))
+    periods = zip(atm.ages, [*atm.ages[1:], np.inf], [*atm.fm[:-1], atm.tail_fm])
     fm = sum(r * quad(lambda a: truth.pA(a) * np.exp(-LAMBDA_14C * a),
                       left, right, epsabs=1e-12)[0] for left, right, r in periods)
     layers = pd.DataFrame({

@@ -8,44 +8,95 @@ this guide describes the current workflow.
 
 ## Prepare, fit, predict
 
-Run from the repository root, using new output paths if files already exist:
-
 ```sh
-uv run python notebooks/01_preprocess_balesdent_data.py --depth-resolved
-uv run python notebooks/02_get_turnover_14C.py --depth-resolved
-uv run python -m soil_diskin.layered_workflow --allow-partial \
+uv run python notebooks/01_preprocess_balesdent_data.py --sampled-layers
+uv run python notebooks/02c_get_layer_turnover_14C.py \
+  --input results/processed_balesdent_2018_sampled.csv \
+  --output results/all_sites_14C_turnover_sampled.csv --input-depth 10
+uv run python -m soil_diskin.layered_workflow --allow-partial --max-nfev 1000 \
+  --input-table results/all_sites_14C_turnover_sampled.csv \
   --output-dir results/my_sampled_fit
 ```
 
-1. Script 01 reads reported layers and joins profile metadata. It saves
-   `results/processed_balesdent_2018_sampled.csv`.
-2. Script 02 fetches site NPP, averages Shi over `z1–z2`, integrates NPP over
-   `z1–z2`, and calculates stock/input turnover. It saves
-   `results/all_sites_14C_turnover_sampled.csv`, the default for all fitting drivers.
-3. `soil_diskin.layered_workflow` fits independent mu/sigma values to each layer's
-   stock and radiocarbon, predicts `f_new`, and writes scores and figures.
+There are 615 usable reported intervals from 101 profiles, with 592 observed
+fractions in [0, 1]. Missing/negative fractions do not exclude calibration rows;
+the 23 negative observations are retained in `fnew_reported` for sensitivity checks.
+Intervals must lie wholly within 0–100 cm, and `zmid` must lie inside both the
+interval and Shi's 0–99 cm coordinates. Unsupported intervals are logged, never
+clipped or assigned extrapolated radiocarbon. Layers retain their sheet order and
+Excel row number. No stock values are backfilled.
 
-`--sampled-layers` remains an alias for `--depth-resolved` in script 01. Without
-`--depth-resolved`, scripts 01 and 02 retain their original bulk calculations.
-Both modes fetch MODIS NPP through the same Earth Engine function, once per unique
-location. Depth mode runs independently of the bulk-output CSV. Both require
-Earth Engine access configured in `config.yaml`.
+Pass the same `--input-table` to `notebooks.compare_jackson_inputs` to compare
+input allocations. See the [results versus the 10 cm analysis](layered_sampled_intervals.md).
+Existing 10 cm files and defaults remain available for reproducing the earlier analysis.
 
-Both modes call `prepare_turnover` in script 02. It selects unique sites, gets
-NPP, samples Shi and joins the site values to the observations. An
-`InputAllocation` selects layer calculations; `distribution=None` selects the
-original bulk calculations. NPP is always fetched within `prepare_turnover`;
-Earth Engine initializes at that step.
-
-Script 03b contains the direct mu/sigma fitting procedure for both bulk and
-layered tables, using `LognormalDisKinFast` from `continuum_models.py`. It builds
-`cached_radiocarbon(atm)` from `lognormal.py` once and passes that evaluator to
-the model during fitting. It does not depend on `layered_lognormal` or
-`lognormal_quadrature`:
+To include the 11 profiles lacking stocks, add `--backfill` to preprocessing:
 
 ```sh
-uv run python notebooks/03b_lognormal_calibration.py \
-  --input results/all_sites_14C_turnover_sampled.csv --n-jobs 4
+uv run python notebooks/01_preprocess_balesdent_data.py --sampled-layers --backfill
+uv run python notebooks/02c_get_layer_turnover_14C.py \
+  --input results/processed_balesdent_2018_sampled_soilgrids.csv \
+  --output results/all_sites_14C_turnover_sampled_soilgrids.csv --input-depth 10
+uv run python -m soil_diskin.layered_workflow --allow-partial --max-nfev 1000 \
+  --input-table results/all_sites_14C_turnover_sampled_soilgrids.csv \
+  --output-dir results/my_sampled_soilgrids_fit
+```
+
+This fills 46 eligible missing layer stocks, restoring all 112 profiles and 74
+locations (661 fitted layers; 634 valid f_new observations). `stock_source` marks
+SoilGrids estimates, and `stock_kg_m2_reported` preserves the original values.
+WCS means are cached in `results/soilgrids_layer_cache.json` and reused on later
+runs. No measured stocks or f_new values are replaced. See the
+[SoilGrids comparison](layered_sampled_soilgrids.md) for results and assumptions.
+
+## Previous 10 cm workflow
+
+The pipeline now has three separate steps:
+
+1. `01_preprocess_balesdent_data.py --depth-resolved` creates one row per original
+   profile and 10 cm layer, including stock, `f_new`, coordinates, land use, and vegetation.
+2. `02c_get_layer_turnover_14C.py` attaches site NPP (from script 02a) and layer
+   radiocarbon, allocates NPP, and saves stock/input turnover in a reusable CSV.
+3. [`run_profiles`](../../../soil_diskin/layered_workflow.py) fits those prepared
+   inputs, predicts `f_new`, checks numerical accuracy, and saves/evaluates results.
+
+Without `--depth-resolved`, script 01 keeps its bulk calculation, and
+`02_get_turnover_14C.py` is the bulk counterpart of 02c. Both read NPP from the
+table written by `02a_fetch_npp.py` (`results/02_npp/site_npp.csv`), so only 02a
+needs an Earth Engine connection. It retains missing observations; the CSV reader selects either
+complete profiles or usable layers from partial profiles.
+
+For the fitting equations, read `fit_layer` in
+[`layered_lognormal.py`](../../../soil_diskin/layered_lognormal.py).
+(Superseded: layers are now fit by `notebooks/03b_lognormal_calibration.py` with
+`soil_diskin/calibration.py`; see [calibration.md](calibration.md).)
+`layer_model(atmosphere)` configures the existing `LognormalDisKinFast`; its `predict`
+method in [`continuum_models.py`](../../../soil_diskin/continuum_models.py)
+calculates stock, radiocarbon, and new carbon. The
+[design note](layered_lognormal_design.md) contains the equations and assumptions.
+
+## Run the pipeline
+
+From the repository root (use new output paths if these already exist):
+
+```sh
+uv run python notebooks/01_preprocess_balesdent_data.py --depth-resolved
+uv run python notebooks/02c_get_layer_turnover_14C.py -i results/processed_balesdent_2018_sampled.csv \
+  -o results/all_sites_14C_turnover_sampled.csv
+uv run python -m soil_diskin.layered_workflow --allow-partial --max-nfev 1000 \
+  --output-dir results/my_layered_run
+```
+
+The default prepared file is `results/all_sites_14C_turnover_depth.csv`, with
+`h=30 cm`, no direct surface input, and all NPP entering soil. Set `--input-depth`,
+`--surface-fraction`, and `--soil-npp-fraction` on **script 02c**, not the fitter.
+For example:
+
+```sh
+uv run python notebooks/02c_get_layer_turnover_14C.py -i results/processed_balesdent_2018_sampled.csv --input-depth 10 \
+  --output results/my_turnover_h10.csv
+uv run python -m soil_diskin.layered_workflow --input-table results/my_turnover_h10.csv \
+  --allow-partial --output-dir results/my_fit_h10
 ```
 
 It uses `turnover` and `fm`, preserves profile IDs and depth columns, and writes
@@ -77,12 +128,12 @@ Both bulk and layer tables keep the workbook's `Duration_labeling` column in yea
 The `_05` and `_95` predictions use the corresponding stock scenarios; they are
 not necessarily ordered confidence bounds on f_new.
 
-`uv run python -m notebooks.fig4` saves a two-panel bulk/layer comparison
-to `figures/fig4.png` (also PDF and SVG). Each panel reports the number
+`uv run python -m notebooks.fig3` saves a two-panel bulk/layer comparison
+to `figures/fig3.png`, with its metrics in `figures/fig3.csv`. Each panel reports the number
 of finite observation/prediction pairs, RMSE and KGE. SoilGrids error bars enclose
 the central prediction and available stock uncertainty scenarios.
 
-For Figure S7, showing input-allocation sensitivity of Fig. 4's right panel, run:
+For Figure S7, showing input-allocation sensitivity of Fig. 3's right panel, run:
 
 ```sh
 uv run python -m notebooks.figS7 --n-jobs 4
@@ -215,24 +266,9 @@ table and accept `--input-table` and `--output-dir`.
 
 ## Read the code and results
 
-Start with `balesdent_sampled_layers` in `soil_diskin/data_wrangling.py`, then
-`main` and `prepare_turnover` in `notebooks/02_get_turnover_14C.py`, and `run_profiles` in
-`soil_diskin/layered_workflow.py`. `fit_layer` in `soil_diskin/layered_lognormal.py`
-uses `LognormalQuadrature` for the older workflow's stock and f_new calculations. Only stock and radiocarbon enter
-local fitting; `f_new` is evaluated afterward by `soil_diskin/layered_evaluation.py`.
-Direct fits use `ftol=xtol=gtol=1e-13`, up to 2,000 evaluations per start,
-mu bounds [-15, 10], and sigma bounds [0.01, 5]. The log-rate integration step
-is 0.005, checked against 0.0025 with a 1e-10 prediction tolerance. Inspect actual stock/Fm residuals as well as
-convergence; stricter tolerances do not guarantee that both observations are
-compatible with the model and allocated input.
-When multiple converged candidates have relative stock and absolute Fm errors
-below 1e-10, the highest-sigma solution is selected. Otherwise the lowest
-weighted objective is selected. All starts remain in `fits.csv`; observed
-f_new never determines which solution is selected.
-The saved run using this rule is
-[`results/layered_high_sigma`](../../../results/layered_high_sigma/README.md).
-`layered_data.py` only loads the prepared CSV and selects usable fitting rows;
-`InputAllocation.layer_input` in script 02 supplies inputs to all analysis drivers.
+`implied_turnover_years` is observed stock divided by modeled input.
+`model_T` is `exp(-mu + sigma²/2)`. The saved
+`observed_turnover_years` column remains an alias for implied turnover.
 
 | Output | Contains |
 | --- | --- |

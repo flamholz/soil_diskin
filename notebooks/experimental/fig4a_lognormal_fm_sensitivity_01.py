@@ -48,7 +48,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from notebooks.viz import color_palette  # noqa: E402
-from soil_diskin.lognormal import diskin_C_of_t, lognormal_radiocarbon, scan_ages  # noqa: E402
+from soil_diskin.experimental.lognormal import diskin_C_of_t, lognormal_radiocarbon, scan_ages  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 AGES = np.logspace(3.0, 5.5, 101)

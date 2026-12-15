@@ -6,7 +6,7 @@ import pytest
 from notebooks.experimental.atmospheric_lognormal_variants import (
     ROOT, atmospheric_regions, prepare_atmospheres, refit_group, splice_history,
 )
-from soil_diskin.lognormal import cached_radiocarbon, lognormal_radiocarbon
+from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import AtmC14, load_atm14c
 
 
@@ -32,7 +32,7 @@ def test_full_history_preserves_ancient_values_and_model_reference(tmp_path, sou
         assert not np.array_equal(history.loc[2000:start, 'Delta_14C'], original.loc[2000:start, 'Delta_14C'])
         atmosphere = load_atm14c(tmp_path / f'atmosphere_{region}.csv')
         np.testing.assert_array_equal(atmosphere.ages, baseline.ages)
-        np.testing.assert_allclose(atmosphere.mean_R, baseline.mean_R, rtol=0, atol=1e-14)
+        np.testing.assert_allclose(atmosphere.tail_fm, baseline.tail_fm, rtol=0, atol=1e-14)
         assert atmosphere.fm[0] == pytest.approx(1 + history.loc[2000, 'Delta_14C'] / 1000)
         assert info['new_source_start_year'] == start
 

@@ -33,7 +33,7 @@ from notebooks.experimental.bare_fallow_fl_collapse import (  # noqa: E402
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import ATMOSPHERE, INK, save  # noqa: E402
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 
 FIGURE = ROOT / 'figures/experimental/bare_fallow_lognormal_collapse'
 TITLES = {
@@ -50,7 +50,7 @@ def standardized_time(years, mu, sigma):
 
 
 def collapse(all_series):
-    fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_observation
+    fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
     fm_evaluator = cached_radiocarbon(ATMOSPHERE)
     series_rows, point_rows = [], []
     for source, table in sources_of_t_and_fm('lognormal').items():

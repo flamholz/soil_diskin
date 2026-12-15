@@ -5,7 +5,7 @@ Writes figures/experimental/bare_fallow_log_time.{png,svg}.
 
 Data: Fujisaki et al. (2026), Sci. Data 13,
 https://doi.org/10.1038/s41597-026-06863-7. The tables in
-data/fujisaki_2026/ come unchanged from the archive
+data/fujisaki2026/ come unchanged from the archive
 LTE_soil_c_models_dataset_20260126.zip at https://doi.org/10.57745/WKQHW2.
 
 Each series is one bare-fallow treatment. Time is years since the site's
@@ -23,7 +23,7 @@ import pandas as pd
 from scipy.stats import linregress
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / 'data/fujisaki_2026'
+DATA = ROOT / 'data/fujisaki2026'
 
 # (site_name, treatment, label), in legend order. Grignon also has a
 # straw-amended fallow and Bad Lauchstädt a chemical (untilled) fallow;

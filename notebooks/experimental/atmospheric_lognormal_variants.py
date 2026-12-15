@@ -16,17 +16,17 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 
-from notebooks.fig4 import plot_panel
+from notebooks.fig3 import plot_panel
 from notebooks.plot_atmospheric_radiocarbon_comparison import load_hua, load_graven
 from notebooks.viz import color_palette
 from soil_diskin.continuum_models import LognormalDisKin
-from soil_diskin.lognormal import cached_radiocarbon, lognormal_radiocarbon
+from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.run_output import run_record
 from soil_diskin.utils import file_digest
 
 ROOT = Path(__file__).resolve().parents[2]
-fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_observation
+fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
 generate_predictions = import_module('notebooks.04_collect_continuum_model_predictions').generate_predictions
 OUTPUT = ROOT / 'results/atmospheric_lognormal'
 RAW = ROOT / 'data/atmospheric_radiocarbon'
@@ -86,7 +86,7 @@ def prepare_atmospheres(source, destination):
         history.to_csv(path, index=False)
         atmosphere = load_atm14c(path)
         # Existing ancient-tail normalization must not move when recent years are added.
-        np.testing.assert_allclose(atmosphere.mean_R, baseline.mean_R, rtol=0, atol=1e-14)
+        np.testing.assert_allclose(atmosphere.tail_fm, baseline.tail_fm, rtol=0, atol=1e-14)
         ancient = atmosphere.ages > 2000 - curve.index.min()
         np.testing.assert_array_equal(atmosphere.ages[ancient], baseline.ages[ancient])
         np.testing.assert_allclose(atmosphere.fm[ancient], baseline.fm[ancient], rtol=0, atol=1e-14)
@@ -94,7 +94,7 @@ def prepare_atmospheres(source, destination):
                             'new_source_start_year': int(curve.index.min()),
                             'new_source_end_year': int(curve.index.max()),
                             'oldest_calendar_year': int(history.year.min()),
-                            'ancient_tail_R': atmosphere.mean_R}
+                            'ancient_tail_R': atmosphere.tail_fm}
     return metadata
 
 
@@ -190,9 +190,9 @@ def fit_variant(source, output_dir, n_jobs):
     inputs = [*INPUTS.values(), ROOT / 'results/processed_balesdent_2018.csv',
               ROOT / 'data/14C_atm.csv', ROOT / 'data/14C_atm_annot.csv',
               RAW / ('hua_2022_monthly.xls' if source == 'hua_2022' else 'graven_2017_supplement.zip'),
-              Path(__file__), ROOT / 'notebooks/03b_lognormal_calibration.py',
+              Path(__file__), ROOT / 'soil_diskin/experimental/lognormal.py',
               ROOT / 'notebooks/04_collect_continuum_model_predictions.py',
-              ROOT / 'soil_diskin/lognormal.py', ROOT / 'soil_diskin/continuum_models.py']
+              ROOT / 'soil_diskin/experimental/lognormal.py', ROOT / 'soil_diskin/continuum_models.py']
     metadata = {
         'atmospheric_source': source, 'reference_year': 2000,
         'inputs': {str(path.relative_to(ROOT)): file_digest(path) for path in inputs},

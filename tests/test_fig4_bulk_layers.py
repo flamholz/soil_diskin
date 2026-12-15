@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from notebooks.fig4 import plot_panel
+from notebooks.fig3 import plot_panel
 
 
 def test_counts_pairs_and_draws_only_soilgrids_scenarios_in_the_correct_direction():

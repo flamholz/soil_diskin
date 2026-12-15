@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-from notebooks.fig4 import ROOT, plot_panel
+from notebooks.fig3 import ROOT, plot_panel
 from notebooks.viz import color_palette
 from soil_diskin.utils import file_digest
 

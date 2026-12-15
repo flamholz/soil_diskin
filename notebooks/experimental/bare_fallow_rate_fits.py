@@ -37,7 +37,7 @@ is that mean plus sigma^2, so its interval widens with sigma's.
 Each fit also gives the turnover time (stock / input, the model's T) and fm,
 the steady-state fraction modern in 2000 under data/14C_atm_annot.csv,
 computed as in the calibration scripts
-(LognormalDisKinFast.calc_radiocarbon_ratio_ss, PowerLawAtmosphere.exact).
+(LognormalDisKin.calc_radiocarbon_ratio_ss, PowerLawAtmosphere.exact).
 fm is what the pre-fallow steady state implies for 2000, not the radiocarbon
 of the fallow soil. Intervals of these derived quantities are taken over the
 same accepted region of parameter pairs, so they carry the covariance between
@@ -65,7 +65,7 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
 from soil_diskin.continuum_models import (  # noqa: E402
-    LognormalDisKin, LognormalDisKinFast, PowerLawDisKin)
+    LognormalDisKin, PowerLawDisKin)
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
@@ -128,7 +128,7 @@ def describe(model):
         native = dict(t_min_years=model.t_min, t_max_years=model.t_max)
     else:
         mu, sigma = model.mu, model.sigma
-        fm, _ = LognormalDisKinFast(mu, sigma, ATMOSPHERE).calc_radiocarbon_ratio_ss()
+        fm, _ = LognormalDisKin(mu, sigma, ATMOSPHERE).calc_radiocarbon_ratio_ss()
         native = dict(resident_mean_log_k=mu - sigma**2)
     return dict(mu=float(mu), sigma=float(sigma), turnover_years=float(model.T), fm=fm,
                 mean_age_years=float(model.A), **native)

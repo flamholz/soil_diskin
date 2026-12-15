@@ -82,7 +82,7 @@ F=\int_{-\infty}^{\infty}H(u)q(u)\,du
   =E[H(m+\sigma Z)] .
 \]
 
-This last quantity is the modeled bulk fraction modern. The calibration requires it to equal the observed soil fraction modern. [Radiocarbon implementation](../../../soil_diskin/lognormal.py)
+This last quantity is the modeled bulk fraction modern. The calibration requires it to equal the observed soil fraction modern. [Radiocarbon implementation](../../../soil_diskin/experimental/lognormal.py)
 
 ## 3. An atmosphere whose radiocarbon content is constant
 

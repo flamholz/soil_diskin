@@ -33,7 +33,8 @@ from notebooks.experimental.ar_turnover_site_coverage import complete_site_score
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
 from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.constants import LAMBDA_14C
-from soil_diskin.radiocarbon_utils import decayed_atmospheric_peak, load_atm14c, scaled_fraction_modern
+from soil_diskin.experimental.radiocarbon import decayed_atmospheric_peak, scaled_fraction_modern
+from soil_diskin.radiocarbon_utils import load_atm14c
 
 
 OUTPUT = ROOT / "figures/experimental/ar_turnover_scaling"
@@ -217,7 +218,7 @@ def main(output: Path = OUTPUT, *, positive_ages_only=False, bomb_reference=None
     elif bomb_reference:
         output = output / f"bomb_peak_{bomb_reference}"
         if bomb_reference == "soil":
-            from soil_diskin.lognormal import single_pool_radiocarbon_peak
+            from soil_diskin.experimental.lognormal import single_pool_radiocarbon_peak
             reference_fm, peak_turnover = single_pool_radiocarbon_peak(atmosphere)
         else:
             reference_fm = decayed_atmospheric_peak(atmosphere)

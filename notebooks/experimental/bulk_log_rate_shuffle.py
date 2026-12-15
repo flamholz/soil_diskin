@@ -31,11 +31,11 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.plot_bulk_log_rate_moments import hockey_stick_log_moments  # noqa: E402
 from soil_diskin import constants  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
-from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.radiocarbon_utils import default_atmosphere, load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 
-fit_lognormal = import_module("notebooks.03b_lognormal_calibration").fit_observation
+fit_lognormal = import_module("soil_diskin.experimental.lognormal").fit_observation
 SITES = ROOT / "results/all_sites_14C_turnover.csv"
 OUTPUT = ROOT / "results/experimental/bulk_log_rate_shuffle"
 FIGURES = ROOT / "figures/experimental/bulk_log_rate_shuffle"
@@ -52,7 +52,7 @@ def hockey_evaluator(order=4, interpolator=None):
     hockey-stick atmospheric interpolator, including its constant final tail.
     """
     interpolator = constants.INTERP_R_14C if interpolator is None else interpolator
-    knots = np.asarray(constants.INTERP_R_14C.x)
+    knots = default_atmosphere().ages  # the record's ages; only the positive ones are used
     positive = knots[knots > 0]
     edges = np.unique(np.r_[0., np.geomspace(1e-12, positive[0], 49), positive,
                             np.geomspace(positive[-1], 1e6, 101)])
@@ -193,7 +193,7 @@ def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_f
     np.save(output / "fm_donor_rows.npy", donors)
     sites.to_csv(output / "original_inputs.csv", index=False)
     sources = [SITES, ROOT / "data/14C_atm_annot.csv", Path(__file__),
-               ROOT / "notebooks/03b_lognormal_calibration.py"]
+               ROOT / "soil_diskin/experimental/lognormal.py"]
     metadata = {"seed": seed, "n_permutations": n_permutations, "n_records": len(sites),
                 "n_locations": len(sites[["Latitude", "Longitude"]].drop_duplicates()),
                 "n_unique_pairs_per_model": len(turnovers)*len(targets),

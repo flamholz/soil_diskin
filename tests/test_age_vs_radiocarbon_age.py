@@ -30,7 +30,7 @@ def test_changing_atmosphere_connected_pools_matches_direct_quadrature():
     expected = sum(fm * quad(density, left, right, epsabs=1e-11)[0]
                    for left, right, fm in zip(atmosphere.ages[:-1],
                                                atmosphere.ages[1:], atmosphere.fm[:-1]))
-    expected += atmosphere.mean_R * quad(density, atmosphere.ages[-1], np.inf, epsabs=1e-11)[0]
+    expected += atmosphere.tail_fm * quad(density, atmosphere.ages[-1], np.inf, epsabs=1e-11)[0]
     np.testing.assert_allclose(compartmental_fm(operator, inputs, atmosphere), expected, rtol=1e-10)
 
 
@@ -38,7 +38,7 @@ def test_general_powerlaws_match_direct_quadrature_over_atmospheric_intervals():
     atmosphere = AtmC14(np.array([0., 1., 30., 5000.]),
                        np.array([1.1, 1.7, 1.05, .97]), 1.8)
     for beta in [np.exp(-np.euler_gamma), np.exp(-np.euler_gamma)/2]:
-        model = GeneralPowerLawDisKin(.1, 2000., beta=beta)
+        model = GeneralPowerLawDisKin(.1, 2000., alpha=beta)
 
         def density(age):
             return model.pA(age) * np.exp(-LAMBDA_14C * age)

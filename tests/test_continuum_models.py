@@ -2,13 +2,17 @@ import itertools
 import unittest
 import numpy as np
 
-from soil_diskin.continuum_models import PowerLawDisKin, GammaDisKin, LogUniformDisKin
-from soil_diskin.continuum_models import GeneralPowerLawDisKin, LognormalDisKin, LognormalDisKinFast
-from soil_diskin.constants import GAMMA
+from scipy.integrate import quad
+from scipy.stats import geninvgauss
+
+from soil_diskin.continuum_models import PowerLawDisKin, LogUniformDisKin
+from soil_diskin.continuum_models import GeneralPowerLawDisKin, LognormalDisKin
+from soil_diskin.continuum_models import SoftCutoffPowerLawDisKin
+from soil_diskin.constants import GAMMA, LAMBDA_14C
 from soil_diskin.radiocarbon_utils import load_atm14c
 
-model_classes = [PowerLawDisKin, GammaDisKin,
-                 GeneralPowerLawDisKin, LognormalDisKin, LogUniformDisKin]
+model_classes = [PowerLawDisKin,
+                 GeneralPowerLawDisKin, SoftCutoffPowerLawDisKin, LognormalDisKin, LogUniformDisKin]
 
 
 class TestLogUniformDisKin(unittest.TestCase):
@@ -164,167 +168,62 @@ class TestPowerLawDisKin(unittest.TestCase):
                                    msg=f"R_hat = {R_hat[0]}, expected {R_hat_exp}")
 
 
-class TestGammaDisKin(unittest.TestCase):
-
-    A_VALS = [2.5, 5.0, 10.0]  # shape parameter values
-    B_VALS = [0.01, 0.1, 1.0]  # scale parameter values
-
-    def test_basic_properties(self):
-        """Test that basic properties of the model are calculated correctly."""
-        for a, b in itertools.product(self.A_VALS, self.B_VALS):
-            model = GammaDisKin(a, b)
-            
-            # Check that transit time is calculated
-            T = model.T
-            T_expected = 1 / ((a - 1) * b)
-            self.assertAlmostEqual(T, T_expected, places=6,
-                                   msg=f"Transit time mismatch for a={a}, b={b}")
-            
-            # Check that mean age is calculated correctly
-            A_expected = 1 / ((a - 2) * (a - 1) * b**2) / T
-            A_numeric, _ = model.calc_mean_age()
-            A_analytical = model.A
-            
-            self.assertAlmostEqual(
-                A_numeric, A_expected, places=6,
-                msg=f"Numeric mean age mismatch for a={a}, b={b}")
-            self.assertAlmostEqual(
-                A_analytical, A_expected, places=6,
-                msg=f"Analytic mean age mismatch for a={a}, b={b}")
-
-    def test_pdf_properties(self):
-        """Test that the age distribution PDF has valid properties."""
-        for a, b in itertools.product(self.A_VALS, self.B_VALS):
-            model = GammaDisKin(a, b)
-            
-            # PDF should be non-negative
-            test_ages = np.logspace(0, 3, 20)
-            for age in test_ages:
-                pA = model.pA(age)
-                self.assertGreaterEqual(
-                    pA, 0, msg=f"PDF is negative at age={age} for a={a}, b={b}")
-            
-            # s(t) should be decreasing
-            s_vals = [model.s(t) for t in test_ages]
-            for i in range(len(s_vals) - 1):
-                self.assertGreaterEqual(
-                    s_vals[i], s_vals[i+1],
-                    msg=f"s(t) is not decreasing for a={a}, b={b}")
-
-    def test_cdf_properties(self):
-        """Test that the CDF has valid properties."""
-        for a, b in itertools.product(self.A_VALS, self.B_VALS):
-            model = GammaDisKin(a, b)
-            
-            test_ages = np.logspace(0, 3, 20)
-            cdf_vals = [model.cdfA(t) for t in test_ages]
-            
-            # CDF should be non-decreasing
-            for i in range(len(cdf_vals) - 1):
-                self.assertLessEqual(cdf_vals[i], cdf_vals[i+1],
-                                   msg=f"CDF is not increasing for a={a}, b={b}")
-            
-            # CDF should be between 0 and 1
-            for i, cdf in enumerate(cdf_vals):
-                self.assertGreaterEqual(cdf, 0,
-                                      msg=f"CDF < 0 at age={test_ages[i]} for a={a}, b={b}")
-                self.assertLessEqual(cdf, 1.1,  # Allow small numerical error
-                                   msg=f"CDF > 1 at age={test_ages[i]} for a={a}, b={b}")
-
-    def test_params_valid(self):
-        """Test parameter combinations.
-        
-        For the gamma distribution, shape (a) and scale (b) must be positive.
-        """
-        valid_params = [(2.5, 0.1), (5.0, 1.0), (10.0, 0.01)]
-        for a, b in valid_params:
-            model = GammaDisKin(a, b)
-            self.assertTrue(model.params_valid(),
-                           msg=f"Valid parameters a={a}, b={b} marked as invalid.")
-        
-        invalid_params = [(-1.0, 0.1), (5.0, -0.5), (0.0, 1.0), (-0.1, -0.2)]
-        for a, b in invalid_params:
-            model = GammaDisKin(a, b)
-            self.assertFalse(model.params_valid(),
-                            msg=f"Invalid parameters a={a}, b={b} marked as valid.")
-
-    def test_radiocarbon_ratio(self):
-        """Test that the radiocarbon ratio calculation runs without error."""
-        for a, b in itertools.product(self.A_VALS, self.B_VALS):
-            model = GammaDisKin(a, b)
-            rc_ratio = model.calc_radiocarbon_ratio_ss()
-            print(f'Radiocarbon ratio for a={a}, b={b}: {rc_ratio}')
-            
-            # The result should be a tuple (value, error_estimate)
-            self.assertIsInstance(rc_ratio, tuple,
-                                msg=f"calc_radiocarbon_ratio_ss should return a tuple for a={a}, b={b}")
-            self.assertEqual(len(rc_ratio), 2,
-                           msg=f"calc_radiocarbon_ratio_ss should return a 2-tuple for a={a}, b={b}")
-            
-            # The radiocarbon ratio should be between 0 and 1 (approximately)
-            ratio_value = rc_ratio[0]
-            self.assertGreaterEqual(ratio_value, 0,
-                                  msg=f"Radiocarbon ratio < 0 for a={a}, b={b}")
-            self.assertLessEqual(ratio_value, 1.5,  # Allow some wiggle room
-                               msg=f"Radiocarbon ratio > 1.5 for a={a}, b={b}")
-
-
 class TestGeneralPowerLawDisKin(unittest.TestCase):
 
     T_MIN_VALS = [1.0, 10.0, 100.0]  # short time scale values
     T_MAX_VALS = [1000.0, 10000.0]  # long time scale values
-    BETA_VALS = [0.5, np.exp(-GAMMA), 0.9]  # beta parameter values
+    ALPHA_VALS = [0.5, np.exp(-GAMMA), 0.9]  # alpha parameter values
 
     def test_numerical_T_integral(self):
         """Test that the analytical and numerical transit times match."""
-        for t_min, t_max, beta in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.BETA_VALS):
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS):
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             T_int = model.calc_transit_time()
             T_calc = model.T
             print(f'Calculated transit time: {T_calc}')
             print(f'Integrated transit time: {T_int[0]}')
             
             self.assertAlmostEqual(T_calc, T_int[0], places=3,
-                                 msg=f"Transit time mismatch for t_min={t_min}, t_max={t_max}, beta={beta}")
+                                 msg=f"Transit time mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
 
     def test_numerical_age_integral(self):
         """Test that the analytical and numerical mean ages can be calculated."""
-        for t_min, t_max, beta in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.BETA_VALS):
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS):
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             A_int = model.calc_mean_age()
             print(f'Integrated mean age: {A_int[0]}')
             
             # Mean age should be positive
             self.assertGreater(
-                A_int[0], 0, msg=f"Mean age is not positive for t_min={t_min}, t_max={t_max}, beta={beta}")
+                A_int[0], 0, msg=f"Mean age is not positive for t_min={t_min}, t_max={t_max}, alpha={alpha}")
 
             self.assertAlmostEqual(
                 model.A, A_int[0], places=3,
-                msg=f"Mean age mismatch for t_min={t_min}, t_max={t_max}, beta={beta}")
+                msg=f"Mean age mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
     
     def test_pdf_properties(self):
         """Test that the age distribution PDF has valid properties."""
-        for t_min, t_max, beta in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.BETA_VALS):
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS):
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             
             # PDF should be non-negative
             test_ages = np.logspace(0, 3, 20)
             for age in test_ages:
                 pA = model.pA(age)
                 self.assertGreaterEqual(
-                    pA, 0, msg=f"PDF is negative at age={age} for t_min={t_min}, t_max={t_max}, beta={beta}")
+                    pA, 0, msg=f"PDF is negative at age={age} for t_min={t_min}, t_max={t_max}, alpha={alpha}")
             
             # s(t) should be decreasing
             s_vals = [model.s(t) for t in test_ages]
             for i in range(len(s_vals) - 1):
                 self.assertGreaterEqual(
                     s_vals[i], s_vals[i+1],
-                    msg=f"s(t) is not decreasing for t_min={t_min}, t_max={t_max}, beta={beta}")
+                    msg=f"s(t) is not decreasing for t_min={t_min}, t_max={t_max}, alpha={alpha}")
 
     def test_cdf_properties(self):
         """Test that the CDF has valid properties."""
-        for t_min, t_max, beta in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.BETA_VALS):
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS):
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             
             test_ages = np.logspace(0, 3, 20)
             cdf_vals = [model.cdfA(t) for t in test_ages]
@@ -332,14 +231,14 @@ class TestGeneralPowerLawDisKin(unittest.TestCase):
             # CDF should be non-decreasing
             for i in range(len(cdf_vals) - 1):
                 self.assertLessEqual(cdf_vals[i], cdf_vals[i+1],
-                                   msg=f"CDF is not increasing for t_min={t_min}, t_max={t_max}, beta={beta}")
+                                   msg=f"CDF is not increasing for t_min={t_min}, t_max={t_max}, alpha={alpha}")
             
             # CDF should be between 0 and 1
             for i, cdf in enumerate(cdf_vals):
                 self.assertGreaterEqual(cdf, 0,
-                                      msg=f"CDF < 0 at age={test_ages[i]} for t_min={t_min}, t_max={t_max}, beta={beta}")
+                                      msg=f"CDF < 0 at age={test_ages[i]} for t_min={t_min}, t_max={t_max}, alpha={alpha}")
                 self.assertLessEqual(cdf, 1.1,  # Allow small numerical error
-                                   msg=f"CDF > 1 at age={test_ages[i]} for t_min={t_min}, t_max={t_max}, beta={beta}")
+                                   msg=f"CDF > 1 at age={test_ages[i]} for t_min={t_min}, t_max={t_max}, alpha={alpha}")
 
     def test_params_valid(self):
         """Test params_valid method. 
@@ -347,34 +246,28 @@ class TestGeneralPowerLawDisKin(unittest.TestCase):
         For GeneralPowerLawDisKin, t_min and t_max must be positive, and t_min < t_max.
         """
         valid_params = [(10, 1000, 0.5), (1, 10000, np.exp(-GAMMA)), (50, 5000, 0.9)]
-        for t_min, t_max, beta in valid_params:
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in valid_params:
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             self.assertTrue(model.params_valid(),
-                            msg=f"Valid parameters t_min={t_min}, t_max={t_max}, beta={beta} marked as invalid.")
+                            msg=f"Valid parameters t_min={t_min}, t_max={t_max}, alpha={alpha} marked as invalid.")
         
         invalid_params = [(-0.001, 1000, 0.5), (-10, 5000, 0.8), (10, -100, 0.3)]
-        for t_min, t_max, beta in invalid_params:
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in invalid_params:
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             self.assertFalse(model.params_valid(),
-                             msg=f"Invalid parameters t_min={t_min}, t_max={t_max}, beta={beta} marked as valid.")
+                             msg=f"Invalid parameters t_min={t_min}, t_max={t_max}, alpha={alpha} marked as valid.")
         
-        # Beta is required to be positive (constructor enforces > 0).
-        # Beta > 1 is allowed under the new behavior; it should construct
-        # and be considered valid by `params_valid`.
-        model = GeneralPowerLawDisKin(t_min=10, t_max=1000, beta=1.5)  # beta > 1 should construct
-        self.assertTrue(model.params_valid(),
-                        msg=f"beta > 1 should be valid for params_valid() (beta=1.5)")
-
-        # Negative beta should still raise
-        with self.assertRaises(ValueError):
-            GeneralPowerLawDisKin(t_min=10, t_max=1000, beta=-0.1)  # beta < 0
+        # The constructor enforces 0 < alpha < 1: expint gives NaN T and A for alpha >= 1.
+        for alpha in [-0.1, 0.0, 1.0, 1.5]:
+            with self.assertRaises(ValueError, msg=f"alpha={alpha} should raise"):
+                GeneralPowerLawDisKin(t_min=10, t_max=1000, alpha=alpha)
 
     def test_radiocarbon_ratio(self):
         """Test that the radiocarbon ratio calculation runs without error."""
-        for t_min, t_max, beta in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.BETA_VALS):
-            model = GeneralPowerLawDisKin(t_min, t_max, beta)
+        for t_min, t_max, alpha in itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS):
+            model = GeneralPowerLawDisKin(t_min, t_max, alpha)
             rc_ratio = model.calc_radiocarbon_ratio_ss()
-            print(f'Radiocarbon ratio for t_min={t_min}, t_max={t_max}, beta={beta}: {rc_ratio}')
+            print(f'Radiocarbon ratio for t_min={t_min}, t_max={t_max}, alpha={alpha}: {rc_ratio}')
             
             # The result should be a tuple (value, error_estimate)
             self.assertIsInstance(rc_ratio, tuple,
@@ -385,9 +278,113 @@ class TestGeneralPowerLawDisKin(unittest.TestCase):
             # The radiocarbon ratio should be between 0 and 1 (approximately)
             ratio_value = rc_ratio[0]
             self.assertGreaterEqual(ratio_value, 0,
-                                  msg=f"Radiocarbon ratio < 0 for t_min={t_min}, t_max={t_max}, beta={beta}")
+                                  msg=f"Radiocarbon ratio < 0 for t_min={t_min}, t_max={t_max}, alpha={alpha}")
             self.assertLessEqual(ratio_value, 1.5,  # Allow some wiggle room
-                               msg=f"Radiocarbon ratio > 1.5 for t_min={t_min}, t_max={t_max}, beta={beta}")
+                               msg=f"Radiocarbon ratio > 1.5 for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+
+class TestSoftCutoffPowerLawDisKin(unittest.TestCase):
+
+    T_MIN_VALS = [1.0, 10.0, 100.0]  # short time scale values
+    T_MAX_VALS = [1000.0, 10000.0]  # long time scale values
+    ALPHA_VALS = [0.0, 0.5, np.exp(-GAMMA), 1.0, 1.5]  # alpha parameter values
+
+    def params(self):
+        return itertools.product(self.T_MIN_VALS, self.T_MAX_VALS, self.ALPHA_VALS)
+
+    def rate_dist(self, t_min, t_max, alpha):
+        """The GIG rate distribution p(k) ∝ k^(alpha-1) exp(-k t_min - 1/(k t_max))."""
+        return geninvgauss(alpha, 2 * np.sqrt(t_min / t_max), scale=1 / np.sqrt(t_min * t_max))
+
+    def expect(self, dist, func, t_min, t_max):
+        """E[func(k)], integrated over log k.
+
+        dist.expect integrates over k directly and loses accuracy for small alpha,
+        where p(k) ~ 1/k spreads mass over many decades.
+        """
+        integrand = lambda u: func(np.exp(u)) * dist.pdf(np.exp(u)) * np.exp(u)
+        lo, hi = np.log(1 / t_max) - 25, np.log(1 / t_min) + 5
+        return quad(integrand, lo, hi, points=[np.log(1 / t_max), np.log(1 / t_min)], limit=500)[0]
+
+    def test_s_is_laplace_transform_of_rate_dist(self):
+        """Test that s(t) = E[exp(-k t)] under the GIG rate distribution."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            dist = self.rate_dist(t_min, t_max, alpha)
+            for t in [0., 1., 30., 1000., 30000.]:
+                expected = self.expect(dist, lambda k: np.exp(-k * t), t_min, t_max)
+                self.assertAlmostEqual(model.s(t), expected, places=6,
+                                       msg=f"s({t}) mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+    def test_moments_match_rate_dist(self):
+        """Test that T = E[1/k] and A = E[1/k^2] / E[1/k] under the GIG rate distribution."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            dist = self.rate_dist(t_min, t_max, alpha)
+            T = self.expect(dist, lambda k: 1 / k, t_min, t_max)
+            A = self.expect(dist, lambda k: 1 / k**2, t_min, t_max) / T
+            self.assertAlmostEqual(model.T / T, 1, places=6,
+                                   msg=f"T mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+            self.assertAlmostEqual(model.A / A, 1, places=6,
+                                   msg=f"A mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+    def test_numerical_T_integral(self):
+        """Test that the analytical and numerical transit times match."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            T_int = model.calc_transit_time()
+            self.assertAlmostEqual(model.T / T_int[0], 1, places=4,
+                                   msg=f"Transit time mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+    def test_numerical_age_integral(self):
+        """Test that the analytical and numerical mean ages match."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            A_int = model.calc_mean_age()
+            self.assertAlmostEqual(model.A / A_int[0], 1, places=4,
+                                   msg=f"Mean age mismatch for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+    def test_cdf_matches_integrated_pdf(self):
+        """Test that the closed-form CDF matches the integral of pA."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            self.assertAlmostEqual(model.cdfA(0), 0, places=12)
+            self.assertAlmostEqual(model.cdfA(1e12), 1, places=12)
+            test_ages = np.logspace(0, 4, 9)
+            for age in test_ages:
+                expected = quad(model.pA, 0, age, limit=500)[0]
+                self.assertAlmostEqual(model.cdfA(age), expected, places=6,
+                                       msg=f"CDF mismatch at age={age} for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+            cdf_vals = model.cdfA(test_ages)
+            self.assertTrue(np.all(np.diff(cdf_vals) > 0),
+                            msg=f"CDF is not increasing for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+
+    def test_params_valid(self):
+        """Test params_valid method."""
+        valid_params = [(10, 1000, 0.0), (10, 1000, 0.5), (1, 10000, np.exp(-GAMMA)), (50, 5000, 1.5)]
+        for t_min, t_max, alpha in valid_params:
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            self.assertTrue(model.params_valid(),
+                            msg=f"Valid parameters t_min={t_min}, t_max={t_max}, alpha={alpha} marked as invalid.")
+
+        invalid_params = [(-0.001, 1000, 0.5), (1000, 10, 0.8), (10, -100, 0.3)]
+        for t_min, t_max, alpha in invalid_params:
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            self.assertFalse(model.params_valid(),
+                             msg=f"Invalid parameters t_min={t_min}, t_max={t_max}, alpha={alpha} marked as valid.")
+
+        with self.assertRaises(ValueError):
+            SoftCutoffPowerLawDisKin(t_min=10, t_max=1000, alpha=-0.1)
+
+    def test_radiocarbon_ratio(self):
+        """Test that the radiocarbon ratio calculation runs and gives a plausible value."""
+        for t_min, t_max, alpha in self.params():
+            model = SoftCutoffPowerLawDisKin(t_min, t_max, alpha)
+            ratio_value = model.calc_radiocarbon_ratio_ss()[0]
+            self.assertGreaterEqual(ratio_value, 0,
+                                    msg=f"Radiocarbon ratio < 0 for t_min={t_min}, t_max={t_max}, alpha={alpha}")
+            self.assertLessEqual(ratio_value, 1.5,
+                                 msg=f"Radiocarbon ratio > 1.5 for t_min={t_min}, t_max={t_max}, alpha={alpha}")
 
 
 class TestLognormalDisKin(unittest.TestCase):
@@ -457,30 +454,70 @@ class TestLognormalDisKin(unittest.TestCase):
             self.assertAlmostEqual(expected_T, T, msg=f"Transit time mismatch for a={a}, T={T}, mu={mu}, sigma={sigma}")    
 
 
-class TestLognormalDisKinFast(unittest.TestCase):
+class TestLognormalDisKinRadiocarbon(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
         cls.atm = load_atm14c()
 
-    def test_requires_atm_on_construction(self):
-        with self.assertRaises(TypeError):
-            LognormalDisKinFast(mu=0.0, sigma=0.5)
-
-    def test_ignores_interp_from_base(self):
-        model = LognormalDisKinFast(
-            mu=-1.0,
-            sigma=0.8,
-            atm=self.atm,
-            interp_r_14c=lambda _x: 999.0,
-        )
-        self.assertIsNone(model.interp_14c)
+    def test_uses_supplied_atmosphere(self):
+        model = LognormalDisKin(mu=-1.0, sigma=0.8, atm=self.atm)
+        self.assertIs(model.atm, self.atm)
 
     def test_calc_radiocarbon_ratio_ss_returns_tuple(self):
-        model = LognormalDisKinFast(mu=-1.0, sigma=0.8, atm=self.atm)
+        model = LognormalDisKin(mu=-1.0, sigma=0.8, atm=self.atm)
         ratio, err = model.calc_radiocarbon_ratio_ss()
         self.assertIsInstance(ratio, float)
-        self.assertIsInstance(err, float)
-        self.assertGreaterEqual(err, 0.0)
+        self.assertEqual(err, 0.0)
         self.assertGreaterEqual(ratio, 0.0)
         self.assertLessEqual(ratio, 1.5)
+
+    def test_unresolved_distribution_raises(self):
+        """Parameters whose tails leave the log-rate grid must not return a value."""
+        with self.assertRaises(ValueError):
+            LognormalDisKin(mu=-15.0, sigma=8.0, atm=self.atm).calc_radiocarbon_ratio_ss()
+
+
+def test_lognormal_narrow_sigma_radiocarbon_matches_single_rate_limit():
+    """As sigma -> 0 under a constant atmosphere, fm -> k0 / (lambda + k0) with k0 = exp(mu)."""
+    atm = load_atm14c()
+    constant = type(atm)(np.array([0.0, 10.0, 25.0, 80.0]), np.ones(4), tail_fm=1.0)
+    k0 = 1e-4
+    # sigma = 0.01 is the narrowest the model's log-rate grid resolves.
+    model = LognormalDisKin(np.log(k0), 0.01, atm=constant)
+    fm, _ = model.calc_radiocarbon_ratio_ss()
+    np.testing.assert_allclose(fm, k0 / (LAMBDA_14C + k0), rtol=1e-3)
+
+
+def test_stock_younger_than_is_zero_at_zero_and_increasing():
+    """The stock of a pool started empty starts at zero and grows monotonically."""
+    ts = np.array([0.0, 0.1, 1.0, 10.0, 100.0], dtype=np.float64)
+    C = LognormalDisKin(0.25, 0.5).stock_younger_than(ts)
+
+    np.testing.assert_allclose(C[0], 0.0, atol=1e-14)
+    assert np.all(C >= 0.0)
+    assert np.all(np.diff(C) >= 0.0)
+
+
+def test_stock_younger_than_approaches_steady_state():
+    """At long times the stock (per unit input) approaches the turnover time T."""
+    model = LognormalDisKin(0.1, 0.45)
+    ts = np.array([0.5, 5.0, 50.0, 1000.0], dtype=np.float64)
+
+    C = model.stock_younger_than(ts)
+
+    assert C[-1] > C[-2]
+    np.testing.assert_allclose(C[-1], model.T, rtol=2e-3, atol=0.0)
+
+
+def test_stock_younger_than_accepts_scalars_and_arrays_and_gives_cdfA():
+    """Scalar and array calls agree, and the age CDF is the stock over T."""
+    model = LognormalDisKin.from_age_and_transit_time(30.0, 8.0)
+    ts = np.logspace(-1, np.log10(200.0), 32)
+
+    C = model.stock_younger_than(ts)
+
+    assert C.shape == ts.shape
+    np.testing.assert_array_equal(C, [model.stock_younger_than(t) for t in ts])
+    np.testing.assert_allclose(model.cdfA(ts), C / model.T, rtol=1e-15)
+    assert isinstance(model.cdfA(5.0), float)

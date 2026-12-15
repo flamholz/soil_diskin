@@ -30,10 +30,10 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.soft_cutoff_alpha_sweep import score_alpha  # noqa: E402
 from notebooks.experimental.soft_cutoff_powerlaw import RateQuadrature, save_figure  # noqa: E402
-from notebooks.fig4 import plot_panel  # noqa: E402
+from notebooks.fig3 import plot_panel  # noqa: E402
 from soil_diskin.constants import LAMBDA_14C  # noqa: E402
-from soil_diskin.generalized_lognormal import GeneralizedLognormalDisKin  # noqa: E402
-from soil_diskin.lognormal import inner_integral  # noqa: E402
+from soil_diskin.experimental.generalized_lognormal import GeneralizedLognormalDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
@@ -159,8 +159,8 @@ def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None, figure_dir=N
     output = Path(output)
     require_empty_output(output)
     sources = [ROOT / "results/all_sites_14C_turnover.csv", ROOT / "results/processed_balesdent_2018.csv",
-               ROOT / "data/14C_atm_annot.csv", Path(__file__), ROOT / "soil_diskin/generalized_lognormal.py",
-               ROOT / "soil_diskin/lognormal.py", ROOT / "soil_diskin/radiocarbon_utils.py",
+               ROOT / "data/14C_atm_annot.csv", Path(__file__), ROOT / "soil_diskin/experimental/generalized_lognormal.py",
+               ROOT / "soil_diskin/experimental/lognormal.py", ROOT / "soil_diskin/radiocarbon_utils.py",
                ROOT / "notebooks/experimental/soft_cutoff_alpha_sweep.py",
                ROOT / "notebooks/experimental/soft_cutoff_powerlaw.py"]
     sites, observed = (pd.read_csv(p) for p in sources[:2])
@@ -172,7 +172,7 @@ def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None, figure_dir=N
     betas = np.linspace(beta_min, beta_max, n_betas)
     metadata = dict(betas=betas.tolist(), n_records=len(sites), method=__doc__,
                     scale_grid=SCALE_GRID.tolist(), preferred_root="largest scale",
-                    atmosphere="load_atm14c: constant mean_R tail, as in saved lognormal fits",
+                    atmosphere="load_atm14c: constant tail_fm tail (the last record value; the saved fits used mean_R)",
                     source_sha256={str(p.relative_to(ROOT)): file_digest(p) for p in sources})
     output.mkdir(parents=True, exist_ok=True)
     with run_record(output / "run.json", metadata):

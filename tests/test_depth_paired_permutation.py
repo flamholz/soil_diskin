@@ -6,7 +6,7 @@ from scipy.stats import spearmanr
 from notebooks.experimental.depth_paired_permutation import (
     assignments, draw_donors, prediction_grid, scores, summarize,
 )
-from soil_diskin.lognormal import diskin_C_of_t
+from soil_diskin.experimental.lognormal import diskin_C_of_t
 
 
 def test_crossed_parameters_at_recipient_times():

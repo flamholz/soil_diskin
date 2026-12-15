@@ -33,7 +33,7 @@ rule fit_lognormal_atmospheric_variant:
         "notebooks/04_collect_continuum_model_predictions.py",
         "notebooks/plot_atmospheric_radiocarbon_comparison.py",
         "soil_diskin/continuum_models.py",
-        "soil_diskin/lognormal.py",
+        "soil_diskin/experimental/lognormal.py",
         "soil_diskin/radiocarbon_utils.py",
         supplement=lambda w: "data/atmospheric_radiocarbon/" + (
             "hua_2022_monthly.xls" if w.source == "hua_2022" else "graven_2017_supplement.zip"),
@@ -55,7 +55,7 @@ rule plot_atmospheric_variants:
         "results/04_model_predictions/lognormal_model_predictions.csv",
         "results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv",
         "notebooks/experimental/atmospheric_lognormal_variants.py",
-        "notebooks/fig4.py",
+        "notebooks/fig3.py",
         "notebooks/style.mpl",
         "notebooks/viz.py",
     output:

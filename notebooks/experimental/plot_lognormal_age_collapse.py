@@ -44,8 +44,11 @@ from scipy.integrate import quad, quad_vec
 from scipy.special import ndtr
 
 from soil_diskin.continuum_models import LogUniformDisKin, PowerLawDisKin
+from soil_diskin.radiocarbon_utils import AtmC14
 
 ROOT = Path(__file__).resolve().parents[2]
+# A constant atmosphere of Fm 1: these models' radiocarbon is not used here.
+UNIT_ATMOSPHERE = AtmC14(np.array([0.]), np.array([1.]))
 DATA_COLOR, MODEL_COLOR, APPROX_COLOR = "#237F91", "#263746", "#B56920"
 FL_COLOR, LU_COLOR = "#D12C4B", "#185CCB"
 MEDIAN_RATE_COLOR, MODAL_RATE_COLOR = "#7252A2", "#B85C12"
@@ -117,7 +120,7 @@ def alternative_model_curves(data, z_grid):
             np.testing.assert_allclose(saved[column], data[column], rtol=1e-12, atol=1e-12)
         predictions, model_curves = [], []
         for i, row in data.iterrows():
-            model = model_class(*(fit.loc[i, key] for key in parameters), interp_r_14c=lambda _: 1.)
+            model = model_class(*(fit.loc[i, key] for key in parameters), atm=UNIT_ATMOSPHERE)
             assert model.params_valid()
             np.testing.assert_allclose(model.T, row.turnover, rtol=3e-8)
             # Identical physical ages at a given z for all models at this record.

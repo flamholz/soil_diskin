@@ -7,10 +7,11 @@ import numpy as np
 import pandas as pd
 from scipy.integrate import quad
 
-from notebooks.fig4 import ROOT, plot_panel
+from notebooks.fig3 import ROOT, plot_panel
 from notebooks.fig4b_powerlaw import SOURCE, summarize_by_depth
 from notebooks.viz import color_palette
 from soil_diskin.continuum_models import PowerLawDisKin
+from soil_diskin.radiocarbon_utils import AtmC14
 from soil_diskin.utils import file_digest
 
 
@@ -18,6 +19,8 @@ MEAN_VEGETATION_AGE = 9.0  # Figure S6: 450 Gt C / (50 Gt C per year).
 OUTPUT = ROOT / "figures/fig4b_powerlaw_alpha1_vegetation_age"
 LAYER_OUTPUT = ROOT / "results/06_sensitivity_analysis/depth_resolved/power_law_vegetation_age.csv"
 SUFFIXES = ("", "_05", "_95")
+# A constant atmosphere of Fm 1: these models' radiocarbon is not used here.
+UNIT_ATMOSPHERE = AtmC14(np.array([0.]), np.array([1.]))
 
 
 def apply_vegetation_age(layers):
@@ -37,7 +40,7 @@ def apply_vegetation_age(layers):
             if not 0 < t_min < t_max:
                 continue
             # The age CDF is independent of the atmosphere used for calibration.
-            model = PowerLawDisKin(t_min, t_max, interp_r_14c=np.ones_like)
+            model = PowerLawDisKin(t_min, t_max, atm=UNIT_ATMOSPHERE)
             upper = min(duration / MEAN_VEGETATION_AGE, 40.)
             out.at[index, column] = quad(
                 lambda u: np.exp(-u) * model.cdfA(duration - MEAN_VEGETATION_AGE * u),

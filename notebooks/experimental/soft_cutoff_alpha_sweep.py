@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.soft_cutoff_powerlaw import RateQuadrature, fit_site, save_figure  # noqa: E402
 from soil_diskin import constants  # noqa: E402
-from soil_diskin.continuum_models import SoftCutoffPowerLawDisKin  # noqa: E402
+from soil_diskin.experimental.soft_cutoff import GIGPowerLawDisKin  # noqa: E402
 from soil_diskin.radiocarbon_utils import AtmC14  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
@@ -96,7 +96,7 @@ def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None):
     sources = [ROOT / "results/all_sites_14C_turnover.csv",
                ROOT / "results/processed_balesdent_2018.csv", ROOT / "data/14C_atm_annot.csv",
                Path(__file__), ROOT / "notebooks/experimental/soft_cutoff_powerlaw.py",
-               ROOT / "soil_diskin/continuum_models.py", ROOT / "soil_diskin/lognormal.py"]
+               ROOT / "soil_diskin/continuum_models.py", ROOT / "soil_diskin/experimental/lognormal.py"]
     sites, observed = (pd.read_csv(p) for p in sources[:2])
     assert len(sites) == len(observed)
     np.testing.assert_allclose(sites[["Latitude", "Longitude", "Ctotal_0-100estim"]],
@@ -123,7 +123,7 @@ def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None):
             current = []
             for record, site in sites.iterrows():
                 result = cached_fit(float(site.turnover), float(site.fm), float(alpha)).copy()
-                model = SoftCutoffPowerLawDisKin(result["beta"], result["epsilon"], alpha)
+                model = GIGPowerLawDisKin(result["beta"], result["epsilon"], alpha)
                 observation = observed.loc[record]
                 result.update(site_row=record, Latitude=site.Latitude, Longitude=site.Longitude,
                               Duration_labeling=observation.Duration_labeling, total_fnew=observation.total_fnew,

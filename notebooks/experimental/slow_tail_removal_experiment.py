@@ -34,7 +34,7 @@ from scipy.special import log_ndtr, ndtr, ndtri_exp, roots_legendre
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from soil_diskin.lognormal import diskin_C_of_t, lognormal_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import diskin_C_of_t, lognormal_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 from notebooks.experimental.slow_tail_shape_experiment import radio_response  # noqa: E402
@@ -232,7 +232,7 @@ def main(output=OUTPUT, limit=None, draws=10000, figure_dir=None):
     inputs.to_csv(output/'input_fits.csv', index=False)
     observations.to_csv(output/'observations.csv', index=False)
     sources = [INPUT, OBS, Path(__file__), ROOT/'data/14C_atm_annot.csv',
-               ROOT/'soil_diskin/lognormal.py', ROOT/'soil_diskin/radiocarbon_utils.py',
+               ROOT/'soil_diskin/experimental/lognormal.py', ROOT/'soil_diskin/radiocarbon_utils.py',
                ROOT/'notebooks/experimental/slow_tail_shape_experiment.py']
     metadata = dict(method=__doc__, cutoffs_years=CUTOFFS, n_records=len(inputs),
                     quadrature_order=512, check_order=1024, fm_match_tolerance=FIT_TOL,

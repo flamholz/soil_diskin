@@ -35,7 +35,6 @@ crop cycle, already scaled to the sampled layer. Their turnover is the mean
 stock divided by the mean annual input; these plots are not at steady state.
 """
 
-from importlib import import_module
 from pathlib import Path
 import sys
 
@@ -49,7 +48,8 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
 from soil_diskin import soilgrids_utils  # noqa: E402
 
-prepare = import_module('notebooks.02_get_turnover_14C')
+from soil_diskin.experimental import site_inputs as prepare  # noqa: E402
+
 RESULTS = ROOT / 'results/experimental'
 SOILGRIDS_LAYERS = {'0-5cm': (0, 5), '5-15cm': (5, 15), '15-30cm': (15, 30),
                     '30-60cm': (30, 60), '60-100cm': (60, 100)}

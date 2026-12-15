@@ -42,8 +42,8 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
 from notebooks.experimental.bare_fallow_pool_plus_inert import POOL_TAUS, old_pool_age, pool_radiocarbon  # noqa: E402
-from soil_diskin.continuum_models import LognormalDisKin, LognormalDisKinFast  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.continuum_models import LognormalDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
@@ -149,7 +149,7 @@ def radiocarbon(fm_evaluator, mu, sigma):
         return fm_evaluator(mu, sigma)
     except ValueError:  # outside the cached grid; use the adaptive integral
         atmosphere = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=SITE['year'])
-        return LognormalDisKinFast(mu, sigma, atmosphere).calc_radiocarbon_ratio_ss()[0]
+        return LognormalDisKin(mu, sigma, atmosphere).calc_radiocarbon_ratio_ss()[0]
 
 
 def main():

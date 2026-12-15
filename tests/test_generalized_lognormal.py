@@ -6,7 +6,7 @@ from scipy.integrate import quad
 from scipy.special import gammaln
 from scipy.stats import gennorm, norm
 
-from soil_diskin.generalized_lognormal import GeneralizedLognormalDisKin, tilted_quadrature
+from soil_diskin.experimental.generalized_lognormal import GeneralizedLognormalDisKin, tilted_quadrature
 
 
 @pytest.mark.parametrize("beta,scale", [(1.2, 1.4), (2., 3.6), (5., 8.)])

@@ -49,15 +49,15 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
 from notebooks.experimental.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation as fit_powerlaw  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
-fit_lognormal = import_module('notebooks.03b_lognormal_calibration').fit_observation
+fit_lognormal = import_module('soil_diskin.experimental.lognormal').fit_observation
 
 RESULTS = ROOT / 'results/experimental'
-DATA = ROOT / 'data/fujisaki_2026'
+DATA = ROOT / 'data/fujisaki2026'
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
 SAMPLING_YEAR = 1999
 DELTA14C_SE = 21.0  # permil, Jenkinson, Poulton & Bryant 2008, Table 3 (n = 6)

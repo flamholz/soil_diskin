@@ -15,7 +15,7 @@ from scipy.special import expit, roots_hermitenorm
 from scipy.stats import linregress
 
 from notebooks.experimental.plot_lognormal_constraint_slopes import COLORS, ROOT, SOURCE
-from soil_diskin.lognormal import C14_MEAN_LIFE
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 
 NODES, WEIGHTS = roots_hermitenorm(192)
 WEIGHTS = WEIGHTS / np.sqrt(2 * np.pi)

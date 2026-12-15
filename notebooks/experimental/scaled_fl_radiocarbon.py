@@ -10,7 +10,7 @@ from scipy.special import exp1
 
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, WIDTH_GRID
-from soil_diskin.radiocarbon_utils import scaled_fraction_modern
+from soil_diskin.experimental.radiocarbon import scaled_fraction_modern
 
 
 _atmosphere = lru_cache(maxsize=1)(PowerLawAtmosphere)

@@ -38,7 +38,7 @@ from soil_diskin.age_dist_utils import _expm_bilinear, calc_age_dist_cdf
 from soil_diskin.compartmental_models import CLM5
 from soil_diskin.constants import GAMMA, LAMBDA_14C
 from soil_diskin.continuum_models import (
-    GeneralPowerLawDisKin, LognormalDisKinFast, PowerLawDisKin, WeibullDisKin,
+    GeneralPowerLawDisKin, LognormalDisKin, PowerLawDisKin, WeibullDisKin,
 )
 from soil_diskin.radiocarbon_utils import load_atm14c
 
@@ -72,7 +72,7 @@ def load_general_powerlaws(sites):
         table["model"] = name
         table[["t_min", "t_max", "beta"]] = fits[["t_min", "t_max", "beta"]].to_numpy()
         table["mean_age_years"] = [
-            GeneralPowerLawDisKin(row.t_min, row.t_max, beta=row.beta).A
+            GeneralPowerLawDisKin(row.t_min, row.t_max, alpha=row.beta).A
             for row in fits.itertuples()
         ]
         assert np.isfinite(table.mean_age_years).all() and table.mean_age_years.gt(0).all()
@@ -87,12 +87,12 @@ def general_powerlaw_fm(model, atmosphere):
     Gamma(1-beta, c*(t_min+a)), with c = lambda + 1/t_max.
     Atmospheric Fm after the final knot is the last value, as in calibration.
     """
-    assert model.params_valid() and 0 < model.beta < 1
+    assert model.params_valid() and 0 < model.alpha < 1
     c = LAMBDA_14C + 1 / model.t_max
-    scale = np.exp(model.beta * np.log(model.t_min) - np.log(model.T)
-                   + c * model.t_min + (model.beta - 1) * np.log(c)
-                   + gammaln(1 - model.beta))
-    tail = scale * gammaincc(1 - model.beta, c * (model.t_min + atmosphere.ages))
+    scale = np.exp(model.alpha * np.log(model.t_min) - np.log(model.T)
+                   + c * model.t_min + (model.alpha - 1) * np.log(c)
+                   + gammaln(1 - model.alpha))
+    tail = scale * gammaincc(1 - model.alpha, c * (model.t_min + atmosphere.ages))
     return float(np.sum(atmosphere.fm[:-1] * (tail[:-1] - tail[1:]))
                  + atmosphere.fm[-1] * tail[-1])
 
@@ -110,7 +110,7 @@ def compartmental_fm(operator, input_mean, atmosphere):
     tail = _expm_bilinear(decayed_operator, np.ones(len(operator)),
                          decayed_stock, atmosphere.ages)
     return float(np.sum(atmosphere.fm[:-1] * (tail[:-1] - tail[1:]))
-                 + atmosphere.mean_R * tail[-1])
+                 + atmosphere.tail_fm * tail[-1])
 
 
 def continuum_predictions(data, atmosphere):
@@ -118,12 +118,12 @@ def continuum_predictions(data, atmosphere):
     data = data.copy()
     for row in data.itertuples():
         if row.model == "lognormal":
-            model = LognormalDisKinFast(mu=row.mu, sigma=row.sigma,
-                                        atm=atmosphere, fast_rtol=1e-7)
+            model = LognormalDisKin(mu=row.mu, sigma=row.sigma,
+                                        atm=atmosphere)
         elif row.model == "powerlaw_alpha1":
             model = PowerLawDisKin(row.t_min, row.t_max)
         elif row.model in GENERAL_POWERLAWS:
-            model = GeneralPowerLawDisKin(row.t_min, row.t_max, beta=row.beta)
+            model = GeneralPowerLawDisKin(row.t_min, row.t_max, alpha=row.beta)
         else:
             assert row.model == "hockey_stick"
             model = WeibullDisKin(row.k, row.alpha)

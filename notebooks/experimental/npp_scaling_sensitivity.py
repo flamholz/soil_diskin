@@ -16,7 +16,7 @@ from notebooks.experimental.kinetics_plot import ROOT, kinetics_observations
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from notebooks.experimental.plot_powerlaw_exact_scaling import exact_coordinates
 from soil_diskin.continuum_models import PowerLawDisKin
-from soil_diskin.lognormal import cached_radiocarbon
+from soil_diskin.experimental.lognormal import cached_radiocarbon
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, fit_observation as fit_fl
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.utils import file_digest
@@ -24,7 +24,7 @@ from soil_diskin.utils import file_digest
 
 OUTPUT = ROOT / "figures/experimental/npp_scaling_sensitivity"
 MULTIPLIERS = np.geomspace(.5, 2., 9)
-fit_lognormal = import_module("notebooks.03b_lognormal_calibration").fit_observation
+fit_lognormal = import_module("soil_diskin.experimental.lognormal").fit_observation
 
 
 def fit_scenario(baseline, model, multiplier, atmosphere, evaluator):
@@ -128,7 +128,7 @@ def main():
         "data/balesdent_2018/modis_npp_5km_bulk.csv", "data/14C_atm_annot.csv",
         "results/processed_balesdent_2018.csv", "results/all_sites_14C_turnover.csv",
         "results/all_sites_14C_turnover_depth_resolved.csv",
-        "notebooks/experimental/npp_scaling_sensitivity.py", "notebooks/03b_lognormal_calibration.py",
+        "notebooks/experimental/npp_scaling_sensitivity.py", "soil_diskin/experimental/lognormal.py",
         "soil_diskin/powerlaw_calibration.py",
     ]
     metadata = {

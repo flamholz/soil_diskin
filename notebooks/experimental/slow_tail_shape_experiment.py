@@ -33,7 +33,7 @@ from scipy.special import ndtr
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from soil_diskin.lognormal import C14_MEAN_LIFE, diskin_C_of_t, inner_integral  # noqa: E402
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, diskin_C_of_t, inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 
@@ -202,7 +202,7 @@ def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None):
     output.mkdir(parents=True, exist_ok=True)
     inputs.to_csv(output/'input_fits.csv', index=False)
     sources = [INPUT, ROOT/'data/14C_atm_annot.csv', Path(__file__),
-               ROOT/'soil_diskin/lognormal.py', ROOT/'soil_diskin/radiocarbon_utils.py']
+               ROOT/'soil_diskin/experimental/lognormal.py', ROOT/'soil_diskin/radiocarbon_utils.py']
     metadata = dict(n_records=len(inputs), n_locations=len(inputs[['Latitude', 'Longitude']].drop_duplicates()),
                     cutoffs_years=CUTOFFS, times_years=TIMES.tolist(), grid_size=grid_size,
                     fine_grid_size=2*grid_size-1, min_rate=1e-14, fine_min_rate=1e-16,

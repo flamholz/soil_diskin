@@ -3,7 +3,7 @@
 import numpy as np
 
 from notebooks.experimental.slow_tail_shape_experiment import solve_tail, tail_targets
-from soil_diskin.lognormal import C14_MEAN_LIFE
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 from soil_diskin.radiocarbon_utils import AtmC14
 
 

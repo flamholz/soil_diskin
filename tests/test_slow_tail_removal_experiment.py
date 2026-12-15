@@ -7,7 +7,7 @@ from scipy.stats import norm
 from notebooks.experimental.slow_tail_removal_experiment import (
     TruncatedEvaluator, cluster_scores, fit_truncated, pin_mu, truncated_log_turnover,
 )
-from soil_diskin.lognormal import C14_MEAN_LIFE
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 from soil_diskin.radiocarbon_utils import AtmC14
 
 

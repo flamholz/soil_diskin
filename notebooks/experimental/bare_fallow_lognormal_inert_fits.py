@@ -32,8 +32,8 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_pool_plus_inert import POOL_TAUS, pool_radiocarbon  # noqa: E402
 from notebooks.experimental.bare_fallow_weighted_fits import FRACTIONS, OUTER, derived, search  # noqa: E402
-from soil_diskin.continuum_models import LognormalDisKinFast  # noqa: E402
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.continuum_models import LognormalDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
@@ -60,7 +60,7 @@ def fit(series, atmosphere, fm_evaluator, inert_fm_max):
         try:
             fm_lognormal[i] = fm_evaluator(mu, sigma)
         except ValueError:  # outside the cached grid
-            fm_lognormal[i] = LognormalDisKinFast(mu, sigma, atmosphere).calc_radiocarbon_ratio_ss()[0]
+            fm_lognormal[i] = LognormalDisKin(mu, sigma, atmosphere).calc_radiocarbon_ratio_ss()[0]
     share = FRACTIONS[None, :]
     fm_dead = share * fm_lognormal[:, None]
     fm_young = fm_dead + (1 - share) * inert_fm_max

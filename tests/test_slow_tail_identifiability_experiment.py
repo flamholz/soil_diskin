@@ -5,7 +5,7 @@ from itertools import combinations
 import numpy as np
 
 from notebooks.experimental.slow_tail_identifiability_experiment import RateMixture
-from soil_diskin.lognormal import C14_MEAN_LIFE
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 
 
 def test_bounds_match_vertices_and_preserve_physical_moments():

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.soft_cutoff_powerlaw import save_figure  # noqa: E402
-from soil_diskin.continuum_models import SoftCutoffPowerLawDisKin  # noqa: E402
+from soil_diskin.experimental.soft_cutoff import GIGPowerLawDisKin  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
 
 
@@ -71,7 +71,7 @@ def main():
                                   - np.clip((np.log(k_lo) - np.log(lu.k_min)) / lu.log_width, 0, 1))}
     checks = []
     for row in fits.itertuples():
-        model = SoftCutoffPowerLawDisKin(row.beta, row.epsilon, alpha=row.alpha)
+        model = GIGPowerLawDisKin(row.beta, row.epsilon, alpha=row.alpha)
         name = f"soft_alpha_{row.alpha:.2f}"
         density[name] = np.exp(logk + model.log_rate_pdf(grid))
         lo, hi = np.log(row.epsilon / 200), np.log(200 / row.beta)

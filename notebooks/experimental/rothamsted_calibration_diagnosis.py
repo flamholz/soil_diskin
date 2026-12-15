@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, save  # noqa: E402
 from notebooks.experimental.rothamsted_site_calibration import atmosphere_at, fallow_data  # noqa: E402
-from soil_diskin.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
 FM_SITE = .977

@@ -4,9 +4,10 @@ import pandas as pd
 from notebooks.experimental.scaled_fl_radiocarbon import fl_predictions
 from notebooks.experimental.scaled_lognormal_radiocarbon import ln_predictions
 from notebooks.experimental.kinetics_plot import ROOT
-from soil_diskin.lognormal import inner_integral, single_pool_radiocarbon_peak
+from soil_diskin.experimental.lognormal import inner_integral, single_pool_radiocarbon_peak
 from soil_diskin.constants import LAMBDA_14C
-from soil_diskin.radiocarbon_utils import decayed_atmospheric_peak, load_atm14c, scaled_fraction_modern
+from soil_diskin.experimental.radiocarbon import decayed_atmospheric_peak, scaled_fraction_modern
+from soil_diskin.radiocarbon_utils import load_atm14c
 
 
 def test_scaled_radiocarbon_targets_and_bomb_enrichment():
@@ -18,8 +19,13 @@ def test_scaled_radiocarbon_targets_and_bomb_enrichment():
         "Duration_labeling": [35., 4.],
     })
     atmosphere = load_atm14c(ROOT / "data/14C_atm_annot.csv")
-    for predict, reference in [(fl_predictions, .29582751279901254),
-                               (ln_predictions, .2018475578701661)]:
+    # Before the merge with main the references were .29582751279901254 and
+    # .2018475578701661, with the atmosphere held at mean_R (the mean of the last
+    # 50k rows, 1.359) beyond the record. Main holds it at the last value,
+    # tail_fm = 1.5285, which moves both by about -5e-7; with the old tail the
+    # old references are reproduced to 3e-10.
+    for predict, reference in [(fl_predictions, .2958270544674845),
+                               (ln_predictions, .20184706865805657)]:
         output = predict(data, 1.65, [.42, 2.1], atmosphere)
         assert np.isfinite(output[0]).all()  # negative apparent age can be fitted
         np.testing.assert_allclose(output[1, 0], reference, atol=2e-8, rtol=0)

@@ -4,6 +4,7 @@ from scipy.integrate import quad
 
 from notebooks.fig4b_powerlaw_vegetation_age import apply_vegetation_age
 from soil_diskin.continuum_models import PowerLawDisKin
+from soil_diskin.radiocarbon_utils import AtmC14
 
 
 def test_vegetation_delay_matches_soil_age_integral_for_each_stock_scenario():
@@ -20,7 +21,7 @@ def test_vegetation_delay_matches_soil_age_integral_for_each_stock_scenario():
         ("_05", .4, 3500., [True, False, False, False, True]),
         ("_95", 2.5, 14000., [True, True, False, True, False]),
     ]:
-        model = PowerLawDisKin(t_min, t_max, interp_r_14c=lambda age: 1.)
+        model = PowerLawDisKin(t_min, t_max, atm=AtmC14(np.array([0.]), np.array([1.])))
         layers["t_min" + suffix] = np.where(available, t_min, np.nan)
         layers["t_max" + suffix] = np.where(available, t_max, np.nan)
         layers["predicted_fnew" + suffix] = np.where(available, model.cdfA(durations), np.nan)

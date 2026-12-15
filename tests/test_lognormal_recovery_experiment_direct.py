@@ -2,7 +2,7 @@
 import numpy as np
 
 from notebooks.experimental.lognormal_recovery_experiment_direct import recover_one
-from soil_diskin.lognormal import cached_radiocarbon
+from soil_diskin.experimental.lognormal import cached_radiocarbon
 from soil_diskin.radiocarbon_utils import AtmC14
 
 

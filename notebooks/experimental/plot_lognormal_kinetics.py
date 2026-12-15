@@ -15,7 +15,7 @@ from scipy.special import ndtr
 from notebooks.experimental.kinetics_plot import (
     KINETICS_STYLE, ROOT, add_kinetics_legend, kinetics_observations, plot_turnover_points,
 )
-from soil_diskin.lognormal import cached_radiocarbon
+from soil_diskin.experimental.lognormal import cached_radiocarbon
 from soil_diskin.radiocarbon_utils import load_atm14c
 
 
@@ -29,7 +29,7 @@ CDF_EQUATION = r"$\mathcal{F}_{\mathrm{LN}}(z)=\Phi(z)$"
 
 def normalized_observations(depth_resolved, atmosphere, fm_evaluator):
     data = kinetics_observations(depth_resolved)
-    fit = import_module("notebooks.03b_lognormal_calibration").fit_observation
+    fit = import_module("soil_diskin.experimental.lognormal").fit_observation
     fits = pd.DataFrame([fit(atmosphere, fm_evaluator, t, fm)
                          for t, fm in zip(data.turnover_years, data.fm, strict=True)],
                         index=data.index)

@@ -19,10 +19,10 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from notebooks.fig4 import plot_panel
+from notebooks.fig3 import plot_panel
 from notebooks.viz import color_palette
 from soil_diskin.continuum_models import LognormalDisKin
-from soil_diskin.lognormal import lognormal_radiocarbon
+from soil_diskin.experimental.lognormal import lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.run_output import require_empty_output, run_record
 from soil_diskin.utils import file_digest
@@ -34,8 +34,8 @@ BULK = ROOT / 'results/04_model_predictions/lognormal_model_predictions.csv'
 SHI = ROOT / 'data/shi_2020/global_delta_14C.nc'
 OUTPUT = ROOT / 'results/experimental/depth_no_cutoff'
 FIGURES = ROOT / 'figures/experimental/depth_no_cutoff'
-turnover = import_module('notebooks.02_get_turnover_14C')
-calibration = import_module('notebooks.03b_lognormal_calibration')
+from soil_diskin.experimental import lognormal as calibration  # noqa: E402
+from soil_diskin.experimental import site_inputs as turnover  # noqa: E402
 generate_predictions = import_module('notebooks.04_collect_continuum_model_predictions').generate_predictions
 
 
@@ -157,15 +157,15 @@ def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None):
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = [INPUT, INPUT.with_suffix('.json'), BASELINE, BULK, SHI,
              ROOT / calibration.ATM_PATH, Path(__file__), Path(calibration.__file__),
-             Path(turnover.__file__), ROOT / 'notebooks/fig4.py',
+             Path(turnover.__file__), ROOT / 'notebooks/fig3.py',
              ROOT / 'notebooks/04_collect_continuum_model_predictions.py',
-             ROOT / 'soil_diskin/lognormal.py', ROOT / 'soil_diskin/continuum_models.py']
+             ROOT / 'soil_diskin/experimental/lognormal.py', ROOT / 'soil_diskin/continuum_models.py']
     metadata = {
         'sources': {str(path.relative_to(ROOT)): file_digest(path) for path in paths},
         'radiocarbon_tail': 'Hold each site 99–100 cm Shi delta14C constant below 100 cm; full-interval thickness mean.',
         'input_allocation': 'Saved h/surface fraction/soil NPP fraction; exponential normalized over 0–infinity.',
         'stocks_npp_observations': 'Reused unchanged from current depth-resolved input; no additional stock imputation.',
-        'calibration': 'Existing 03b optimizer, three starts, bounds, atmosphere and independent stock scenarios. f_new evaluation only.',
+        'calibration': '03b optimizer as before the refactor (soil_diskin.experimental.lognormal.calibrate_table), three starts, bounds, atmosphere and independent stock scenarios. f_new evaluation only.',
         'evaluation': 'Existing Figure 4 pooled equal-interval RMSE/KGE; shallow matched cohort and newly included intervals also scored.',
     }
     with run_record(output_dir / 'run.json', metadata):
@@ -191,7 +191,7 @@ def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None):
         prepared.to_csv(source, index=False)
         metadata['input_fraction_below_1m'] = sorted(set(
             ((1-layers.surface_fraction)*np.exp(-100/layers.input_depth_cm)).tolist()))
-        calibration.main(n_jobs=n_jobs, sites_path=source, out_dir=output_dir / 'calibration')
+        calibration.calibrate_table(n_jobs=n_jobs, sites_path=source, out_dir=output_dir / 'calibration')
         fits = pd.read_csv(output_dir / 'calibration/03b_lognormal_predictions_calcurve_python.csv', dtype={'profile_id': str})
         metadata['adaptive_forward_checks'] = validate_fits(fits)
         predictions = generate_predictions(LognormalDisKin, fits, ['mu', 'sigma'], fits)

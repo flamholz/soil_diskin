@@ -42,7 +42,7 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
-from soil_diskin.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
+from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'

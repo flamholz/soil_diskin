@@ -1,20 +1,23 @@
-"""Direct calibration accepts bulk and script 02's layered output."""
-from importlib import import_module
+"""The experiments' frozen lognormal calibration (the old script 03b) accepts bulk and layered tables.
+
+Avi's refactor replaced script 03b and the old script 02; the experiments keep
+the old fitter in soil_diskin.experimental.lognormal (fit_observation,
+calibrate_table), which these tests now cover.
+"""
 import runpy
 import sys
 
 import numpy as np
 import pandas as pd
 import pytest
-import xarray as xr
 
-from soil_diskin.continuum_models import LognormalDisKinFast
-from soil_diskin import lognormal
-from soil_diskin.lognormal import cached_radiocarbon, lognormal_radiocarbon
+from soil_diskin.continuum_models import LognormalDisKin
+from soil_diskin.experimental import lognormal
+from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import AtmC14
+from soil_diskin.site_inputs import InputAllocation
 
-calibration = import_module('notebooks.03b_lognormal_calibration')
-turnover = import_module('notebooks.02_get_turnover_14C')
+calibration = lognormal
 OUTPUT = '03b_lognormal_predictions_calcurve_python.csv'
 
 
@@ -27,30 +30,22 @@ def atmosphere(monkeypatch):
 
 @pytest.mark.parametrize('uncertainty', [False, True])
 def test_calibrates_depth_output_and_preserves_missing_layers(tmp_path, monkeypatch, atmosphere, uncertainty):
-    allocation = turnover.InputAllocation()
-    layers = pd.DataFrame({'profile_id': ['001']*3, 'layer': [0, 1, 2],
+    # A layered turnover table as the old script 02 wrote it (that script is gone).
+    table = pd.DataFrame({'profile_id': ['001']*3, 'layer': [0, 1, 2],
         'latitude': 0., 'longitude': 0., 'z_top_cm': [0., 10., 20.], 'z_bottom_cm': [10., 20., 30.],
         'fnew_obs': [.1, .2, np.nan], 'Duration_labeling': 20.})
     taus = np.array([10., 2000., np.nan])
-    layers['stock_kg_m2'] = allocation.layer_input(.5, layers.z_top_cm, layers.z_bottom_cm)*taus
+    table['input_kg_m2_yr'] = InputAllocation().layer_input(.5, table.z_top_cm, table.z_bottom_cm)
+    table['stock_kg_m2'] = table.input_kg_m2_yr*taus
+    table['turnover'] = taus
     if uncertainty:
-        layers['stock_kg_m2_q05'] = layers.stock_kg_m2.where(layers.layer.eq(1))*.8
-        layers['stock_kg_m2_q95'] = layers.stock_kg_m2.where(layers.layer.eq(1))*1.2
-    values = np.ones(100)
-    for i, tau in enumerate(taus[:2]):
-        values[i*10:(i+1)*10] = lognormal_radiocarbon(atmosphere, tau, [400., 9000.][i], rtol=1e-11)
-    shi = xr.Dataset({'temp': (('level', 'lat', 'lon'), (values[:, None, None]-1)*1000)},
-                     coords={'level': np.arange(100), 'lat': [0.], 'lon': [0.]})
-    monkeypatch.setattr(turnover, 'fetch_npp', lambda sites: np.array([500.]))
-    table = turnover.prepare_turnover(layers, shi)
-    if uncertainty:
-        np.testing.assert_allclose(table.turnover_q05, [np.nan, 1600., np.nan])
-        np.testing.assert_allclose(table.turnover_q95, [np.nan, 2400., np.nan])
+        table['turnover_q05'] = table.turnover.where(table.layer.eq(1))*.8
+        table['turnover_q95'] = table.turnover.where(table.layer.eq(1))*1.2
+    table['fm'] = [lognormal_radiocarbon(atmosphere, tau, age, rtol=1e-11) for tau, age in zip(taus[:2], [400., 9000.])] + [np.nan]
     source = tmp_path/'layered.csv'
     table.to_csv(source, index=False)
-    monkeypatch.setattr(calibration, 'OUT_DIR', tmp_path/'calibration')
-    calibration.main(n_jobs=1, sites_path=source)
     destination = tmp_path/'calibration/depth_resolved'
+    calibration.calibrate_table(n_jobs=1, sites_path=source, out_dir=destination)
     result = pd.read_csv(destination/OUTPUT, dtype={'profile_id': str})
     pd.testing.assert_frame_equal(result[table.columns], table)
     assert result.profile_id.tolist() == ['001']*3
@@ -79,7 +74,7 @@ def test_bulk_recovers_parameters_and_stock_scenarios(tmp_path, atmosphere, n_jo
     table['fm'] = [lognormal_radiocarbon(atmosphere, tau, 9000., rtol=1e-11) for tau in table.turnover]
     source, destination = tmp_path/'bulk.csv', tmp_path/'fit'
     table.to_csv(source, index=False)
-    calibration.main(n_jobs=n_jobs, sites_path=source, out_dir=destination)
+    calibration.calibrate_table(n_jobs=n_jobs, sites_path=source, out_dir=destination)
     result = pd.read_csv(destination/OUTPUT)
     pd.testing.assert_frame_equal(result[table.columns], table)
     np.testing.assert_allclose(result.pred, 9000., rtol=1e-8)
@@ -100,7 +95,7 @@ def test_bulk_recovers_parameters_and_stock_scenarios(tmp_path, atmosphere, n_jo
 def test_unusable_rows_are_retained(tmp_path, atmosphere, taus):
     source = tmp_path/'input.csv'
     pd.DataFrame({'turnover': taus, 'fm': .9}).to_csv(source, index=False)
-    calibration.main(n_jobs=1, sites_path=source, out_dir=tmp_path/'out')
+    calibration.calibrate_table(n_jobs=1, sites_path=source, out_dir=tmp_path/'out')
     result = pd.read_csv(tmp_path/'out'/OUTPUT)
     assert len(result) == len(taus) and result.pred.isna().all()
     assert result.calibration_status.eq('invalid_input').all()
@@ -134,12 +129,11 @@ def test_high_sigma_selection_compromise_and_failure(monkeypatch):
 
 def test_fitting_does_not_require_layer_modules(monkeypatch, atmosphere):
     monkeypatch.setitem(sys.modules, 'soil_diskin.layered_lognormal', None)
-    monkeypatch.setitem(sys.modules, 'soil_diskin.lognormal_quadrature', None)
+    monkeypatch.setitem(sys.modules, 'soil_diskin.experimental.lognormal_quadrature', None)
     namespace = runpy.run_path(calibration.__file__)
     predict_fm = cached_radiocarbon(atmosphere)
-    truth = LognormalDisKinFast(-1., 2.5, atmosphere, fm_evaluator=predict_fm)
-    result = namespace['fit_observation'](atmosphere, predict_fm, truth.T,
-                                        truth.calc_radiocarbon_ratio_ss_fast()[0])
+    truth = LognormalDisKin(-1., 2.5, atm=atmosphere)
+    result = namespace['fit_observation'](atmosphere, predict_fm, truth.T, predict_fm(-1., 2.5))
     assert result['calibration_status'] == 'calibrated'
     np.testing.assert_allclose([result['mu'], result['sigma']], [-1., 2.5], atol=1e-8)
 
@@ -147,7 +141,7 @@ def test_fitting_does_not_require_layer_modules(monkeypatch, atmosphere):
 def test_cached_model_matches_adaptive_method_without_repeating_atmospheric_integrals(monkeypatch):
     atm = AtmC14(np.array([0., 10., 30., 50.]), np.array([1.08, 1.15, 1.8, 1.]), 1.)
     parameters = [(-2., .4), (1., 2.5)]
-    expected = [LognormalDisKinFast(mu, sigma, atm, fast_rtol=1e-11).calc_radiocarbon_ratio_ss_fast()[0]
+    expected = [LognormalDisKin(mu, sigma, atm=atm).calc_radiocarbon_ratio_ss()[0]
                 for mu, sigma in parameters]
     predict_fm = cached_radiocarbon(atm)
 
@@ -156,10 +150,7 @@ def test_cached_model_matches_adaptive_method_without_repeating_atmospheric_inte
 
     monkeypatch.setattr(lognormal, 'inner_integral', repeated_integral)
     for (mu, sigma), fm in zip(parameters, expected):
-        model = LognormalDisKinFast(mu, sigma, atm, fm_evaluator=predict_fm)
-        assert model.fm_evaluator is predict_fm
-        np.testing.assert_allclose(model.calc_radiocarbon_ratio_ss_fast(), [fm, 0.], rtol=0, atol=1e-10)
-        assert model.calc_radiocarbon_ratio_ss() == model.calc_radiocarbon_ratio_ss_fast()
+        np.testing.assert_allclose(predict_fm(mu, sigma), fm, rtol=0, atol=1e-10)
 
 
 def test_cache_checks_its_supported_bounds_and_atmosphere(atmosphere):

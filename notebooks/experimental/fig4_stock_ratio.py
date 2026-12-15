@@ -21,7 +21,7 @@ PRED = Path('results/04_model_predictions')
 RAW = Path('data/balesdent_2018/balesdent_2018_raw.xlsx')
 SITES = Path('results/processed_balesdent_2018.csv')
 KEYS = ['Latitude', 'Longitude', 'Duration_labeling']
-sources = [RAW, SITES, Path(__file__), Path('notebooks/fig4.py'),
+sources = [RAW, SITES, Path(__file__), Path('notebooks/fig3.py'),
            Path('notebooks/viz.py'), Path('notebooks/style.mpl'),
            Path('soil_diskin/data_wrangling.py')]
 sites = pd.read_csv(SITES)
@@ -81,7 +81,7 @@ plt.style.use('notebooks/style.mpl')
 
 
 def scores(observed, predicted):
-    """Use the same KGE (2012 default) and RMSE as notebooks/fig4.py."""
+    """Use the same KGE (2012 default) and RMSE as notebooks/fig3.py."""
     return {'n': len(observed), 'rmse': float(np.sqrt(np.mean((observed - predicted) ** 2))),
             'kge': float(RegressionMetric(y_true=observed, y_pred=predicted)
                          .kling_gupta_efficiency(force_finite=False))}

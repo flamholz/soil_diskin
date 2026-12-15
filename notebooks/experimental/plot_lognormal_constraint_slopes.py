@@ -24,7 +24,7 @@ from scipy.stats import linregress
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 SOURCE = ROOT / "results/experimental/bulk_log_rate_shuffle_completed/original_refits.csv"
@@ -42,7 +42,7 @@ def calculate():
     t0, f0 = float(np.exp(log_t.mean())), float(data.fm.mean())
     atmosphere = load_atm14c(str(ROOT / "data/14C_atm_annot.csv"))
     fm = cached_radiocarbon(atmosphere)
-    fit_observation = import_module("notebooks.03b_lognormal_calibration").fit_observation
+    fit_observation = import_module("soil_diskin.experimental.lognormal").fit_observation
     center = fit_observation(atmosphere, fm, t0, f0)
     assert center["calibration_status"] == "calibrated"
     mu0, sigma0 = center["mu"], center["sigma"]

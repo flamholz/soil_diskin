@@ -3,7 +3,7 @@
 Run: python notebooks/experimental/bare_fallow_grassland_inputs.py
 Reads the herbage yields in data/bare_fallow_literature/site_measurements.csv
 (quantity herbage_yield_t_dm_ha) and the grass-ley allometry of Fujisaki et
-al. (2026) in data/fujisaki_2026/crop_allom.csv; writes
+al. (2026) in data/fujisaki2026/crop_allom.csv; writes
 results/experimental/bare_fallow_grassland_inputs.csv, one row per yield and
 series. Only sites with a measured local yield appear.
 

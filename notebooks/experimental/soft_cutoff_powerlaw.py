@@ -27,10 +27,10 @@ from tqdm import tqdm
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from notebooks.fig4 import plot_panel  # noqa: E402
+from notebooks.fig3 import plot_panel  # noqa: E402
 from soil_diskin import constants  # noqa: E402
-from soil_diskin.continuum_models import SoftCutoffPowerLawDisKin  # noqa: E402
-from soil_diskin.lognormal import inner_integral  # noqa: E402
+from soil_diskin.experimental.soft_cutoff import GIGPowerLawDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import AtmC14  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
 from soil_diskin.utils import file_digest  # noqa: E402
@@ -78,7 +78,7 @@ def fit_site(turnover, fm, alpha, quadrature, *, beta_lower_bound=-12., initial_
         raise ValueError("positive finite turnover and Fm required")
 
     def residuals(x):
-        model = SoftCutoffPowerLawDisKin(*10.**x, alpha=alpha)
+        model = GIGPowerLawDisKin(*10.**x, alpha=alpha)
         return np.array([model.T / turnover - 1, quadrature.fm(model) / fm - 1])
 
     lower = np.array([beta_lower_bound, LOWER[1]])
@@ -90,7 +90,7 @@ def fit_site(turnover, fm, alpha, quadrature, *, beta_lower_bound=-12., initial_
                 for start in starts]
     fit = min(attempts, key=lambda item: np.sum(item.fun**2))
     beta, epsilon = 10.**fit.x
-    model = SoftCutoffPowerLawDisKin(beta, epsilon, alpha)
+    model = GIGPowerLawDisKin(beta, epsilon, alpha)
     modeled_fm = quadrature.fm(model)
     checked_fm = quadrature.adaptive_fm(model)
     np.testing.assert_allclose(modeled_fm, checked_fm, atol=2e-8, rtol=0)
@@ -148,7 +148,7 @@ def make_distributions(fits, sites, site_row, output, figures):
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.4))
     for alpha, color in zip(ALPHAS, COLORS):
         row = central[central.alpha.eq(alpha) & central.site_row.eq(site_row)].iloc[0]
-        model = SoftCutoffPowerLawDisKin(row.beta, row.epsilon, alpha)
+        model = GIGPowerLawDisKin(row.beta, row.epsilon, alpha)
         pdf = model.rate_pdf(rates)
         per_decade = np.log(10) * rates * pdf
         label = rf"$\alpha={alpha:.3f}$; $\beta={row.beta:.3g}$ yr; $\epsilon={row.epsilon:.3g}$ yr$^{{-1}}$"
@@ -180,7 +180,7 @@ def make_distributions(fits, sites, site_row, output, figures):
     for ax, alpha, color in zip(axes, ALPHAS, COLORS):
         rows = central[central.alpha.eq(alpha)]
         for row in rows.itertuples():
-            model = SoftCutoffPowerLawDisKin(row.beta, row.epsilon, alpha)
+            model = GIGPowerLawDisKin(row.beta, row.epsilon, alpha)
             ax.plot(rates, np.log(10) * rates * model.rate_pdf(rates), color=color, alpha=.15, lw=.8)
         ax.set(xscale="log", xlim=(lo, hi), ylim=(0, None),
                title=rf"$\alpha={alpha:.3f}$ · {len(rows)} records",
@@ -220,7 +220,7 @@ def main(output, site_row=0, limit=None, figure_dir=None):
     atm = AtmC14(atmosphere.years_before_2000.to_numpy(), atmosphere.R_14C.to_numpy(),
                  atmosphere.R_14C.iloc[-1])
     sources += [Path(__file__), ROOT / "soil_diskin/continuum_models.py",
-                ROOT / "soil_diskin/lognormal.py", ROOT / "notebooks/fig4.py"]
+                ROOT / "soil_diskin/experimental/lognormal.py", ROOT / "notebooks/fig3.py"]
     metadata = dict(alphas=ALPHAS, n_records=len(sites), method=__doc__,
                     log10_beta_epsilon_bounds=[LOWER.tolist(), UPPER.tolist()],
                     log_rate_grid=[-34., 34., .01], selected_site_row=site_row,
@@ -242,7 +242,7 @@ def main(output, site_row=0, limit=None, figure_dir=None):
                         continue
                     result = cached_fit(float(site[column]), float(site.fm), alpha).copy()
                     fits.append(dict(site_row=record, scenario=scenario, **result))
-                    model = SoftCutoffPowerLawDisKin(result["beta"], result["epsilon"], alpha)
+                    model = GIGPowerLawDisKin(result["beta"], result["epsilon"], alpha)
                     prediction["predicted_fnew" + suffix] = float(model.cdfA(prediction["Duration_labeling"]))
                 predictions.append(prediction)
             pd.DataFrame(fits).to_csv(output / "fits.csv", index=False)

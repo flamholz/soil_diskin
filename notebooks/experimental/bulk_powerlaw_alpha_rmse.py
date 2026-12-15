@@ -9,7 +9,6 @@ The low-alpha sensitivity lowers only the t_min floor from 1e-8 to 1e-80 years.
 from argparse import ArgumentParser
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
-from importlib import import_module
 from pathlib import Path
 import sys
 
@@ -23,10 +22,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from soil_diskin.continuum_models import expint  # noqa: E402
 
-calibration = import_module("notebooks.03c_calibrate_generalized_powerlaw_model")
-AGES = calibration.FAST_INTEGRATION_AGES
+from soil_diskin.calibration import FAST_AGES, POWER_LAW_STARTS  # noqa: E402
+from soil_diskin.constants import INTERP_R_14C, LAMBDA_14C  # noqa: E402
+
+# Script 03c's settings when this experiment was written; Avi's refactor moved
+# them into soil_diskin.calibration, so they are restated here.
+DATA_PATH = "results/all_sites_14C_turnover.csv"
+LOWER_BOUNDS = np.array([-8.0, -8.0])
+UPPER_BOUNDS = np.array([8.0, 8.0])
+DEFAULT_INITIAL_GUESSES = POWER_LAW_STARTS
+AGES = FAST_AGES
 half_widths = np.diff(AGES) / 2
-FM_WEIGHTS = (np.r_[0., half_widths] + np.r_[half_widths, 0.]) * calibration.FAST_INTEGRATION_WEIGHTS
+FM_WEIGHTS = (np.r_[0., half_widths] + np.r_[half_widths, 0.]) * INTERP_R_14C(AGES) * np.exp(-LAMBDA_14C * AGES)
 OUTPUT = ROOT / "results/experimental/generalized_powerlaw_alpha_sweep/bulk.csv"
 
 
@@ -44,14 +51,14 @@ def predict_fm(alpha, t_min, t_max, turnover):
     return np.sum(survival * FM_WEIGHTS, axis=-1) / turnover
 
 
-def fit_records(alpha, turnover, fm, *, lower_bounds=calibration.LOWER_BOUNDS):
+def fit_records(alpha, turnover, fm, *, lower_bounds=LOWER_BOUNDS):
     """Solve at the measured turnover first, then jointly fit infeasible targets.
 
     At fixed turnover, width = ln(t_max/t_min) sets both timescales. Scan all
     feasible widths for roots and choose the broadest in case of a tie. A bomb
     peak can also produce a narrow root. F_new never chooses between roots.
     """
-    lower, upper = 10. ** np.asarray(lower_bounds), 10. ** calibration.UPPER_BOUNDS
+    lower, upper = 10. ** np.asarray(lower_bounds), 10. ** UPPER_BOUNDS
 
     def times(width, target):
         ratio = np.exp(-width)
@@ -99,9 +106,9 @@ def fit_records(alpha, turnover, fm, *, lower_bounds=calibration.LOWER_BOUNDS):
 
         best_width = widths[np.argmin(np.abs(errors[:, i])), i]
         initial = np.clip(np.log10(times(best_width, target)), lower_bounds,
-                          calibration.UPPER_BOUNDS)
-        starts = [initial, (np.log10(target), -8.), *calibration.DEFAULT_INITIAL_GUESSES]
-        fits = [least_squares(residual, x, bounds=(lower_bounds, calibration.UPPER_BOUNDS),
+                          UPPER_BOUNDS)
+        starts = [initial, (np.log10(target), -8.), *DEFAULT_INITIAL_GUESSES]
+        fits = [least_squares(residual, x, bounds=(lower_bounds, UPPER_BOUNDS),
                               ftol=1e-12, gtol=1e-12, xtol=1e-12, max_nfev=150) for x in starts]
         best = min(fits, key=lambda fit: fit.cost)
         if not best.success:
@@ -111,7 +118,7 @@ def fit_records(alpha, turnover, fm, *, lower_bounds=calibration.LOWER_BOUNDS):
     return t_min, gap, root_count
 
 
-def score(alpha, *, records, lower_bounds=calibration.LOWER_BOUNDS):
+def score(alpha, *, records, lower_bounds=LOWER_BOUNDS):
     inputs, inverse = np.unique(records[:, :2], axis=0, return_inverse=True)
     t_min, gap, roots = fit_records(alpha, *inputs.T, lower_bounds=lower_bounds)
     t_min, gap, roots = t_min[inverse], gap[inverse], roots[inverse]
@@ -130,7 +137,7 @@ def score(alpha, *, records, lower_bounds=calibration.LOWER_BOUNDS):
     errors = np.maximum(abs(modeled_turnover / turnover - 1), abs(modeled_fm / fm - 1))
     log_times = np.log10(np.column_stack((t_min, gap)))
     on_bound = np.any(np.minimum(log_times - lower_bounds,
-                                 calibration.UPPER_BOUNDS - log_times) < 1e-5, axis=1)
+                                 UPPER_BOUNDS - log_times) < 1e-5, axis=1)
     return dict(alpha=alpha, rmse=np.sqrt(np.mean((predicted - observed)**2)), n=len(predicted),
                 min_t_min_years=t_min.min(),
                 n_exact=np.count_nonzero(errors < 1e-6), n_at_bound=on_bound.sum(),
@@ -138,7 +145,7 @@ def score(alpha, *, records, lower_bounds=calibration.LOWER_BOUNDS):
 
 
 def main(workers, output):
-    data = pd.read_csv(calibration.DATA_PATH)
+    data = pd.read_csv(DATA_PATH)
     observations = pd.read_csv(ROOT / "results/processed_balesdent_2018.csv")
     alignment = ["Latitude", "Longitude", "Ctotal_0-100estim"]
     np.testing.assert_allclose(data[alignment], observations[alignment])
@@ -156,7 +163,7 @@ def main(workers, output):
         rows.append(evaluate(fit.x))
     result = pd.DataFrame(rows).sort_values("alpha")
     # Change only the short-time floor across the low-alpha region of interest.
-    relaxed_bounds = (-80., calibration.LOWER_BOUNDS[1])
+    relaxed_bounds = (-80., LOWER_BOUNDS[1])
     for i, row in result.loc[result.alpha.le(.30)].iterrows():
         relaxed = evaluate(row.alpha, lower_bounds=relaxed_bounds)
         for key in ("rmse", "n_exact", "min_t_min_years"):

@@ -16,7 +16,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from notebooks.fig4 import ROOT
+from notebooks.fig3 import ROOT
 from notebooks.viz import color_palette
 
 RAW = ROOT/'data/balesdent_2018/balesdent_2018_raw.xlsx'
