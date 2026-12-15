@@ -30,7 +30,10 @@ from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output
 
-SOURCE = ROOT / "results/experimental/bulk_log_rate_shuffle_completed/original_inputs.csv"
+SHUFFLE_RUN = ROOT / "results/experimental/bulk_log_rate_shuffle_completed"
+# The run's observations. Its saved fits (original_refits.csv) used the old atmosphere tail and are
+# read only by plot_lognormal_constraint_isolines.
+INPUTS = SHUFFLE_RUN / "original_inputs.csv"
 STEM = ROOT / "figures/experimental/lognormal_constraint_slopes"
 COLORS = {"turnover": "#0072B2", "observed": "#171717", "predicted": "#009E73",
           "resident": "#9B78AA", "radiocarbon": "#D55E00"}
@@ -42,7 +45,7 @@ def calculate():
     atmosphere = load_atm14c(str(ROOT / "data/14C_atm_annot.csv"))
     fm = cached_radiocarbon(atmosphere)
     fit_observation = import_module("soil_diskin.experimental.lognormal").fit_observation
-    data = read_output(SOURCE)[["turnover", "fm"]].copy()
+    data = read_output(INPUTS)[["turnover", "fm"]].copy()
     fits = [fit_observation(atmosphere, fm, turnover, target) for turnover, target in data.itertuples(index=False)]
     assert all(fit["calibration_status"] == "calibrated" for fit in fits)
     data["mean_log_k"], data["sd_log_k"] = [fit["mu"] for fit in fits], [fit["sigma"] for fit in fits]
@@ -100,7 +103,7 @@ def calculate():
     np.testing.assert_allclose(curves.resident-xs**2, mu0-sigma0**2, atol=1e-12)
     np.testing.assert_allclose(data.mean_log_k, data.sd_log_k**2/2-log_t, atol=1e-10)
     metadata = {
-        "source": str(SOURCE.relative_to(ROOT)), "n_records": len(data),
+        "source": str(INPUTS.relative_to(ROOT)), "n_records": len(data),
         "fits": "each record refitted with soil_diskin.experimental.lognormal.fit_observation",
         "atmosphere_tail_fm": atmosphere.tail_fm,
         "center": {"mu": mu0, "sigma": sigma0, "turnover_years": t0, "fm": f0},

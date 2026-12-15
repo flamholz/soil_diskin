@@ -13,10 +13,12 @@ from scipy.optimize import brentq
 from scipy.special import expit, roots_hermitenorm
 from scipy.stats import linregress
 
-from notebooks.experimental.plot_lognormal_constraint_slopes import COLORS, ROOT, SOURCE
+from notebooks.experimental.plot_lognormal_constraint_slopes import COLORS, ROOT, SHUFFLE_RUN
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 from soil_diskin.experimental.pipeline_tables import read_output
 
+# The shuffle run's own lognormal fits (old atmosphere tail; see the decision note's provenance list).
+REFITS = SHUFFLE_RUN / "original_refits.csv"
 NODES, WEIGHTS = roots_hermitenorm(192)
 WEIGHTS = WEIGHTS / np.sqrt(2 * np.pi)
 LOG_LAMBDA = -np.log(C14_MEAN_LIFE)
@@ -40,7 +42,7 @@ def draw_curve(ax, sigma, mu, label_sigma, label, color, reference=False):
 
 
 def main():
-    data = read_output(SOURCE).query("model == 'lognormal'")
+    data = read_output(REFITS).query("model == 'lognormal'")
     turnover_ref = np.exp(np.log(data.turnover).mean())
     fm_ref = data.fm.mean()
     sigma_ref = brentq(
