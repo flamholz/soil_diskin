@@ -1,9 +1,11 @@
 """Overlay calibration constraints on the bulk mu–sigma scatter.
 
 Run: .venv/bin/python notebooks/experimental/plot_lognormal_constraint_slopes.py
-Uses the preserved shuffle-run fits discussed in the theory note. The original
-scatter is not refitted; only the representative input pair and its constant-Fm
-curve are solved with the existing atmospheric evaluator.
+Fits the 99 original turnover/Fm pairs of the shuffle run discussed in the
+theory note (its original_inputs.csv) with the frozen 03b fitter and the
+current atmosphere, so the scatter and the representative input pair's
+constant-Fm curve share one atmosphere. The run's own original_refits.csv was
+fitted with the pre-merge tail and is left as that run's record.
 """
 
 from importlib import import_module
@@ -28,7 +30,7 @@ from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output
 
-SOURCE = ROOT / "results/experimental/bulk_log_rate_shuffle_completed/original_refits.csv"
+SOURCE = ROOT / "results/experimental/bulk_log_rate_shuffle_completed/original_inputs.csv"
 STEM = ROOT / "figures/experimental/lognormal_constraint_slopes"
 COLORS = {"turnover": "#0072B2", "observed": "#171717", "predicted": "#009E73",
           "resident": "#9B78AA", "radiocarbon": "#D55E00"}
@@ -37,13 +39,16 @@ STYLES = {"turnover": "-", "observed": "-", "predicted": "--",
 
 
 def calculate():
-    data = read_output(SOURCE).query("model == 'lognormal'").copy()
-    regression = linregress(data.sd_log_k, data.mean_log_k)
-    log_t = np.log(data.turnover.to_numpy())
-    t0, f0 = float(np.exp(log_t.mean())), float(data.fm.mean())
     atmosphere = load_atm14c(str(ROOT / "data/14C_atm_annot.csv"))
     fm = cached_radiocarbon(atmosphere)
     fit_observation = import_module("soil_diskin.experimental.lognormal").fit_observation
+    data = read_output(SOURCE)[["turnover", "fm"]].copy()
+    fits = [fit_observation(atmosphere, fm, turnover, target) for turnover, target in data.itertuples(index=False)]
+    assert all(fit["calibration_status"] == "calibrated" for fit in fits)
+    data["mean_log_k"], data["sd_log_k"] = [fit["mu"] for fit in fits], [fit["sigma"] for fit in fits]
+    regression = linregress(data.sd_log_k, data.mean_log_k)
+    log_t = np.log(data.turnover.to_numpy())
+    t0, f0 = float(np.exp(log_t.mean())), float(data.fm.mean())
     center = fit_observation(atmosphere, fm, t0, f0)
     assert center["calibration_status"] == "calibrated"
     mu0, sigma0 = center["mu"], center["sigma"]
@@ -96,6 +101,8 @@ def calculate():
     np.testing.assert_allclose(data.mean_log_k, data.sd_log_k**2/2-log_t, atol=1e-10)
     metadata = {
         "source": str(SOURCE.relative_to(ROOT)), "n_records": len(data),
+        "fits": "each record refitted with soil_diskin.experimental.lognormal.fit_observation",
+        "atmosphere_tail_fm": atmosphere.tail_fm,
         "center": {"mu": mu0, "sigma": sigma0, "turnover_years": t0, "fm": f0},
         "slopes_mu_on_sigma": slopes,
         "observed_intercept": regression.intercept, "observed_r": regression.rvalue,
