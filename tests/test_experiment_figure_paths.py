@@ -3,6 +3,7 @@
 The scripts run through their command lines (runpy) from a copy whose ROOT is a
 temporary folder, so figures/ and results/ of the repository are never touched.
 """
+import re
 import runpy
 import shutil
 import sys
@@ -117,15 +118,22 @@ def test_single_default_recovery_run_writes_figures_where_expected(sandbox):
         assert figure.stat().st_size > 0
 
 
-# Every run-style experiment (its tables are guarded) guards its figures the same way.
-GUARDED = sorted(path.name for path in EXPERIMENTS.glob('*.py')
-                 if path.name != 'figure_paths.py' and 'require_empty_output(' in path.read_text())
+# Every script that writes figures through the mapping guards them: a run's own folder is checked
+# whole (run_figure_dir), a folder shared with other runs file by file (claim_figure_files). Only a
+# script with one fixed figure location, which no argument moves, rewrites its figures unchecked.
+MAPPED = sorted(path.name for path in EXPERIMENTS.glob('*.py')
+                if path.name != 'figure_paths.py' and 'figure_paths import' in path.read_text())
+FIXED_LOCATION = {'fig4_bulk_layers.py', 'fig4_stock_ratio.py'}
 
 
-@pytest.mark.parametrize('script', GUARDED)
-def test_every_guarded_run_derives_and_checks_its_figure_dir(script):
+@pytest.mark.parametrize('script', MAPPED)
+def test_every_script_writing_through_the_mapping_guards_its_figures(script):
     text = (EXPERIMENTS / script).read_text()
-    assert 'run_figure_dir(' in text and 'add_figure_arguments(' in text
+    if script in FIXED_LOCATION:
+        assert not re.search(r"add_argument\(['\"]-(-output|-input|i\b|-figure)", text)
+    else:
+        assert 'run_figure_dir(' in text or 'claim_figure_files(' in text
+        assert 'add_figure_arguments(' in text
 
 
 def test_figure_dir_follows_the_output_dir(tmp_path, monkeypatch):
@@ -137,6 +145,9 @@ def test_figure_dir_follows_the_output_dir(tmp_path, monkeypatch):
     assert figure_paths.figure_dir_for(root / 'results/experimental/sweeps/run_b') == figures / 'sweeps/run_b'
     assert figure_paths.figure_dir_for(root / 'results/experimental') == figures
     assert figure_paths.figure_dir_for(root / 'results/fig4_stock_ratio') == figures / 'fig4_stock_ratio'
+    # The whole path below results/ (or the repository) is kept, so runs that differ above the last folder stay apart.
+    assert figure_paths.figure_dir_for(root / 'results/seed1/trial') == figures / 'seed1/trial'
+    assert figure_paths.figure_dir_for(root / 'scratch/seed2/trial') == figures / 'scratch/seed2/trial'
     outside = tmp_path / 'scratch/run'
     assert figure_paths.figure_dir_for(outside) == outside.resolve()
 
@@ -150,3 +161,85 @@ def test_fig4_bulk_layers_saves_under_figures_experimental(monkeypatch):
     wrapper.main(True)
     for stem in stems:
         assert (REPO / 'figures' / stem).resolve().is_relative_to(REPO / 'figures/experimental')
+
+
+def input_variability(root, monkeypatch, input, seed, **options):
+    """calibrate_lognormal_input_variability.main on a stub fit; its figures carry the seed."""
+    from notebooks.experimental import calibrate_lognormal_input_variability as script
+    import matplotlib.pyplot as plt
+
+    def figure(*args):
+        fig = plt.figure(figsize=(1, 1))
+        fig.text(.5, .5, str(seed))
+        return fig
+    reference = root / 'calibration.csv'
+    pd.DataFrame({'calibration_status': ['calibrated']}).to_csv(reference, index=False)
+    monkeypatch.setattr(script, 'CALIBRATION', reference)
+    monkeypatch.setattr(script, 'calibrate', lambda sims, n_jobs: sims)
+    monkeypatch.setattr(script, 'plot', figure)
+    monkeypatch.setattr(script, 'plot_observed_range', figure)
+    monkeypatch.setattr(script, 'in_observed_range', lambda result, reference: result.mu_true.notna())
+    input.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({'mu_true': [1.], 'sigma_true': [1.], 'mu': [1.], 'sigma': [1.], 'turnover': [10.], 'fm': [.9],
+                  'calibration_status': ['calibrated']}).to_csv(input, index=False)
+    script.main(input=input, n_jobs=1, **options)
+
+
+VARIABILITY_FIGURES = ('_calibration.png', '_calibration_observed_range.png')
+
+
+# Round 2's example: two runs whose inputs differ only above the last folder.
+def test_input_variability_runs_in_different_folders_keep_their_own_figures(sandbox, monkeypatch):
+    for seed in (1, 2):
+        input_variability(sandbox, monkeypatch, sandbox / f'results/seed{seed}/trial/sims.csv', seed)
+    for seed in (1, 2):
+        for name in VARIABILITY_FIGURES:
+            assert (sandbox / f'figures/experimental/seed{seed}/trial/sims{name}').stat().st_size > 0
+    assert not (sandbox / 'figures/experimental/trial').exists()
+
+
+def test_input_variability_refuses_another_run_s_figure_files(sandbox, monkeypatch):
+    input = sandbox / 'results/experimental/trial/sims.csv'
+    input_variability(sandbox, monkeypatch, input, 1)
+    figures = [sandbox / f'figures/experimental/trial/sims{name}' for name in VARIABILITY_FIGURES]
+    first = [path.read_bytes() for path in figures]
+    with pytest.raises(FileExistsError, match='sims_calibration.png'):
+        input_variability(sandbox, monkeypatch, input, 2)
+    assert [path.read_bytes() for path in figures] == first
+    input_variability(sandbox, monkeypatch, input, 2, overwrite_figures=True)
+    assert [path.read_bytes() for path in figures] != first
+
+
+# Control: runs on different inputs of one folder share its figure folder, file by file.
+def test_input_variability_runs_share_a_folder_when_their_files_differ(sandbox, monkeypatch):
+    for seed, stem in [(1, 'cv0.05'), (2, 'cv0.10')]:
+        input_variability(sandbox, monkeypatch, sandbox / f'results/experimental/trial/{stem}.csv', seed)
+    for stem in ('cv0.05', 'cv0.10'):
+        for name in VARIABILITY_FIGURES:
+            assert (sandbox / f'figures/experimental/trial/{stem}{name}').stat().st_size > 0
+
+
+# A fresh sibling: the atmospheric variants' plot took its tables from --output-dir but always
+# wrote the default run's figure.
+def test_atmospheric_variants_plot_of_another_run_keeps_the_default_figure(sandbox, monkeypatch):
+    from notebooks.experimental import atmospheric_lognormal_variants as script
+    keys = pd.DataFrame({'Latitude': [0.], 'Longitude': [0.], 'Duration_labeling': [1.], 'profile_id': ['1'],
+                         'z_top_cm': [0.], 'z_bottom_cm': [1.]})
+    monkeypatch.setattr(script, 'read_output', lambda path, **options: keys)
+    default_stem = sandbox / 'figures/experimental/fig4_atmospheric_forcing'
+    monkeypatch.setattr(script, 'OUTPUT', sandbox / 'results/atmospheric_lognormal')
+    monkeypatch.setattr(script, 'FIGURE', default_stem, raising=False)
+
+    def draw(tables, output):
+        assert output.is_relative_to(sandbox), f'would write {output}'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        for extension in ('png', 'pdf', 'svg', 'csv'):
+            output.with_suffix('.' + extension).write_text(str(output))
+    monkeypatch.setattr(script, 'draw_results', draw)
+    script.plot_variants(sandbox / 'results/atmospheric_lognormal')
+    default = default_stem.with_suffix('.png').read_text()
+    script.plot_variants(sandbox / 'results/atmospheric_other')
+    assert default_stem.with_suffix('.png').read_text() == default
+    assert (sandbox / 'figures/experimental/atmospheric_other/fig4_atmospheric_forcing.png').exists()
+    with pytest.raises(FileExistsError):
+        script.plot_variants(sandbox / 'results/atmospheric_other')

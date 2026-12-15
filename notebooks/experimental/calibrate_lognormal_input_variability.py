@@ -41,7 +41,7 @@ sys.path.insert(0, str(ROOT))  # Support direct execution.
 
 from soil_diskin.calibration import fit_observation, lognormal_spec
 from soil_diskin.radiocarbon_utils import load_atm14c
-from notebooks.experimental.figure_paths import figure_dir_for
+from notebooks.experimental.figure_paths import add_figure_arguments, claim_figure_files, figure_dir_for
 
 INPUT = ROOT/'results/experimental/lognormal_input_variability.csv'
 CALIBRATION = ROOT/'results/03_calibrate_models/lognormal_model_optimization_results.csv'
@@ -174,14 +174,15 @@ def plot_observed_range(result, reference):
     return fig
 
 
-def main(input=INPUT, n_jobs=-1):
+def main(input=INPUT, n_jobs=-1, overwrite_figures=False):
     input = Path(input)
-    result = calibrate(read_output(input), n_jobs)
     # Build names directly; with_suffix would cut stems that contain dots, e.g. cv0.05.
     csv = input.with_name(f'{input.stem}_calibration.csv')
-    figures = figure_dir_for(input.parent)
+    figures = figure_dir_for(input.parent)  # shared by every input in input.parent
+    png, png_range = claim_figure_files([figures/f'{input.stem}_calibration.png',
+                                         figures/f'{input.stem}_calibration_observed_range.png'], overwrite_figures)
+    result = calibrate(read_output(input), n_jobs)
     figures.mkdir(parents=True, exist_ok=True)
-    png = figures/f'{input.stem}_calibration.png'
     result.to_csv(csv, index=False)
     fig = plot(result)
     fig.savefig(png, dpi=300)
@@ -192,7 +193,6 @@ def main(input=INPUT, n_jobs=-1):
     # This is a more direct comparison to the real calibration, which was done on those sites.
     reference = read_output(CALIBRATION)
     reference = reference[reference.calibration_status.eq('calibrated')]
-    png_range = figures/f'{input.stem}_calibration_observed_range.png'
     fig = plot_observed_range(result, reference)
     fig.savefig(png_range, dpi=300)
     plt.close(fig)
@@ -217,4 +217,5 @@ if __name__ == '__main__':
     parser.add_argument('-i', '--input', type=Path, default=INPUT,
                         help='output of simulate_lognormal_input_variability.py')
     parser.add_argument('--n-jobs', type=int, default=-1, help='parallel jobs for joblib (-1 uses all cores)')
+    add_figure_arguments(parser, figure_dir=False)
     main(**vars(parser.parse_args()))

@@ -25,11 +25,14 @@ from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_rad
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.run_output import run_record
 from soil_diskin.utils import file_digest
+from notebooks.experimental.figure_paths import add_figure_arguments, claim_figure_files, figure_dir_for
 
 ROOT = Path(__file__).resolve().parents[2]
 fit_observation = import_module('soil_diskin.experimental.lognormal').fit_observation
 generate_predictions = import_module('notebooks.04_collect_continuum_model_predictions').generate_predictions
 OUTPUT = ROOT / 'results/atmospheric_lognormal'
+# The default run's figure (Snakefile.atmospheric's output); another --output-dir gets its own folder.
+FIGURE = ROOT / 'figures/experimental/fig4_atmospheric_forcing'
 RAW = ROOT / 'data/atmospheric_radiocarbon'
 INPUTS = {'bulk': ROOT / 'results/all_sites_14C_turnover.csv',
           'layered': ROOT / 'results/all_sites_14C_turnover_depth_resolved.csv'}
@@ -241,7 +244,11 @@ def fit_variant(source, output_dir, n_jobs):
         metadata['max_sampled_cached_vs_adaptive_fm_error'] = max(errors)
 
 
-def plot_variants(output_dir):
+def plot_variants(output_dir, overwrite_figures=False):
+    output_dir = Path(output_dir)
+    figure = FIGURE if output_dir.resolve() == OUTPUT.resolve() else figure_dir_for(output_dir) / FIGURE.name
+    claim_figure_files([figure.with_suffix('.' + extension) for extension in ('png', 'pdf', 'svg', 'csv')],
+                       overwrite_figures)
     tables = {'original': {name: read_output(path) for name, path in BASELINES.items()}}
     for source in REGIONS:
         tables[source] = {name: read_output(output_dir / source / f'{name}_predictions.csv') for name in INPUTS}
@@ -249,7 +256,7 @@ def plot_variants(output_dir):
         keys = ['Latitude', 'Longitude', 'Duration_labeling'] if name == 'bulk' else ['profile_id', 'z_top_cm', 'z_bottom_cm', 'Duration_labeling']
         for source in REGIONS:
             pd.testing.assert_frame_equal(baseline[keys], tables[source][name][keys], check_dtype=False)
-    draw_results(tables, ROOT / 'figures/experimental/fig4_atmospheric_forcing')
+    draw_results(tables, figure)
 
 
 if __name__ == '__main__':
@@ -258,10 +265,11 @@ if __name__ == '__main__':
     parser.add_argument('--source', choices=list(REGIONS))
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
     parser.add_argument('--n-jobs', type=int, default=4)
+    add_figure_arguments(parser, figure_dir=False)
     args = parser.parse_args()
     if args.action == 'fit':
         if args.source is None:
             parser.error('fit requires --source')
         fit_variant(args.source, args.output_dir, args.n_jobs)
     else:
-        plot_variants(args.output_dir)
+        plot_variants(args.output_dir, args.overwrite_figures)

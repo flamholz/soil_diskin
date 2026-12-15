@@ -64,4 +64,4 @@ rule plot_atmospheric_variants:
         "figures/experimental/fig4_atmospheric_forcing.svg",
         "figures/experimental/fig4_atmospheric_forcing.csv",
     shell:
-        "python -m notebooks.experimental.atmospheric_lognormal_variants plot"
+        "python -m notebooks.experimental.atmospheric_lognormal_variants plot --overwrite-figures"
