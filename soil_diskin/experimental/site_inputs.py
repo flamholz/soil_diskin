@@ -9,7 +9,6 @@ radius over 2001-2025). The experiments keep the old forms here:
 - DEFAULT_ALLOCATION: the pipeline's default input allocation (unchanged).
 - fetch_npp: the old Earth Engine query, the MODIS mean at 10 km scale.
 """
-import ssl
 from pathlib import Path
 
 from soil_diskin.site_inputs import DEFAULT_ALLOCATION, InputAllocation
@@ -35,7 +34,6 @@ def fetch_npp(sites):
     config = yaml.safe_load(Path('config.yaml').read_text())
     ee.Authenticate()
     ee.Initialize(project=config['earth_engine']['project'])
-    ssl._create_default_https_context = ssl._create_unverified_context
     points = ee.FeatureCollection([ee.Feature(ee.Geometry.Point([row.Longitude, row.Latitude]))
                                   for row in sites.itertuples()])
     npp = ee.ImageCollection('MODIS/061/MOD17A3HGF').select('Npp').mean().multiply(0.0001*1e3)
