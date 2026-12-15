@@ -12,6 +12,10 @@ def test_rules_are_found_for_pipeline_outputs():
     assert producer(BULK) == 'turnover_14C'
     assert producer(ROOT / 'results/all_sites_14C_turnover_depth_resolved.csv') == 'turnover_14C_layered'
     assert producer(ROOT / 'results/experimental/anything.csv') is None
+    # Outputs the Snakefile builds with expand() or directory(), and downloads under data/.
+    assert producer(ROOT / 'data/fujisaki2026/soc.csv') == 'download_fujisaki2026'
+    assert producer(ROOT / 'data/worldclim/wc2.1_30s_bio_1.tif') == 'download_worldclim'
+    assert producer(ROOT / 'data/fujisaki2026/not_a_member.csv') is None
 
 
 def test_main_step02_table_gets_the_experiments_fm():
@@ -40,10 +44,13 @@ def test_main_calibration_table_gets_the_experiments_columns():
 def test_renamed_and_missing_files_name_their_source(tmp_path):
     with pytest.raises(FileNotFoundError, match='alpha_half'):
         read_output(ROOT / 'results/03_calibrate_models/general_powerlaw_model_optimization_results_beta_half.csv')
-    missing = ROOT / 'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_x.csv'
+    missing = ROOT / 'results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent_depth_resolved.csv'
     assert not missing.exists()
-    with pytest.raises(FileNotFoundError, match='rule run_layered_lognormal_calibration_permuted'):
+    with pytest.raises(FileNotFoundError, match='rule export_calibration_results_depth_resolved'):
         read_output(missing)
+    # The rule's wildcard allows only turnover, fm and turnover_fm, so no rule makes this one.
+    with pytest.raises(FileNotFoundError, match='no pipeline rule makes it'):
+        read_output(ROOT / 'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_x.csv')
     with pytest.raises(FileNotFoundError, match='python -m soil_diskin.experimental.lognormal'):
         read_output(tmp_path / '03b_lognormal_predictions_calcurve_python.csv')
 

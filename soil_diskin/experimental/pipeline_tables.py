@@ -55,27 +55,29 @@ RENAMED_FILES = {
 
 
 @cache
-def _producers():
-    """{output path relative to the repo: rule name}, from the Snakefile's output sections."""
-    producers, rule, section = {}, None, None
-    for line in (ROOT / 'Snakefile').read_text().splitlines():
-        if m := re.match(r'rule (\w+):', line):
-            rule, section = m.group(1), None
-        elif m := re.match(r'\s{4}(\w+):', line):
-            section = m.group(1)
-        if rule and section == 'output':
-            for path in re.findall(r'"(results/[^"]+)"', line):
-                producers[path] = rule
-    return producers
+def _rules():
+    """The Snakefile's rules, as Snakemake itself reads them.
+
+    Snakemake evaluates the Snakefile, so outputs built with expand() or directory(),
+    downloads under data/, and wildcard constraints are all taken into account.
+    """
+    from snakemake.api import SnakemakeApi
+    from snakemake.settings.types import OutputSettings, ResourceSettings
+    with SnakemakeApi(OutputSettings()) as api:
+        return list(api.workflow(resource_settings=ResourceSettings(cores=1), snakefile=ROOT / 'Snakefile',
+                                 workdir=ROOT)._workflow.rules)
 
 
 def producer(path):
-    """The Snakemake rule that makes `path`, or None if no rule does."""
+    """The Snakemake rule that makes `path` (or the folder holding it), or None if no rule does."""
     path = Path(path).resolve()
-    relative = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.as_posix()
-    for pattern, rule in _producers().items():
-        if re.fullmatch(re.sub(r'\\\{\w+\\\}', r'[^/]+', re.escape(pattern)), relative):
-            return rule
+    if not path.is_relative_to(ROOT):
+        return None
+    relative = path.relative_to(ROOT).as_posix()
+    for rule in _rules():
+        if rule.is_producer(relative) or any(
+                output.is_directory and relative.startswith(str(output).rstrip('/') + '/') for output in rule.output):
+            return rule.name
     return None
 
 
