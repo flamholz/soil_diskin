@@ -49,6 +49,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 import seaborn as sns
 
@@ -71,7 +72,7 @@ Z_90 = 1.645  # standard normal 95th percentile
 
 def warn_balesdent_overlap(profiles, max_km, path=BALESDENT):
     """Print a warning for each profile location within max_km of a Balesdent site."""
-    sites = pd.read_csv(path)[['Latitude', 'Longitude']].drop_duplicates()
+    sites = read_output(path)[['Latitude', 'Longitude']].drop_duplicates()
     lat1, lon1 = np.radians(profiles[['latitude', 'longitude']].to_numpy()).T
     lat2, lon2 = np.radians(sites.to_numpy()).T
     # Haversine distance in km between every profile and every Balesdent site.
@@ -100,7 +101,7 @@ def site_npp(profiles, cache):
     """NPP for each profile location, fetched once and cached by location."""
     locations = profiles[['latitude', 'longitude']].drop_duplicates().reset_index(drop=True)
     if cache.exists():
-        npp = pd.read_csv(cache)
+        npp = read_output(cache)
         if len(locations.merge(npp, on=['latitude', 'longitude'])) == len(locations):
             print(f'Using cached NPP from {cache}')
             return profiles.merge(npp, on=['latitude', 'longitude'], how='left')
@@ -224,7 +225,7 @@ def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR):
           f'{len(profiles[["latitude", "longitude"]].drop_duplicates())} locations')
     warn_balesdent_overlap(profiles, overlap_km)
 
-    last_year = pd.read_csv(ATM).year.max()
+    last_year = read_output(ATM).year.max()
     late = profiles.lyr_obs_date_y > last_year
     print(f'Dropping {late.sum()} profile-years sampled after {last_year}, the end of the atmospheric record')
     profiles = site_npp(profiles[~late].reset_index(drop=True), output_dir/'israd_npp.csv')
@@ -241,7 +242,7 @@ def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR):
     figures.mkdir(parents=True, exist_ok=True)
     png = figures/'israd_lognormal_calibration.png'
     result.to_csv(csv, index=False)
-    reference = pd.read_csv(CALIBRATION)
+    reference = read_output(CALIBRATION)
     fig = plot(result, reference)
     fig.savefig(png, dpi=300)
     plt.close(fig)

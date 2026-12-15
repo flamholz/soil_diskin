@@ -1,6 +1,7 @@
 import warnings
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from os import makedirs, path
 from scipy.integrate import IntegrationWarning
@@ -207,7 +208,7 @@ def fit_single_t_min(merged_site_data, t_min, previous_result_df=None):
 def main():
     """Run the fixed-t_min sweep and save one result file per t_min."""
     makedirs(OUTPUT_DIR, exist_ok=True)
-    merged_site_data = pd.read_csv(DATA_PATH)
+    merged_site_data = read_output(DATA_PATH)
     previous_result_df = None
 
     for t_min in T_MIN_VALUES:

@@ -65,6 +65,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.interpolate import interp1d
 
 # Run from the repo root regardless of where the script was invoked from, so the
@@ -133,7 +134,7 @@ if __name__ == "__main__":
     print("Loading CLM4.5 configuration and global drivers...")
     config, global_data = build_config_and_data()
 
-    site_data = pd.read_csv("results/processed_balesdent_2018.csv")
+    site_data = read_output("results/processed_balesdent_2018.csv")
     ts = np.logspace(-1, np.log10(TMAX), N_TIMES)
     print(f"Computing SASU-normalized F_new for {len(site_data)} sites...")
 
@@ -186,7 +187,7 @@ if __name__ == "__main__":
     #%% comparison against the original normalization
     old_path = "results/04_model_predictions/CLM45_fnew.csv"
     if os.path.exists(old_path):
-        old = pd.read_csv(old_path, header=None, names=["prediction"])["prediction"].values
+        old = read_output(old_path, header=None, names=["prediction"])["prediction"].values
         obs = site_data["total_fnew"].values
         delta = fnew_at_duration - old
         print("\nEffect of the SASU normalization on F_new:")

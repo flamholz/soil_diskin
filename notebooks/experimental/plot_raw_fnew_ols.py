@@ -13,7 +13,7 @@ from pathlib import Path
 
 import matplotlib as mpl
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -34,10 +34,10 @@ PALETTE = (
 
 
 def observations(depth_resolved):
-    data = pd.read_csv(LAYERS if depth_resolved else OBSERVATIONS)
+    data = read_output(LAYERS if depth_resolved else OBSERVATIONS)
     data = data.rename(columns={"Latitude": "latitude", "Longitude": "longitude"})
     coords = ["latitude", "longitude"]
-    npp = pd.read_csv(SITE_NPP, usecols=[*coords, "NPP"])
+    npp = read_output(SITE_NPP, usecols=[*coords, "NPP"])
     data[coords] = data[coords].round(8)
     npp[coords] = npp[coords].round(8)
     data = data.merge(npp, on=coords, how="left", validate="many_to_one")

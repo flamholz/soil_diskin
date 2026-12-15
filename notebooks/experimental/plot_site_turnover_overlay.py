@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.lines import Line2D
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "graphics/turnover_temperature_reference.png"
@@ -28,9 +28,9 @@ COORDS = ["Latitude", "Longitude"]
 
 
 def main():
-    records = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
+    records = read_output(ROOT / "results/all_sites_14C_turnover.csv")
     records.insert(0, "source_row", np.arange(1, len(records) + 1))
-    climate = pd.read_csv(ROOT / "results/figS2_calcs.csv")[
+    climate = read_output(ROOT / "results/figS2_calcs.csv")[
         COORDS + ["mean_annual_temp", "annual_precip"]
     ].drop_duplicates()
     assert not climate.duplicated(COORDS).any(), "Conflicting site climate."

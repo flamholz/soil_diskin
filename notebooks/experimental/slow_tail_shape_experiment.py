@@ -26,6 +26,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad
 from scipy.optimize import linprog
 from scipy.special import ndtr
@@ -192,7 +193,7 @@ def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None, overwrite_f
     output = Path(output)
     require_empty_output(output)
     figures = run_figure_dir(output, figure_dir, overwrite_figures)
-    inputs = pd.read_csv(INPUT)
+    inputs = read_output(INPUT)
     if limit is not None:
         inputs = inputs.iloc[:limit].copy()
     assert inputs.calibration_status.eq('calibrated').all()

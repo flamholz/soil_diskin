@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 
 # Allow running this file directly (`uv run .../03b_lognormal_age_scan.py`):
@@ -46,7 +46,7 @@ def main():
     atm = load_atm14c("data/14C_atm_annot.csv")
     print(f"atm14C loaded: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
 
-    sites = pd.read_csv(SITES_PATH)
+    sites = read_output(SITES_PATH)
     print(f"Sites: {len(sites)} rows")
 
     n_jobs = int(os.environ.get("N_JOBS", -1))

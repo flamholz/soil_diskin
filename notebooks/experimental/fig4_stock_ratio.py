@@ -11,6 +11,7 @@ import json
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from permetrics.regression import RegressionMetric
 
 from notebooks.experimental.figure_paths import figure_dir_for
@@ -28,7 +29,7 @@ KEYS = ['Latitude', 'Longitude', 'Duration_labeling']
 sources = [RAW, SITES, Path(__file__), Path('notebooks/fig3.py'),
            Path('notebooks/viz.py'), Path('notebooks/style.mpl'),
            Path('soil_diskin/data_wrangling.py')]
-sites = pd.read_csv(SITES)
+sites = read_output(SITES)
 raw = pd.read_excel(RAW, sheet_name='Profiles', skiprows=7)
 observations = sites[KEYS + ['total_fnew']].rename(columns={'total_fnew': 'original'})
 # Match Excel/CSV coordinates despite floating-point serialization differences.
@@ -63,7 +64,7 @@ for filename, title, color in [
     ('general_power_law_model_predictions.csv', r'power law model ($\alpha = e^{-\gamma}$)', 'light_blue'),
 ]:
     sources.append(PRED / filename)
-    frame = pd.read_csv(PRED / filename)
+    frame = read_output(PRED / filename)
     pd.testing.assert_frame_equal(frame[sites.columns], sites)
     prediction = frame.predicted_fnew.to_numpy()
     error = frame[['predicted_fnew_05', 'predicted_fnew_95']].sub(
@@ -72,9 +73,9 @@ for filename, title, color in [
 for filename, title, color in [('CLM45_fnew.csv', 'CLM4.5', 'dark_purple'),
                                ('JSBACH_fnew.csv', 'JSBACH', 'purple')]:
     sources.append(PRED / filename)
-    models.append((title, pd.read_csv(PRED / filename, header=None)[0].to_numpy(), None, pal[color]))
+    models.append((title, read_output(PRED / filename, header=None)[0].to_numpy(), None, pal[color]))
 sources.append(PRED / 'RCM.csv')
-rcm = pd.read_csv(PRED / 'RCM.csv')
+rcm = read_output(PRED / 'RCM.csv')
 assert list(rcm.columns) == ['CESM1', 'IPSL-CM5A-LR', 'MRI-ESM1']
 for title, color in zip(rcm, ['dark_green', 'green', 'light_green']):
     models.append((title + r' ($^{14} C$ corrected)', rcm[title].to_numpy(), None, pal[color]))

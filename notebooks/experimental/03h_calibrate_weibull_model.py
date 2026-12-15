@@ -33,6 +33,7 @@ from os import path
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad
 from scipy.optimize import minimize
 from scipy.special import gamma
@@ -135,7 +136,7 @@ def fit_site(row, initial_guess, bounds, alpha_grid):
 
 
 #%% Load the data
-merged_site_data = pd.read_csv('results/all_sites_14C_turnover.csv')
+merged_site_data = read_output('results/all_sites_14C_turnover.csv')
 
 # initial guess [k (yr^-1), alpha (-)] and bounds keeping both positive
 initial_guess = [0.1, 0.4]

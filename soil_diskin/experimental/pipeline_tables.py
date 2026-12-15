@@ -1,0 +1,133 @@
+"""Read pipeline outputs into the column names the experiments were written with.
+
+Avi's main renamed columns in the pipeline's tables (fm became fm_obs, the
+calibration tables report calibration_status instead of params_valid, ...).
+The experiments keep their own names, as the frozen step 03b fitter does
+(docs/decisions/0001-organize-experimental-and-merge-main.md). Every experiment
+reads a pipeline output through `read_output`, so the renames live in one map
+here and nowhere else:
+
+- a column main writes is copied to the experiments' old name, next to it;
+- a table that lacks a column main's producer writes is refused with an error
+  that names the rule making it, never filled with NaN;
+- a missing file raises FileNotFoundError naming its rule, and an old file name
+  raises naming the new one.
+"""
+from functools import cache
+from pathlib import Path
+import re
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[2]
+SUFFIXES = ('', '_05', '_95')
+OK_STATUSES = ('calibrated', 'approximate_fit')
+
+# Main's column -> the experiments' name(s), in every pipeline table that has it.
+SITE_COLUMNS = {'fm_obs': ('fm',)}
+# The same for the calibration tables of soil_diskin.calibration, per scenario suffix.
+CALIBRATION_COLUMNS = {
+    'objective': ('objective_value',),
+    'model_T': ('modeled_tau', 'modeled_T'),
+    'model_fm': ('modeled_14C',),
+    'model_A': ('modeled_age',),
+    'relative_fm_error': ('relative_14C_error',),
+}
+# The generalized power law's exponent was beta before main named it alpha.
+EXPONENT_FILES = re.compile(r'general_powerlaw_model_optimization_results')
+
+# Files main renamed or stopped making -> what to read instead.
+RENAMED_FILES = {
+    'general_powerlaw_model_optimization_results_beta_half.csv':
+        'renamed on main to general_powerlaw_model_optimization_results_alpha_half.csv',
+    'general_power_law_model_predictions_beta_half.csv':
+        'renamed on main to general_power_law_model_predictions_alpha_half.csv',
+    '03b_lognormal_predictions_calcurve_python.csv':
+        'main no longer makes it; the frozen fitter makes it: '
+        'python -m notebooks.experimental.03b_lognormal_calibration',
+}
+
+
+@cache
+def _producers():
+    """{output path relative to the repo: rule name}, from the Snakefile's output sections."""
+    producers, rule, section = {}, None, None
+    for line in (ROOT / 'Snakefile').read_text().splitlines():
+        if m := re.match(r'rule (\w+):', line):
+            rule, section = m.group(1), None
+        elif m := re.match(r'\s{4}(\w+):', line):
+            section = m.group(1)
+        if rule and section == 'output':
+            for path in re.findall(r'"(results/[^"]+)"', line):
+                producers[path] = rule
+    return producers
+
+
+def producer(path):
+    """The Snakemake rule that makes `path`, or None if no rule does."""
+    path = Path(path).resolve()
+    relative = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.as_posix()
+    for pattern, rule in _producers().items():
+        if re.fullmatch(re.sub(r'\\\{\w+\\\}', r'[^/]+', re.escape(pattern)), relative):
+            return rule
+    return None
+
+
+def _source(path):
+    rule = producer(path)
+    if path.name in RENAMED_FILES:
+        return RENAMED_FILES[path.name]
+    return f'rule {rule} makes it' if rule else 'no pipeline rule makes it'
+
+
+def to_experiment_names(table, path):
+    """Copy main's columns to the experiments' names; refuse a table missing main's columns."""
+    path = Path(path)
+    rule = producer(path)
+    table = table.copy()
+    renames = dict(SITE_COLUMNS)
+    if 'calibration_status' in table or any(f'calibration_status{s}' in table for s in SUFFIXES):
+        for new, olds in CALIBRATION_COLUMNS.items():
+            renames.update({new + s: tuple(o + s for o in olds) for s in SUFFIXES})
+        if EXPONENT_FILES.search(path.name):
+            renames.update({'alpha' + s: ('beta' + s,) for s in SUFFIXES})
+    for new, olds in renames.items():
+        stale = [old for old in olds if old in table and new not in table]
+        if stale and rule:
+            raise ValueError(f'{path} has {stale[0]} where main writes {new}: it is in the pre-merge format. '
+                             f'Rerun rule {rule}.')
+        if new in table:
+            for old in olds:
+                if old not in table:
+                    table[old] = table[new]
+    for s in SUFFIXES:
+        status = table.get(f'calibration_status{s}')
+        if status is not None:
+            ok = status.isin(OK_STATUSES)
+            table[f'params_valid{s}'] = table.get(f'params_valid{s}', ok)
+            table[f'fit_success{s}'] = table.get(f'fit_success{s}', ok)
+    return table
+
+
+def read_output(path, *args, **read_csv_kwargs):
+    """pd.read_csv for the experiments: a pipeline output comes back with their column names.
+
+    Takes what pd.read_csv takes; a relative path is relative to the working
+    directory, as for pd.read_csv. Anything other than a path is read unchanged.
+    """
+    if not isinstance(path, (str, Path)):
+        return pd.read_csv(path, *args, **read_csv_kwargs)
+    path = Path(path).resolve()
+    if RENAMED_FILES.get(path.name, '').startswith('renamed'):
+        raise FileNotFoundError(f'{path}: {RENAMED_FILES[path.name]}; a file under the old name is pre-merge output')
+    if not path.exists():
+        raise FileNotFoundError(f'{path} does not exist; {_source(path)}')
+    return to_experiment_names(pd.read_csv(path, *args, **read_csv_kwargs), path)
+
+
+def require_columns(table, columns, path):
+    """Return table[columns], raising with the source named if any is missing (no silent NaN)."""
+    missing = [c for c in columns if c not in table]
+    if missing:
+        raise KeyError(f'{path} lacks {missing}; {_source(Path(path))}')
+    return table[list(columns)]

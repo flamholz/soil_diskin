@@ -12,7 +12,7 @@ Run from anywhere:
 """
 import os
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import matplotlib.pyplot as plt
 
 if os.getcwd().endswith("experimental"):
@@ -26,9 +26,9 @@ plt.style.use("notebooks/style.mpl")
 pal = viz.color_palette()
 
 P = "results/04_model_predictions"
-weibull = pd.read_csv(f"{P}/weibull_model_predictions.csv")["predicted_fnew"]
-powerlaw = pd.read_csv(f"{P}/power_law_model_predictions.csv")["predicted_fnew"]
-lognormal = pd.read_csv(f"{P}/lognormal_model_predictions.csv")["predicted_fnew"]
+weibull = read_output(f"{P}/weibull_model_predictions.csv")["predicted_fnew"]
+powerlaw = read_output(f"{P}/power_law_model_predictions.csv")["predicted_fnew"]
+lognormal = read_output(f"{P}/lognormal_model_predictions.csv")["predicted_fnew"]
 
 
 def panel(ax, other, name, color):

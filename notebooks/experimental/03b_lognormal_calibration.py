@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 from scipy.interpolate import interp1d
 from statsmodels.nonparametric.smoothers_lowess import lowess
@@ -80,7 +81,7 @@ def main(n_jobs: int = -1, write_age_scans: bool = True) -> None:
     atm = load_atm14c(str(ATM_PATH))
     print(f"atm14C: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
 
-    sites = pd.read_csv(SITES_PATH)
+    sites = read_output(SITES_PATH)
     backfilled_mask = sites["turnover_q05"].notna() & sites["turnover_q95"].notna()
     backfilled = sites[backfilled_mask].reset_index(drop=True)
     print(f"Sites: {len(sites)} total, {len(backfilled)} with q05/q95 backfill")

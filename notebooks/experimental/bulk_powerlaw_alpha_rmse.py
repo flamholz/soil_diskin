@@ -14,6 +14,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.optimize import brentq, least_squares, minimize_scalar
 from scipy.optimize.elementwise import find_root
 from scipy.special import exp1
@@ -145,8 +146,8 @@ def score(alpha, *, records, lower_bounds=LOWER_BOUNDS):
 
 
 def main(workers, output):
-    data = pd.read_csv(DATA_PATH)
-    observations = pd.read_csv(ROOT / "results/processed_balesdent_2018.csv")
+    data = read_output(DATA_PATH)
+    observations = read_output(ROOT / "results/processed_balesdent_2018.csv")
     alignment = ["Latitude", "Longitude", "Ctotal_0-100estim"]
     np.testing.assert_allclose(data[alignment], observations[alignment])
     records = np.column_stack((data[["turnover", "fm"]], observations[["Duration_labeling", "total_fnew"]]))

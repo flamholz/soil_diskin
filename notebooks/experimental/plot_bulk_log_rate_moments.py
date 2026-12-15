@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.special import exp1
 from scipy.stats import linregress, pearsonr, spearmanr
 
@@ -69,10 +70,10 @@ def hockey_stick_log_moments(k0, alpha):
 
 def load_moments():
     """Keep all bulk records, verifying alignment against their calibration inputs."""
-    sites = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
+    sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
     tables = []
     for model, filename in MODELS.items():
-        fits = pd.read_csv(FITS / filename)
+        fits = read_output(FITS / filename)
         # Older outputs have no record IDs: scripts 03a/03d preserve input order.
         assert len(fits) == len(sites), f"{model}: unmatched record count"
         for column in ["fm", "turnover", "Latitude", "Longitude"]:

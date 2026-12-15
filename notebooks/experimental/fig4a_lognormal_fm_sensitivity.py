@@ -34,6 +34,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 from permetrics.regression import RegressionMetric
 from scipy.interpolate import interp1d
@@ -135,8 +136,8 @@ def plot_panel(predictions, fm_error):
 def main(fm_error=0.02, n_jobs=4):
     if not np.isfinite(fm_error) or fm_error < 0:
         raise ValueError("fm_error must be a finite, nonnegative absolute half-width.")
-    sites = pd.read_csv(REPO / "results/processed_balesdent_2018.csv")
-    inputs = pd.read_csv(REPO / "results/all_sites_14C_turnover.csv")
+    sites = read_output(REPO / "results/processed_balesdent_2018.csv")
+    inputs = read_output(REPO / "results/all_sites_14C_turnover.csv")
     # These files have one corresponding row per observation, including repeat
     # coordinates with different labeling durations; a coordinate join duplicates them.
     alignment = ["Latitude", "Longitude", "Ctotal_0-100estim"]

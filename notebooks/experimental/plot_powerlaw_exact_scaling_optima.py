@@ -11,6 +11,7 @@ the site-independent model curve Γ(1-α,exp(x)), where x=ln(z).
 import matplotlib as mpl
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -42,8 +43,8 @@ def upper_gamma(alpha, z):
 
 
 def bulk_fits(alpha):
-    data = pd.read_csv(bulk.calibration.DATA_PATH)
-    obs = pd.read_csv(ROOT / "results/processed_balesdent_2018.csv")
+    data = read_output(bulk.calibration.DATA_PATH)
+    obs = read_output(ROOT / "results/processed_balesdent_2018.csv")
     shared = ["Latitude", "Longitude", "Ctotal_0-100estim"]
     np.testing.assert_allclose(data[shared], obs[shared])
     inputs, inverse = np.unique(data[["turnover", "fm"]].to_numpy(), axis=0, return_inverse=True)
@@ -113,14 +114,14 @@ def draw(data, optima):
 
 
 def main():
-    layers = pd.read_csv(LAYERS)
+    layers = read_output(LAYERS)
     cols = ["turnover", "fm", "Duration_labeling", "fnew_obs"]
     layers = layers.loc[np.isfinite(layers[cols]).all(axis=1) & layers.turnover.gt(0)
                         & layers.fm.gt(0) & layers.Duration_labeling.ge(0)]
     atmosphere = PowerLawAtmosphere(load_atm14c(ATMOSPHERE))
     panels, optima = [], []
     for name in ("bulk", "depth"):
-        scores = pd.read_csv(SCORES / f"{name}.csv")
+        scores = read_output(SCORES / f"{name}.csv")
         best = scores.loc[scores.rmse.idxmin()]
         alpha = best.alpha
         optima.append(alpha)

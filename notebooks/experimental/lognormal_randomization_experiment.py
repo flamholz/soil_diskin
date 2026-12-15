@@ -30,6 +30,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 from scipy.stats import linregress
 
@@ -49,7 +50,8 @@ OUTPUT = ROOT/'results/experimental/lognormal_randomization'
 
 def randomize_inputs(sites, seed):
     """Return shuffled usable rows and excluded rows; source_row is zero-based."""
-    sites = sites.rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'}).copy()
+    # read_output already gives fm next to fm_obs; keep one.
+    sites = sites.drop(columns=['fm_obs'] if {'fm', 'fm_obs'} <= set(sites) else []).rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'}).copy()
     sites['source_row'] = np.arange(len(sites))
     sites[['turnover', 'fm']] = sites[['turnover', 'fm']].apply(pd.to_numeric, errors='coerce')
     valid = np.isfinite(sites[['turnover', 'fm']]).all(axis=1) & sites.turnover.gt(0) & sites.fm.gt(0)
@@ -137,7 +139,7 @@ def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, 
     require_empty_output(output_dir)
     figures = run_figure_dir(output_dir, figure_dir, overwrite_figures)
     inputs = {'Bulk': Path(bulk_input), 'Depth-resolved': Path(layered_input)}
-    prepared = {name: randomize_inputs(pd.read_csv(path, dtype={'profile_id': str}), seed)
+    prepared = {name: randomize_inputs(read_output(path, dtype={'profile_id': str}), seed)
                 for name, path in inputs.items()}
     output_dir.mkdir(parents=True, exist_ok=True)
     metadata = {'seed': seed, 'n_jobs': n_jobs, 'n_permutations_per_variable': 1,

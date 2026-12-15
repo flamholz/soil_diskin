@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from matplotlib.figure import Figure
 from permetrics.regression import RegressionMetric
 
@@ -60,7 +61,7 @@ def plot_bulk(data):
 def main():
     for analysis, folder in [('bulk', ''), ('depth_resolved', 'depth_resolved')]:
         source = RESULTS / '03_calibrate_models' / folder / FIT_FILE
-        fits = pd.read_csv(source, dtype={'profile_id': str}).rename(
+        fits = read_output(source, dtype={'profile_id': str}).rename(
             columns={'Latitude': 'latitude', 'Longitude': 'longitude'})
         fits.insert(0, 'source_row', np.arange(1, len(fits) + 1))
         valid = (fits.calibration_status.isin(['calibrated', 'approximate_fit'])
@@ -77,7 +78,7 @@ def main():
             identifiers += ['profile_id', 'source_excel_row', 'z_top_cm', 'z_bottom_cm']
         output = fits.loc[valid, identifiers + ['mu', 'sigma', 'turnover', 'fm']].copy()
         output['A_r'] = -np.log(output.fm) / LAMBDA_14C
-        predictions = pd.read_csv(
+        predictions = read_output(
             RESULTS / '04_model_predictions' / folder / 'lognormal_model_predictions.csv',
             dtype={'profile_id': str}).rename(
                 columns={'Latitude': 'latitude', 'Longitude': 'longitude'})

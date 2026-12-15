@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -59,7 +60,7 @@ def _write_with_ts_header(path: Path, mat: np.ndarray) -> None:
 
 def main(n_jobs: int = -1) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    params = pd.read_csv(PARAMS_PATH)
+    params = read_output(PARAMS_PATH)
     n = len(params)
     print(f"Loaded {n} param rows from {PARAMS_PATH}")
 

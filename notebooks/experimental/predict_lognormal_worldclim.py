@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 from joblib import Parallel, delayed, parallel_config
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.sparse.csgraph import connected_components
 import sklearn
 from sklearn.compose import TransformedTargetRegressor
@@ -101,13 +102,13 @@ def evaluate_fold(X, y, groups, train, test, protocol, repeat, fold, target):
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     columns = [column for column, _, _ in VARIABLES]
-    data = pd.read_csv(ROOT / 'results/figS2_calcs.csv').rename(columns={
+    data = read_output(ROOT / 'results/figS2_calcs.csv').rename(columns={
         'Latitude': 'latitude', 'Longitude': 'longitude',
     })[COORDS + columns].drop_duplicates()
     assert not data.duplicated(COORDS).any()
     fit_counts = {}
     for kind in ['bulk', 'layered']:
-        fits = pd.read_csv(ROOT / f'figures/experimental/{kind}_lognormal_parameters_climate.csv')
+        fits = read_output(ROOT / f'figures/experimental/{kind}_lognormal_parameters_climate.csv')
         fit_counts[kind] = int(fits.n_fits.sum()) if kind == 'bulk' else len(fits)
         sites = fits.groupby(COORDS, as_index=False)[['mu', 'sigma']].median()
         sites = sites.rename(columns={target: f'{kind}_{target}' for target in ['mu', 'sigma']})

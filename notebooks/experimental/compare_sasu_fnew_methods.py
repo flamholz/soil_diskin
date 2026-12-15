@@ -36,6 +36,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import solve_ivp
 from joblib import Parallel, delayed, parallel_backend
 
@@ -101,7 +102,7 @@ def one_site(lat, lon, duration, config, global_data):
 #%%
 if __name__ == "__main__":
     config, global_data = build_config_and_data()
-    sites = pd.read_csv("results/processed_balesdent_2018.csv")
+    sites = read_output("results/processed_balesdent_2018.csv")
     print(f"Comparing methods across {len(sites)} sites "
           f"(total integration span {sites['Duration_labeling'].sum():.0f} yr)...")
 

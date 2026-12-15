@@ -17,6 +17,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import xarray as xr
 
 from notebooks.fig3 import plot_panel
@@ -171,8 +172,8 @@ def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None, overwrite_figures=False):
     with run_record(output_dir / 'run.json', metadata):
         if file_digest(SHI, 'md5') != turnover.SHI_MD5:
             raise ValueError('Unexpected Shi radiocarbon source')
-        layers = pd.read_csv(INPUT, dtype={'profile_id': str}, float_precision='round_trip')
-        baseline = pd.read_csv(BASELINE, dtype={'profile_id': str}, float_precision='round_trip')
+        layers = read_output(INPUT, dtype={'profile_id': str}, float_precision='round_trip')
+        baseline = read_output(BASELINE, dtype={'profile_id': str}, float_precision='round_trip')
         keys = ['profile_id', 'layer', 'z_top_cm', 'z_bottom_cm', 'Duration_labeling', 'fnew_obs']
         pd.testing.assert_frame_equal(layers[keys], baseline[keys])
         print('Sampling the existing Shi raster, preserving its spatial filling', flush=True)
@@ -192,7 +193,7 @@ def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None, overwrite_figures=False):
         metadata['input_fraction_below_1m'] = sorted(set(
             ((1-layers.surface_fraction)*np.exp(-100/layers.input_depth_cm)).tolist()))
         calibration.calibrate_table(n_jobs=n_jobs, sites_path=source, out_dir=output_dir / 'calibration')
-        fits = pd.read_csv(output_dir / 'calibration/03b_lognormal_predictions_calcurve_python.csv', dtype={'profile_id': str})
+        fits = read_output(output_dir / 'calibration/03b_lognormal_predictions_calcurve_python.csv', dtype={'profile_id': str})
         metadata['adaptive_forward_checks'] = validate_fits(fits)
         predictions = generate_predictions(LognormalDisKin, fits, ['mu', 'sigma'], fits)
         predictions.to_csv(output_dir / 'lognormal_model_predictions.csv', index=False)
@@ -206,7 +207,7 @@ def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None, overwrite_figures=False):
                 'max_abs_fm_residual': float(group.fm_residual.abs().max())}
         predictions.loc[deep].to_csv(output_dir / 'deeper_intervals.csv', index=False)
         figures.mkdir(parents=True, exist_ok=True)
-        draw_results(baseline, predictions, pd.read_csv(BULK), output_dir, figures)
+        draw_results(baseline, predictions, read_output(BULK), output_dir, figures)
         metadata['outputs'] = {str(path.relative_to(output_dir)): file_digest(path)
                                for path in output_dir.rglob('*') if path.is_file() and path.name != 'run.json'}
     print(f'Completed experimental run: {output_dir}', flush=True)

@@ -18,6 +18,7 @@ from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.ticker import FormatStrFormatter
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad
 from scipy.stats import lognorm
 
@@ -36,7 +37,7 @@ def main():
                ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv",
                ROOT / "results/03_calibrate_models/loguniform_model_optimization_results.csv",
                ROOT / "results/experimental/soft_cutoff_alpha_sweep_interior/metrics.csv"]
-    sites, sweep, ln_table, lu_table, metrics = (pd.read_csv(p) for p in sources)
+    sites, sweep, ln_table, lu_table, metrics = (read_output(p) for p in sources)
     site, ln, lu = (table.iloc[site_row] for table in (sites, ln_table, lu_table))
     fits = sweep[sweep.site_row.eq(site_row)].sort_values("alpha")
     fits = fits.merge(metrics[["alpha", "KGE"]], on="alpha", validate="one_to_one")

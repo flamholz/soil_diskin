@@ -18,6 +18,7 @@ from scipy.integrate import quad
 from scipy.optimize import least_squares, minimize_scalar
 
 from soil_diskin.radiocarbon_utils import AtmC14, load_atm14c
+from soil_diskin.experimental.pipeline_tables import read_output
 
 __all__ = [
     "inner_integral",
@@ -293,8 +294,9 @@ def calibrate_table(n_jobs=-1, sites_path='results/all_sites_14C_turnover.csv', 
     import pandas as pd
     from joblib import Parallel, delayed
 
-    sites = pd.read_csv(sites_path, dtype={'profile_id': str})
-    sites = sites.rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'})
+    sites = read_output(sites_path, dtype={'profile_id': str})
+    # read_output already gives fm next to fm_obs; keep one.
+    sites = sites.drop(columns=['fm_obs'] if {'fm', 'fm_obs'} <= set(sites) else []).rename(columns={'fm_obs': 'fm', 'implied_turnover_years': 'turnover'})
     numeric = sites.columns.intersection(['turnover', 'fm', 'turnover_q05', 'turnover_q95'])
     sites[numeric] = sites[numeric].apply(pd.to_numeric, errors='coerce').astype(float)
     out_dir = Path(out_dir)

@@ -32,6 +32,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.optimize import linprog
 from scipy.special import ndtr
 
@@ -263,7 +264,7 @@ def main(output=OUTPUT, grid_size=3601, limit=None, figure_dir=None, overwrite_f
     output = Path(output)
     require_empty_output(output)
     figures = run_figure_dir(output, figure_dir, overwrite_figures)
-    inputs, observations = pd.read_csv(INPUT), pd.read_csv(OBS)
+    inputs, observations = read_output(INPUT), read_output(OBS)
     align = ['Latitude', 'Longitude', 'Ctotal_0-100estim']
     np.testing.assert_allclose(inputs[align], observations[align], atol=1e-12, rtol=1e-12)
     if limit is not None:

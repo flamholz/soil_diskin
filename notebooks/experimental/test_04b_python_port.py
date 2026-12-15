@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 REPO = Path(__file__).resolve().parents[1]
 RES = REPO / "results/04_model_predictions"
@@ -76,15 +76,15 @@ def run_python(n_jobs: int):
 def compare_csvs():
     # n_backfilled comes from the params file; only those rows are real
     # in the q05/q95 outputs.
-    params = pd.read_csv("results/03_calibrate_models/03b_lognormal_predictions_calcurve_julia.csv")
+    params = read_output("results/03_calibrate_models/03b_lognormal_predictions_calcurve_julia.csv")
     n_backfilled = int(params["turnover_q05"].notna().sum())
 
     print("\n=== Numerical agreement (Julia vs Python) ===")
     print(f"{'scan':>6} {'rows compared':>14} {'cols':>6} {'median rel':>14} "
           f"{'p99 rel':>14} {'max rel':>14}")
     for k in ("main", "q05", "q95"):
-        J = pd.read_csv(JULIA_PATHS[k]).to_numpy()
-        P = pd.read_csv(PY_PATHS[k]).to_numpy()
+        J = read_output(JULIA_PATHS[k]).to_numpy()
+        P = read_output(PY_PATHS[k]).to_numpy()
         assert J.shape == P.shape, f"shape mismatch for {k}: {J.shape} vs {P.shape}"
         rows = J.shape[0] if k == "main" else n_backfilled
         Jr = J[:rows, :]

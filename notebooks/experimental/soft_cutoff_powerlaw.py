@@ -20,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad
 from scipy.optimize import least_squares
 from tqdm import tqdm
@@ -42,7 +43,7 @@ COLORS = ("#287e9b", "#c87835")
 LOWER = np.array([-12., -12.])
 UPPER = np.array([4., 0.])
 BASELINE_FILES = ("general_power_law_model_predictions.csv",
-                  "general_power_law_model_predictions_beta_half.csv")
+                  "general_power_law_model_predictions_alpha_half.csv")
 
 
 class RateQuadrature:
@@ -204,8 +205,8 @@ def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=Fals
                ROOT / "results/processed_balesdent_2018.csv",
                ROOT / "data/14C_atm_annot.csv"]
     sources += [ROOT / "results/04_model_predictions" / filename for filename in BASELINE_FILES]
-    sites, observed = (pd.read_csv(p) for p in sources[:2])
-    baselines = [pd.read_csv(p) for p in sources[3:]]
+    sites, observed = (read_output(p) for p in sources[:2])
+    baselines = [read_output(p) for p in sources[3:]]
     assert len(sites) == len(observed)
     np.testing.assert_allclose(sites[["Latitude", "Longitude"]], observed[["Latitude", "Longitude"]])
     for baseline in baselines:

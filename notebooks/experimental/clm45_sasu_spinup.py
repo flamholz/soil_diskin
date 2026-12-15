@@ -41,6 +41,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import xarray as xr
 from scipy.io import loadmat
 
@@ -167,7 +168,7 @@ if __name__ == "__main__":
     print("Loading CLM4.5 configuration and global drivers...")
     config, global_data = build_config_and_data()
 
-    sites = pd.read_csv("results/processed_balesdent_2018.csv")
+    sites = read_output("results/processed_balesdent_2018.csv")
     print(f"Running SASU spin-up for {len(sites)} sites...")
 
     summary, profiles, elapsed = run_all_sites(sites, config, global_data)

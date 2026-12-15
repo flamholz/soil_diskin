@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.stats import lognorm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     parser.add_argument("--site-rows", nargs="+", type=int, default=[3, 8, 54])
     parser.add_argument("--output-dir", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    fits = pd.read_csv(FITS)
+    fits = read_output(FITS)
     if any(i not in fits.index or fits.loc[i, "calibration_status"] != "calibrated"
            for i in args.site_rows):
         parser.error("Choose zero-based records with a calibrated lognormal fit.")

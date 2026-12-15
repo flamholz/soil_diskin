@@ -1,6 +1,6 @@
 """Shared Balesdent observations, turnover colors and legend for kinetics figures."""
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 
@@ -17,7 +17,7 @@ def kinetics_observations(depth_resolved):
     data = observations(depth_resolved).copy()
     if not depth_resolved:
         # The bulk pipeline retains profile order. Co-located profiles can have different Fm.
-        bulk = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
+        bulk = read_output(ROOT / "results/all_sites_14C_turnover.csv")
         np.testing.assert_allclose(
             data[["latitude", "longitude", "Ctotal_0-100estim"]],
             bulk[["Latitude", "Longitude", "Ctotal_0-100estim"]], rtol=0, atol=1e-8,

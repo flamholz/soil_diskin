@@ -16,6 +16,7 @@ Run from the project root.
 import os
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import ee
 import geemap
 import yaml
@@ -26,7 +27,7 @@ with open('config.yaml', 'r') as f:
 ee.Initialize(project=config['earth_engine']['project'])
 
 #%% load the sites used in the lognormal fit
-ln = pd.read_csv('results/03_calibrate_models/03b_lognormal_predictions_calcurve.csv')
+ln = read_output('results/03_calibrate_models/03b_lognormal_predictions_calcurve.csv')
 sites = ln.drop_duplicates(subset=['Longitude', 'Latitude'])[
     ['Latitude', 'Longitude']].reset_index(drop=True)
 print(f"{len(sites)} unique sites")

@@ -2,6 +2,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import seaborn as sns
 
 import sys
@@ -19,21 +20,21 @@ if os.getcwd().endswith('notebooks'):
     os.chdir('..')
 
 #%% Load the site data
-all_sites = pd.read_csv('results/processed_balesdent_2018.csv')
+all_sites = read_output('results/processed_balesdent_2018.csv')
 
 # use the style file
 plt.style.use('notebooks/style.mpl')
 pal = viz.color_palette()
 
 #%% Load the predictions
-powerlaw_predictions = pd.read_csv(f'results/04_model_predictions/power_law_model_predictions.csv')
-gen_powerlaw_preds_alpha = pd.read_csv(f'results/04_model_predictions/general_power_law_model_predictions.csv')
-gen_powerlaw_preds_alpha_half = pd.read_csv(f'results/04_model_predictions/general_power_law_model_predictions_alpha_half.csv')
-lognormal_predictions = pd.read_csv(f'results/04_model_predictions/lognormal_model_predictions_julia.csv')
-gamma_predictions = pd.read_csv(f'results/04_model_predictions/gamma_model_predictions.csv')    
-CLM45_predictions = pd.read_csv(f'results/04_model_predictions/CLM45_fnew.csv', header=None, names=['prediction'])
-JSBACH_predictions = pd.read_csv(f'results/04_model_predictions/JSBACH_fnew.csv', header=None, names=['prediction'])
-RCM_predictions = pd.read_csv(f'results/04_model_predictions/RCM.csv')
+powerlaw_predictions = read_output(f'results/04_model_predictions/power_law_model_predictions.csv')
+gen_powerlaw_preds_alpha = read_output(f'results/04_model_predictions/general_power_law_model_predictions.csv')
+gen_powerlaw_preds_alpha_half = read_output(f'results/04_model_predictions/general_power_law_model_predictions_alpha_half.csv')
+lognormal_predictions = read_output(f'results/04_model_predictions/lognormal_model_predictions_julia.csv')
+gamma_predictions = read_output(f'results/04_model_predictions/gamma_model_predictions.csv')    
+CLM45_predictions = read_output(f'results/04_model_predictions/CLM45_fnew.csv', header=None, names=['prediction'])
+JSBACH_predictions = read_output(f'results/04_model_predictions/JSBACH_fnew.csv', header=None, names=['prediction'])
+RCM_predictions = read_output(f'results/04_model_predictions/RCM.csv')
 
 
 # %% Define function to plot model predictions
@@ -233,7 +234,7 @@ for c in 'AF':
     axs[c].set_ylabel('predicted F$_{new}$')
 
 # Load the bootstrapping calculation to plot KGE distribution in panel K as a boxplot
-metric_dists = pd.read_csv('results/fig3_calcs.csv')
+metric_dists = read_output('results/fig3_calcs.csv')
 kge_data = metric_dists[metric_dists['metric'] == 'KGE']
 # Order -- continuum, then ESM, then reduced complexity
 order = ['Lognormal', 'Gamma', 'Power-law',

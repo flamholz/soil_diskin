@@ -29,7 +29,7 @@ if os.getcwd().endswith('notebooks'):
     os.chdir('..')
 
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from numpy.polynomial.hermite_e import hermegauss
@@ -114,7 +114,7 @@ print("Self-check passed: age_cdf(t; mu, sigma) == master_curve(z(t; mu, sigma),
 # %% ------------------------------------------------------------------
 # Load and inspect data -- do not assume column names/mappings.
 # -----------------------------------------------------------------------
-df = pd.read_csv(DATA_PATH)
+df = read_output(DATA_PATH)
 print(f"\nLoaded {DATA_PATH}: {df.shape}")
 print(df.dtypes)
 
@@ -124,7 +124,7 @@ missing = [c for c in required_cols if c not in df.columns]
 if missing:
     raise SystemExit(f"Expected columns missing from {DATA_PATH}: {missing}")
 
-meas = pd.read_csv(MEAS_PATH)
+meas = read_output(MEAS_PATH)
 if len(meas) != len(df):
     raise SystemExit(f"{DATA_PATH} has {len(df)} rows but {MEAS_PATH} has {len(meas)}; "
                       "cannot align by row index.")

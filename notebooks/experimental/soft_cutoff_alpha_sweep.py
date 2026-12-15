@@ -21,6 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from permetrics.regression import RegressionMetric
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,7 +101,7 @@ def main(output, n_alphas=19, alpha_min=.05, alpha_max=.95, limit=None, figure_d
                ROOT / "results/processed_balesdent_2018.csv", ROOT / "data/14C_atm_annot.csv",
                Path(__file__), ROOT / "notebooks/experimental/soft_cutoff_powerlaw.py",
                ROOT / "soil_diskin/continuum_models.py", ROOT / "soil_diskin/experimental/lognormal.py"]
-    sites, observed = (pd.read_csv(p) for p in sources[:2])
+    sites, observed = (read_output(p) for p in sources[:2])
     assert len(sites) == len(observed)
     np.testing.assert_allclose(sites[["Latitude", "Longitude", "Ctotal_0-100estim"]],
                                observed[["Latitude", "Longitude", "Ctotal_0-100estim"]])

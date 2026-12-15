@@ -1,5 +1,5 @@
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from os import path
 from scipy.optimize import least_squares
 
@@ -41,7 +41,7 @@ def build_initial_guess(n_sites, t_min):
         if not path.exists(candidate_path):
             continue
 
-        init_df = pd.read_csv(candidate_path)
+        init_df = read_output(candidate_path)
         if len(init_df) != n_sites or not {'t_max', 'alpha'}.issubset(init_df.columns):
             continue
 
@@ -115,7 +115,7 @@ def results_to_dataframe(merged_site_data, t_min, fit_result, initialization_sou
 
 
 def main():
-    merged_site_data = pd.read_csv(DATA_PATH)
+    merged_site_data = read_output(DATA_PATH)
     turnover_values = merged_site_data['turnover'].to_numpy()
     fm_values = merged_site_data['fm'].to_numpy()
 

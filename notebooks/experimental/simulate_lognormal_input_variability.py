@@ -31,6 +31,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.stats import norm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -154,7 +155,7 @@ def sample_parameters(calibrated, n_sites, range_factor, rng):
 
 def main(n_sites=100, cv=.05, range_factor=2., seed=0, n_nodes=400, calibration=CALIBRATION,
          output=OUTPUT):
-    calibrated = pd.read_csv(calibration)
+    calibrated = read_output(calibration)
     calibrated = calibrated[calibrated.calibration_status.eq('calibrated')]
     rng = np.random.default_rng(seed)
     rows = rng.integers(len(calibrated), size=n_sites)

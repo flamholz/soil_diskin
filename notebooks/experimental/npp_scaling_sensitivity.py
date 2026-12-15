@@ -9,6 +9,7 @@ import json
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.special import ndtr
 from scipy.stats import spearmanr
 
@@ -80,7 +81,7 @@ def metrics(data):
 
 def verify_baseline(data, model, cohort):
     prefix = "lognormal_kinetics" if model == "lognormal" else "powerlaw_alpha1_kinetics"
-    saved = pd.read_csv(ROOT / "figures/experimental" / f"{prefix}_{cohort}.csv")
+    saved = read_output(ROOT / "figures/experimental" / f"{prefix}_{cohort}.csv")
     if cohort == "depth_resolved":
         saved = saved.set_index("source_excel_row").loc[data.source_excel_row]
     columns = ["observed", "Duration_labeling", "fm", "turnover_years"]

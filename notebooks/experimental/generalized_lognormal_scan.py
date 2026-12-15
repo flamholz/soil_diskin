@@ -22,6 +22,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq, minimize_scalar
 
@@ -166,7 +167,7 @@ def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None, figure_dir=N
                ROOT / "soil_diskin/experimental/lognormal.py", ROOT / "soil_diskin/radiocarbon_utils.py",
                ROOT / "notebooks/experimental/soft_cutoff_alpha_sweep.py",
                ROOT / "notebooks/experimental/soft_cutoff_powerlaw.py"]
-    sites, observed = (pd.read_csv(p) for p in sources[:2])
+    sites, observed = (read_output(p) for p in sources[:2])
     assert len(sites) == len(observed)
     np.testing.assert_allclose(sites[["Latitude", "Longitude", "Ctotal_0-100estim"]],
                                observed[["Latitude", "Longitude", "Ctotal_0-100estim"]])

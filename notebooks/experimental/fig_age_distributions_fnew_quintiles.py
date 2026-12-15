@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import xarray as xr
 from numpy.polynomial.hermite import hermgauss
 from scipy.integrate import cumulative_trapezoid
@@ -153,9 +154,9 @@ def rcm_pdf(row: pd.Series, model_name: str, parameters: xr.DataArray) -> tuple[
 
 
 def main() -> None:
-    sites = representative_sites(pd.read_csv(REPO / "results/processed_balesdent_2018.csv"))
-    lognormal = pd.read_csv(REPO / "results/03_calibrate_models/03b_lognormal_predictions_calcurve.csv")
-    powerlaw = pd.read_csv(REPO / "results/03_calibrate_models/powerlaw_model_optimization_results.csv")
+    sites = representative_sites(read_output(REPO / "results/processed_balesdent_2018.csv"))
+    lognormal = read_output(REPO / "results/03_calibrate_models/03b_lognormal_predictions_calcurve.csv")
+    powerlaw = read_output(REPO / "results/03_calibrate_models/powerlaw_model_optimization_results.csv")
     clm_data, clm_config = load_clm()
     temperature, precipitation, jsbach_config = load_jsbach_drivers()
     rcm_parameters = {

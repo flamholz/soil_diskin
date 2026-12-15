@@ -1,6 +1,7 @@
 #%%
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from permetrics.regression import RegressionMetric
 from sklearn.metrics import root_mean_squared_error
@@ -10,7 +11,7 @@ Bootstrap performance summaries for the rate-distribution continuum models.
 """
 
 #%% Load data and predictions
-all_sites = pd.read_csv('results/processed_balesdent_2018.csv')
+all_sites = read_output('results/processed_balesdent_2018.csv')
 
 prediction_files = {
     'Power-law': 'results/04_model_predictions/power_law_model_predictions.csv',
@@ -20,7 +21,7 @@ prediction_files = {
     'Log-uniform rate': 'results/04_model_predictions/loguniform_rate_model_predictions.csv',
 }
 prediction_dfs = {
-    model_name: pd.read_csv(fname)
+    model_name: read_output(fname)
     for model_name, fname in prediction_files.items()
 }
 

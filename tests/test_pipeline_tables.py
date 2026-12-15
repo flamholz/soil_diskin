@@ -1,0 +1,53 @@
+"""Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
+import pandas as pd
+import pytest
+
+from soil_diskin.experimental.pipeline_tables import ROOT, producer, read_output, to_experiment_names
+
+BULK = ROOT / 'results/all_sites_14C_turnover.csv'
+GENERAL = ROOT / 'results/03_calibrate_models/general_powerlaw_model_optimization_results.csv'
+
+
+def test_rules_are_found_for_pipeline_outputs():
+    assert producer(BULK) == 'turnover_14C'
+    assert producer(ROOT / 'results/all_sites_14C_turnover_depth_resolved.csv') == 'turnover_14C_layered'
+    assert producer(ROOT / 'results/experimental/anything.csv') is None
+
+
+def test_main_step02_table_gets_the_experiments_fm():
+    table = to_experiment_names(pd.DataFrame({'turnover': [10.], 'fm_obs': [.9]}), BULK)
+    assert table.fm.tolist() == [.9] and table.fm_obs.tolist() == [.9]
+
+
+def test_pre_merge_step02_table_is_refused_with_its_rule():
+    with pytest.raises(ValueError, match='fm where main writes fm_obs.*turnover_14C'):
+        to_experiment_names(pd.DataFrame({'turnover': [10.], 'fm': [.9]}), BULK)
+
+
+def test_main_calibration_table_gets_the_experiments_columns():
+    main = pd.DataFrame({'t_min': [1.], 't_max': [9.], 'alpha': [.56], 'model_T': [5.], 'model_fm': [.9],
+                         'objective': [0.], 'calibration_status': ['approximate_fit'], 'fm_obs': [.9],
+                         'calibration_status_05': ['invalid_input']})
+    table = to_experiment_names(main, GENERAL)
+    assert table.beta.tolist() == [.56] and table.modeled_tau.tolist() == [5.] and table.modeled_14C.tolist() == [.9]
+    assert table.objective_value.tolist() == [0.] and table.fm.tolist() == [.9]
+    assert table.params_valid.tolist() == [True] and table.fit_success.tolist() == [True]
+    assert table.params_valid_05.tolist() == [False]
+
+
+def test_renamed_and_missing_files_name_their_source(tmp_path):
+    with pytest.raises(FileNotFoundError, match='alpha_half'):
+        read_output(ROOT / 'results/03_calibrate_models/general_powerlaw_model_optimization_results_beta_half.csv')
+    missing = ROOT / 'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_x.csv'
+    assert not missing.exists()
+    with pytest.raises(FileNotFoundError, match='rule run_layered_lognormal_calibration_permuted'):
+        read_output(missing)
+    with pytest.raises(FileNotFoundError, match='03b_lognormal_calibration'):
+        read_output(tmp_path / '03b_lognormal_predictions_calcurve_python.csv')
+
+
+def test_experiment_table_with_old_names_is_read_unchanged(tmp_path):
+    """Control: a table no rule makes (e.g. the frozen fitter's) keeps fm and is not refused."""
+    path = tmp_path / 'fits.csv'
+    pd.DataFrame({'turnover': [10.], 'fm': [.9]}).to_csv(path, index=False)
+    pd.testing.assert_frame_equal(read_output(path), pd.read_csv(path))

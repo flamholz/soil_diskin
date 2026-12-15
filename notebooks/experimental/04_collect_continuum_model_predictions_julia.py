@@ -1,6 +1,7 @@
 #%%
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from scipy.interpolate import interp1d
 from soil_diskin.continuum_models import GammaDisKin, PowerLawDisKin, GeneralPowerLawDisKin
@@ -10,8 +11,8 @@ Collects the continuum model predictions for all sites and saves them to CSV fil
 """
 
 # Load the site data
-site_data = pd.read_csv('results/processed_balesdent_2018.csv')
-turnover_14C = pd.read_csv('results/all_sites_14C_turnover.csv')
+site_data = read_output('results/processed_balesdent_2018.csv')
+turnover_14C = read_output('results/all_sites_14C_turnover.csv')
 backfilled_sites = site_data[site_data['C_data_source'] == 'SoilGrids backfill']
 def generate_predictions(model_class, params_df, param_names):
     """
@@ -71,7 +72,7 @@ def generate_predictions(model_class, params_df, param_names):
 
 # load the gamma model parameters to generate predictions
 fname = 'gamma_model_optimization_results.csv'
-gamma_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+gamma_params = read_output(f'results/03_calibrate_models/{fname}')
 result = site_data.copy()
 
 print("Generating gamma model predictions...")
@@ -83,7 +84,7 @@ result.to_csv('results/04_model_predictions/gamma_model_predictions.csv', index=
 
 # load the power-law parameters
 fname = 'powerlaw_model_optimization_results.csv'
-power_law_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 print("Generating power-law model predictions...")
 result = generate_predictions(PowerLawDisKin, power_law_params, ['t_min', 't_max'])
 result.to_csv('results/04_model_predictions/power_law_model_predictions.csv', index=False)
@@ -92,7 +93,7 @@ result.to_csv('results/04_model_predictions/power_law_model_predictions.csv', in
 
 # load the power-law parameters
 fname = 'general_powerlaw_model_optimization_results.csv'
-general_power_law_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating generalized power-law model predictions...")
 result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params, ['t_min', 't_max', 'alpha'])
@@ -102,7 +103,7 @@ result.to_csv('results/04_model_predictions/general_power_law_model_predictions.
 
 # load the power-law parameters
 fname = 'general_powerlaw_model_optimization_results_alpha_half.csv'
-general_power_law_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating generalized power-law model predictions...")
 result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params, ['t_min', 't_max', 'alpha'])
@@ -115,9 +116,9 @@ print("Generating lognormal model predictions...")
 fname = '04b_lognormal_cdfs_julia.csv'
 fname_05 = '04b_lognormal_cdfs_05_julia.csv'
 fname_95 = '04b_lognormal_cdfs_95_julia.csv'
-lognormal_cdfs = pd.read_csv(f'results/04_model_predictions/{fname}')
-lognormal_cdfs_05 = pd.read_csv(f'results/04_model_predictions/{fname_05}')
-lognormal_cdfs_95 = pd.read_csv(f'results/04_model_predictions/{fname_95}')
+lognormal_cdfs = read_output(f'results/04_model_predictions/{fname}')
+lognormal_cdfs_05 = read_output(f'results/04_model_predictions/{fname_05}')
+lognormal_cdfs_95 = read_output(f'results/04_model_predictions/{fname_95}')
 
 ts = lognormal_cdfs.columns.astype(float).values
 predictions = []

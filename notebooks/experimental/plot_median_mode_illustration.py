@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import LogLocator, NullLocator
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad, quad_vec
 from scipy.optimize import brentq
 from scipy.stats import lognorm, norm
@@ -50,11 +50,11 @@ COLORS = {"lognormal": LN, "FL": MODE, "loguniform": MEDIAN}
 
 
 def load_data():
-    sites = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
-    obs = pd.read_csv(ROOT / "results/04_model_predictions/lognormal_model_predictions.csv")
-    ln = pd.read_csv(FITS / "03b_lognormal_predictions_calcurve_python.csv")
-    fl = pd.read_csv(FITS / "powerlaw_model_optimization_results.csv")
-    lu = pd.read_csv(FITS / "loguniform_model_optimization_results.csv")
+    sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
+    obs = read_output(ROOT / "results/04_model_predictions/lognormal_model_predictions.csv")
+    ln = read_output(FITS / "03b_lognormal_predictions_calcurve_python.csv")
+    fl = read_output(FITS / "powerlaw_model_optimization_results.csv")
+    lu = read_output(FITS / "loguniform_model_optimization_results.csv")
     assert len(sites) == len(obs) == len(ln) == len(fl) == len(lu) == 99
     for table in (obs, ln, fl, lu):
         for key in ("Latitude", "Longitude", "fm", "turnover"):
@@ -287,7 +287,7 @@ def main():
     # Validate the two full-model CDFs against their independently saved predictions.
     for name, filename in (("FL", "power_law_model_predictions.csv"),
                            ("loguniform", "loguniform_model_predictions.csv")):
-        saved = pd.read_csv(ROOT / "results/04_model_predictions" / filename)
+        saved = read_output(ROOT / "results/04_model_predictions" / filename)
         for key in ("Latitude", "Longitude"):
             np.testing.assert_allclose(saved[key], data[key], rtol=1e-12)
         np.testing.assert_allclose(saved.Duration_labeling, data.duration_years)

@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 ROOT = Path(__file__).resolve().parents[2]
 FITS = ROOT / 'results/03_calibrate_models'
@@ -23,7 +24,7 @@ OUTPUT = ROOT / 'figures/experimental'
 
 
 def main():
-    climate = pd.read_csv(ROOT / 'results/figS2_calcs.csv').rename(columns={
+    climate = read_output(ROOT / 'results/figS2_calcs.csv').rename(columns={
         'Latitude': 'latitude', 'Longitude': 'longitude',
         'mean_annual_temp': 'MAT_C', 'annual_precip': 'MAP_mm_yr',
     })[COORDS + ['MAT_C', 'MAP_mm_yr']].drop_duplicates()
@@ -31,7 +32,7 @@ def main():
     tables, excluded = {}, {}
     for kind, path in [('bulk', FITS / FILENAME),
                        ('layered', FITS / 'depth_resolved' / FILENAME)]:
-        table = pd.read_csv(path).rename(columns={
+        table = read_output(path).rename(columns={
             'Latitude': 'latitude', 'Longitude': 'longitude',
         })
         valid = (np.isfinite(table[COORDS + ['mu', 'sigma']]).all(axis=1)

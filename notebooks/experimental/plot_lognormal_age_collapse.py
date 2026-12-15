@@ -40,6 +40,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad, quad_vec
 from scipy.special import ndtr
 
@@ -70,9 +71,9 @@ def standardized_age_cdf(z, sigma):
 
 
 def load_data():
-    fit = pd.read_csv(ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv")
-    obs = pd.read_csv(ROOT / "results/04_model_predictions/lognormal_model_predictions.csv")
-    sites = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
+    fit = read_output(ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv")
+    obs = read_output(ROOT / "results/04_model_predictions/lognormal_model_predictions.csv")
+    sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
     assert len(fit) == len(obs) == len(sites) == 99
     for table in (fit, obs):
         for column in ("Latitude", "Longitude", "turnover", "fm"):
@@ -110,8 +111,8 @@ def alternative_model_curves(data, z_grid):
     )
     curves = {}
     for name, fit_file, pred_file, model_class, parameters in configurations:
-        fit = pd.read_csv(ROOT / "results/03_calibrate_models" / fit_file)
-        saved = pd.read_csv(ROOT / "results/04_model_predictions" / pred_file)
+        fit = read_output(ROOT / "results/03_calibrate_models" / fit_file)
+        saved = read_output(ROOT / "results/04_model_predictions" / pred_file)
         assert len(fit) == len(saved) == len(data)
         assert fit.params_valid.eq(True).all()
         for column in ("fm", "turnover"):

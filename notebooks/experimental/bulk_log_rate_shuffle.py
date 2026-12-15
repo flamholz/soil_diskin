@@ -21,6 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 from scipy.optimize import brentq
 from scipy.special import gammaln, roots_legendre
@@ -177,14 +178,14 @@ def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_f
     output = Path(output_dir)
     require_empty_output(output)
     figures = run_figure_dir(output, figure_dir, overwrite_figures)
-    sites = pd.read_csv(SITES)
+    sites = read_output(SITES)
     assert np.isfinite(sites[["turnover", "fm"]]).all().all()
     assert sites[["turnover", "fm"]].gt(0).all().all()
     if n_permutations < 1:
         raise ValueError("n_permutations must be positive")
     if pair_fit_cache is not None:
         pair_fit_cache = Path(pair_fit_cache)
-        pd.testing.assert_frame_equal(pd.read_csv(pair_fit_cache / "original_inputs.csv"), sites)
+        pd.testing.assert_frame_equal(read_output(pair_fit_cache / "original_inputs.csv"), sites)
     turnovers, t_index = np.unique(sites.turnover, return_inverse=True)
     targets, f_index = np.unique(sites.fm, return_inverse=True)
     rng = np.random.default_rng(seed)
@@ -224,7 +225,7 @@ def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_f
             print(f"{model}: fitting {len(turnovers)*len(targets)} distinct pairs", flush=True)
             cached_path = pair_fit_cache / f"{model}_pair_fits.csv" if pair_fit_cache is not None else None
             if cached_path is not None and cached_path.exists():
-                fits = pd.read_csv(cached_path)
+                fits = read_output(cached_path)
                 metadata[model+"_reused_pair_fits_sha256"] = hashlib.sha256(cached_path.read_bytes()).hexdigest()
                 fits.to_csv(output / f"{model}_pair_fits.csv", index=False)
                 print(f"{model}: reused completed pair fits from the interrupted run", flush=True)
@@ -253,12 +254,12 @@ def main(output_dir=OUTPUT, n_permutations=1000, seed=20261019, n_jobs=4, pair_f
             if model == "hockey_stick":
                 metadata["hockey_root_counts"] = {str(k): int(v) for k, v in fits.root_count.value_counts().items()}
                 metadata["hockey_alpha_range"] = [float(fits.alpha.min()), float(fits.alpha.max())]
-                saved = pd.read_csv(ROOT / "results/03_calibrate_models/weibull_model_optimization_results.csv")
+                saved = read_output(ROOT / "results/03_calibrate_models/weibull_model_optimization_results.csv")
                 old_mean, old_sd = hockey_stick_log_moments(saved.k, saved.alpha)
                 old_fm = [h_evaluator(r.k, r.alpha, r.modeled_tau) for r in saved.itertuples()]
                 metadata["hockey_saved_fm_max_difference_resolved_integral"] = float(np.max(np.abs(old_fm-saved.modeled_14C)))
             else:
-                saved = pd.read_csv(ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv")
+                saved = read_output(ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv")
                 old_mean, old_sd = saved.mu.to_numpy(), saved.sigma.to_numpy()
             mean_grid = fits.mean_log_k.to_numpy().reshape(len(turnovers), len(targets))
             sd_grid = fits.sd_log_k.to_numpy().reshape(len(turnovers), len(targets))

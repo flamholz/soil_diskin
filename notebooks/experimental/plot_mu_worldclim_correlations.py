@@ -14,6 +14,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.stats import pearsonr, spearmanr
 from statsmodels.stats.multitest import multipletests
 
@@ -52,7 +53,7 @@ def save_figure(fig, name):
 
 def main():
     columns = [column for column, _, _ in VARIABLES]
-    climate = pd.read_csv(ROOT / 'results/figS2_calcs.csv').rename(columns={
+    climate = read_output(ROOT / 'results/figS2_calcs.csv').rename(columns={
         'Latitude': 'latitude', 'Longitude': 'longitude',
     })[COORDS + columns].drop_duplicates()
     assert not climate.duplicated(COORDS).any(), 'Conflicting climate at one location.'
@@ -61,7 +62,7 @@ def main():
         path = ROOT / 'results/03_calibrate_models'
         if model == 'layered':
             path /= 'depth_resolved'
-        raw = pd.read_csv(path / '03b_lognormal_predictions_calcurve_python.csv').rename(
+        raw = read_output(path / '03b_lognormal_predictions_calcurve_python.csv').rename(
             columns={'Latitude': 'latitude', 'Longitude': 'longitude'})
         valid = (np.isfinite(raw[COORDS + ['mu', 'sigma']]).all(axis=1)
                  & raw.sigma.gt(0)

@@ -15,6 +15,7 @@ Run from the repository root: python -m notebooks.experimental.rmse_by_land_use
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from notebooks.fig3 import ROOT
 from notebooks.viz import color_palette
@@ -42,14 +43,14 @@ def load_pairs():
     land_use = site_land_use()
     bulk, layers = [], []
     for model in MODELS:
-        sites = pd.read_csv(PREDICTIONS/f'{model}_model_predictions.csv')
+        sites = read_output(PREDICTIONS/f'{model}_model_predictions.csv')
         sites[SITE_KEYS] = sites[SITE_KEYS].round(6)
         sites = sites.merge(land_use, on=SITE_KEYS, how='left', validate='one_to_one')
         if sites.land_use.isna().any():
             raise ValueError('Bulk site without a Balesdent land use')
         bulk.append(sites.assign(model=model, row=sites.index, unit=sites.index,
                                  observed=sites.total_fnew))
-        depth = pd.read_csv(PREDICTIONS/f'depth_resolved/{model}_model_predictions.csv')
+        depth = read_output(PREDICTIONS/f'depth_resolved/{model}_model_predictions.csv')
         if model == 'power_law' and not depth.alpha.eq(1).all():
             raise ValueError('Depth-resolved power law is not alpha = 1')
         layers.append(depth.assign(model=model, row=depth.index, unit=depth.profile_id,

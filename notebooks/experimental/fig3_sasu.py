@@ -24,6 +24,7 @@ import os
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import matplotlib.pyplot as plt
 from permetrics.regression import RegressionMetric
 from sklearn.metrics import root_mean_squared_error
@@ -32,25 +33,25 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.chdir(REPO_ROOT)
 from notebooks import viz  # noqa: E402
 
-all_sites = pd.read_csv("results/processed_balesdent_2018.csv")
+all_sites = read_output("results/processed_balesdent_2018.csv")
 plt.style.use("notebooks/style.mpl")
 pal = viz.color_palette()
 
 P = "results/04_model_predictions"
 E = "results/experimental"
 
-powerlaw = pd.read_csv(f"{P}/power_law_model_predictions.csv")
-lognormal = pd.read_csv(f"{P}/lognormal_model_predictions.csv")
-gamma = pd.read_csv(f"{P}/gamma_model_predictions.csv")
-JSBACH = pd.read_csv(f"{P}/JSBACH_fnew.csv", header=None, names=["prediction"])
-RCM = pd.read_csv(f"{P}/RCM.csv")
-CASACNP = pd.read_csv(f"{P}/CASACNP.csv", header=None, names=["prediction"])
-MIMICS = pd.read_csv(f"{P}/MIMICS.csv", header=None, names=["prediction"])
-CORPSE = pd.read_csv(f"{P}/CORPSE.csv", header=None, names=["prediction"])
+powerlaw = read_output(f"{P}/power_law_model_predictions.csv")
+lognormal = read_output(f"{P}/lognormal_model_predictions.csv")
+gamma = read_output(f"{P}/gamma_model_predictions.csv")
+JSBACH = read_output(f"{P}/JSBACH_fnew.csv", header=None, names=["prediction"])
+RCM = read_output(f"{P}/RCM.csv")
+CASACNP = read_output(f"{P}/CASACNP.csv", header=None, names=["prediction"])
+MIMICS = read_output(f"{P}/MIMICS.csv", header=None, names=["prediction"])
+CORPSE = read_output(f"{P}/CORPSE.csv", header=None, names=["prediction"])
 
 # CLM4.5: original (tracer-end normalization) and new (SASU steady state)
-CLM45_orig = pd.read_csv(f"{P}/CLM45_fnew.csv", header=None, names=["prediction"])
-CLM45_sasu = pd.read_csv(f"{E}/CLM45_sasu_fnew.csv", header=None, names=["prediction"])
+CLM45_orig = read_output(f"{P}/CLM45_fnew.csv", header=None, names=["prediction"])
+CLM45_sasu = read_output(f"{E}/CLM45_sasu_fnew.csv", header=None, names=["prediction"])
 
 SRC_COLORS = ["#C44E52", "#DD8452", "#8C6BB1"]
 

@@ -14,6 +14,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 
 from notebooks.fig3 import plot_panel
@@ -71,7 +72,7 @@ def splice_history(original, modern):
 
 def prepare_atmospheres(source, destination):
     destination.mkdir(parents=True, exist_ok=True)
-    original = pd.read_csv(ROOT / 'data/14C_atm.csv', header=0, names=['year', 'Delta_14C'])
+    original = read_output(ROOT / 'data/14C_atm.csv', header=0, names=['year', 'Delta_14C'])
     if source == 'hua_2022':
         values = load_hua(RAW / 'hua_2022_monthly.xls')
         curves = {region: values[f'hua_{region}_mean'] for region in REGIONS[source]}
@@ -180,8 +181,8 @@ def draw_results(tables, output):
 def fit_variant(source, output_dir, n_jobs):
     destination = output_dir / source
     destination.mkdir(parents=True, exist_ok=True)
-    tables = {name: pd.read_csv(path, dtype={'profile_id': str}) for name, path in INPUTS.items()}
-    bulk_observations = pd.read_csv(ROOT / 'results/processed_balesdent_2018.csv')
+    tables = {name: read_output(path, dtype={'profile_id': str}) for name, path in INPUTS.items()}
+    bulk_observations = read_output(ROOT / 'results/processed_balesdent_2018.csv')
     np.testing.assert_allclose(tables['bulk'][['Latitude', 'Longitude']], bulk_observations[['Latitude', 'Longitude']])
     for name, sites in tables.items():
         sites['source_row'] = np.arange(len(sites))
@@ -241,9 +242,9 @@ def fit_variant(source, output_dir, n_jobs):
 
 
 def plot_variants(output_dir):
-    tables = {'original': {name: pd.read_csv(path) for name, path in BASELINES.items()}}
+    tables = {'original': {name: read_output(path) for name, path in BASELINES.items()}}
     for source in REGIONS:
-        tables[source] = {name: pd.read_csv(output_dir / source / f'{name}_predictions.csv') for name in INPUTS}
+        tables[source] = {name: read_output(output_dir / source / f'{name}_predictions.csv') for name in INPUTS}
     for name, baseline in tables['original'].items():
         keys = ['Latitude', 'Longitude', 'Duration_labeling'] if name == 'bulk' else ['profile_id', 'z_top_cm', 'z_bottom_cm', 'Duration_labeling']
         for source in REGIONS:

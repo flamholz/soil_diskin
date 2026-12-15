@@ -3,7 +3,7 @@ import os
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import seaborn as sns
 import sys
 from pathlib import Path
@@ -17,7 +17,7 @@ if os.getcwd().endswith('notebooks'):
     os.chdir('..')
 
 #%% Load data and predictions
-all_sites = pd.read_csv('results/processed_balesdent_2018.csv')
+all_sites = read_output('results/processed_balesdent_2018.csv')
 
 plt.style.use('notebooks/style.mpl')
 pal = viz.color_palette()
@@ -30,10 +30,10 @@ prediction_files = {
     'Log-uniform rate': 'results/04_model_predictions/loguniform_rate_model_predictions.csv',
 }
 prediction_dfs = {
-    model_name: pd.read_csv(fname)
+    model_name: read_output(fname)
     for model_name, fname in prediction_files.items()
 }
-metric_dists = pd.read_csv('results/fig3_rate_models_calcs.csv')
+metric_dists = read_output('results/fig3_rate_models_calcs.csv')
 
 
 def plot_model_predictions(ax, predictions, model_name, color, pred_err=None):

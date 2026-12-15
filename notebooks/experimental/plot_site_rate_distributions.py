@@ -27,6 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.integrate import quad
 from scipy.special import exp1, gamma as gamma_function
 from scipy.stats import expon, gamma, levy_stable, lognorm, norm
@@ -41,7 +42,7 @@ FILES = {
 BASIC_MODELS = tuple(FILES)
 GENERAL_POWERLAWS = {
     "powerlaw_alpha_exp_minus_gamma": "general_powerlaw_model_optimization_results.csv",
-    "powerlaw_alpha_half_exp_minus_gamma": "general_powerlaw_model_optimization_results_beta_half.csv",
+    "powerlaw_alpha_half_exp_minus_gamma": "general_powerlaw_model_optimization_results_alpha_half.csv",
 }
 FILES.update(GENERAL_POWERLAWS)
 
@@ -53,13 +54,13 @@ def main():
                         help="Plot density per log10(k), including the ln(10)*k Jacobian")
     parser.add_argument("--log-y", action="store_true", help="Use a logarithmic y-axis")
     args = parser.parse_args()
-    sites = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
+    sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
     if not 0 <= args.site_row < len(sites):
         parser.error(f"site-row must be between 0 and {len(sites) - 1}")
     site = sites.iloc[args.site_row]
     fits = {}
     for model, filename in FILES.items():
-        table = pd.read_csv(ROOT / "results/03_calibrate_models" / filename)
+        table = read_output(ROOT / "results/03_calibrate_models" / filename)
         assert len(table) == len(sites), f"Unmatched rows for {model}"
         for column in ("fm", "turnover", "Latitude", "Longitude"):
             if column in table:

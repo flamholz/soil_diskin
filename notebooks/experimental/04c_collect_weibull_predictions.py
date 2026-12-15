@@ -16,12 +16,12 @@ Run from the repository root:
     .venv/bin/python notebooks/experimental/04c_collect_weibull_predictions.py
 """
 
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from notebooks.experimental.continuum_models_experimental import WeibullDisKin
 
 # Load the site data
-site_data = pd.read_csv('results/processed_balesdent_2018.csv')
+site_data = read_output('results/processed_balesdent_2018.csv')
 
 
 def generate_predictions(model_class, params_df, param_names):
@@ -50,7 +50,7 @@ def generate_predictions(model_class, params_df, param_names):
 
 #%% Weibull / hockey-stick model
 fname = 'weibull_model_optimization_results.csv'
-weibull_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+weibull_params = read_output(f'results/03_calibrate_models/{fname}')
 
 result = generate_predictions(WeibullDisKin, weibull_params, ['k', 'alpha'])
 

@@ -32,6 +32,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from joblib import Parallel, delayed
 import seaborn as sns
 
@@ -175,7 +176,7 @@ def plot_observed_range(result, reference):
 
 def main(input=INPUT, n_jobs=-1):
     input = Path(input)
-    result = calibrate(pd.read_csv(input), n_jobs)
+    result = calibrate(read_output(input), n_jobs)
     # Build names directly; with_suffix would cut stems that contain dots, e.g. cv0.05.
     csv = input.with_name(f'{input.stem}_calibration.csv')
     figures = figure_dir_for(input.parent)
@@ -189,7 +190,7 @@ def main(input=INPUT, n_jobs=-1):
     # Also plot the calibrated sigma vs. mu for simulated sites whose true mu and sigma lie within
     # the ranges calibrated for the Balesdent sites (03b), which are shown in grey.
     # This is a more direct comparison to the real calibration, which was done on those sites.
-    reference = pd.read_csv(CALIBRATION)
+    reference = read_output(CALIBRATION)
     reference = reference[reference.calibration_status.eq('calibrated')]
     png_range = figures/f'{input.stem}_calibration_observed_range.png'
     fig = plot_observed_range(result, reference)

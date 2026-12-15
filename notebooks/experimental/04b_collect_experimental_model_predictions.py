@@ -1,5 +1,6 @@
 #%%
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from soil_diskin.continuum_models_experimental import GaussianDisKin, LogUniformRateDisKin
 
@@ -9,7 +10,7 @@ Collects predictions for the experimental rate-distribution continuum models
 """
 
 # Load the site data
-site_data = pd.read_csv('results/processed_balesdent_2018.csv')
+site_data = read_output('results/processed_balesdent_2018.csv')
 
 
 def generate_predictions(model_class, params_df, param_names):
@@ -76,7 +77,7 @@ def generate_predictions(model_class, params_df, param_names):
 
 # load the Gaussian rate parameters
 fname = 'gaussian_rate_model_optimization_results.csv'
-gaussian_rate_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+gaussian_rate_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating Gaussian rate model predictions...")
 result = generate_predictions(GaussianDisKin, gaussian_rate_params, ['mu', 'sigma'])
@@ -86,7 +87,7 @@ result.to_csv('results/04_model_predictions/gaussian_rate_model_predictions.csv'
 
 # load the log-uniform rate parameters
 fname = 'loguniform_rate_model_optimization_results.csv'
-loguniform_rate_params = pd.read_csv(f'results/03_calibrate_models/{fname}')
+loguniform_rate_params = read_output(f'results/03_calibrate_models/{fname}')
 
 print("Generating log-uniform rate model predictions...")
 result = generate_predictions(LogUniformRateDisKin, loguniform_rate_params, ['k_min', 'k_max'])

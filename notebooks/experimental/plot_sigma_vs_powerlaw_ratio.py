@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 ROOT = Path(__file__).resolve().parents[2]
 FITS = ROOT / "results/03_calibrate_models"
@@ -19,9 +19,9 @@ STEM = ROOT / "figures/experimental/sigma_vs_powerlaw_ratio_99_sites"
 
 
 def main():
-    sites = pd.read_csv(ROOT / "results/all_sites_14C_turnover.csv")
-    lognormal = pd.read_csv(FITS / "03b_lognormal_predictions_calcurve_python.csv")
-    powerlaw = pd.read_csv(FITS / "powerlaw_model_optimization_results.csv")
+    sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
+    lognormal = read_output(FITS / "03b_lognormal_predictions_calcurve_python.csv")
+    powerlaw = read_output(FITS / "powerlaw_model_optimization_results.csv")
     assert len(sites) == len(lognormal) == len(powerlaw) == 99
     # The power-law file has no site ID; its calibration preserves input order.
     for fits in (lognormal, powerlaw):

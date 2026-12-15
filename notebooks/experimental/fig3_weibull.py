@@ -17,6 +17,7 @@ Run from the notebooks/ directory so the local `viz` module imports:
 import os
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 import matplotlib.pyplot as plt
 from permetrics.regression import RegressionMetric
 from sklearn.metrics import root_mean_squared_error
@@ -29,18 +30,18 @@ if os.getcwd().endswith("experimental"):
 elif os.getcwd().endswith("notebooks"):
     os.chdir("..")
 
-all_sites = pd.read_csv("results/processed_balesdent_2018.csv")
+all_sites = read_output("results/processed_balesdent_2018.csv")
 plt.style.use("notebooks/style.mpl")
 pal = viz.color_palette()
 
 P = "results/04_model_predictions"
-powerlaw = pd.read_csv(f"{P}/power_law_model_predictions.csv")
-lognormal = pd.read_csv(f"{P}/lognormal_model_predictions.csv")
-gamma = pd.read_csv(f"{P}/gamma_model_predictions.csv")
-weibull = pd.read_csv(f"{P}/weibull_model_predictions.csv")
-CLM45 = pd.read_csv(f"{P}/CLM45_fnew.csv", header=None, names=["prediction"])
-JSBACH = pd.read_csv(f"{P}/JSBACH_fnew.csv", header=None, names=["prediction"])
-RCM = pd.read_csv(f"{P}/RCM.csv")
+powerlaw = read_output(f"{P}/power_law_model_predictions.csv")
+lognormal = read_output(f"{P}/lognormal_model_predictions.csv")
+gamma = read_output(f"{P}/gamma_model_predictions.csv")
+weibull = read_output(f"{P}/weibull_model_predictions.csv")
+CLM45 = read_output(f"{P}/CLM45_fnew.csv", header=None, names=["prediction"])
+JSBACH = read_output(f"{P}/JSBACH_fnew.csv", header=None, names=["prediction"])
+RCM = read_output(f"{P}/RCM.csv")
 
 # the hockey-stick model gets a distinct accent colour
 WEIBULL_COLOR = "#C44E52"

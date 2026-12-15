@@ -29,6 +29,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.special import gammaincc, gammaln
 from scipy.stats import linregress
 
@@ -54,7 +55,7 @@ MODELS = [
 ]
 GENERAL_POWERLAWS = {
     "powerlaw_alpha_exp_gamma": ("general_powerlaw_model_optimization_results.csv", np.exp(-GAMMA)),
-    "powerlaw_alpha_exp_gamma_half": ("general_powerlaw_model_optimization_results_beta_half.csv", np.exp(-GAMMA)/2),
+    "powerlaw_alpha_exp_gamma_half": ("general_powerlaw_model_optimization_results_alpha_half.csv", np.exp(-GAMMA)/2),
 }
 
 
@@ -62,7 +63,7 @@ def load_general_powerlaws(sites):
     """Align both saved generalized power-law fits with the same 99 input rows."""
     tables = []
     for name, (filename, exponent) in GENERAL_POWERLAWS.items():
-        fits = pd.read_csv(ROOT / "results/03_calibrate_models" / filename)
+        fits = read_output(ROOT / "results/03_calibrate_models" / filename)
         assert len(fits) == len(sites) == 99
         assert fits.params_valid.eq(True).all() and fits.fit_success.eq(True).all()
         np.testing.assert_allclose(fits[["fm", "turnover"]],
@@ -137,7 +138,7 @@ def continuum_predictions(data, atmosphere):
 
 def century_predictions(sites, atmosphere):
     """Compute steady-state ages/Fm and verify existing CLM4.5 predictions."""
-    inputs = pd.read_csv(ROOT / "results/processed_balesdent_2018.csv")
+    inputs = read_output(ROOT / "results/processed_balesdent_2018.csv")
     np.testing.assert_allclose(inputs[["Latitude", "Longitude"]],
                                sites[["Latitude", "Longitude"]], rtol=1e-12)
     config, global_data = build_config_and_data()

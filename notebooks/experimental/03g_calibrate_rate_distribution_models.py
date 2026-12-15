@@ -3,6 +3,7 @@ from os import makedirs, path
 
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 
 from scipy.integrate import IntegrationWarning
 from scipy.optimize import least_squares, minimize_scalar
@@ -509,7 +510,7 @@ def run_model_calibration(merged_site_data, model_config, backfilled_sites):
 def main():
     """Run both rate-distribution calibrations."""
     makedirs(OUTPUT_DIR, exist_ok=True)
-    merged_site_data = pd.read_csv(DATA_PATH)
+    merged_site_data = read_output(DATA_PATH)
     backfilled_sites = merged_site_data[
         merged_site_data['turnover_q05'].notna()
         & merged_site_data['turnover_q95'].notna()

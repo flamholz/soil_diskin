@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
+from soil_diskin.experimental.pipeline_tables import read_output
 from scipy.stats import linregress, spearmanr
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -149,7 +150,7 @@ def plot_binned(data):
 
 
 def main(binned=False, correlation_only=False):
-    table = pd.read_csv(SOURCE)
+    table = read_output(SOURCE)
     columns = ['mu', 'sigma', 'z_top_cm', 'z_bottom_cm']
     valid = (np.isfinite(table[columns]).all(axis=1)
              & table.calibration_status.isin(['calibrated', 'approximate_fit'])
