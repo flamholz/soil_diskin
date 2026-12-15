@@ -17,7 +17,7 @@ from notebooks.experimental import depth_powerlaw_alpha_rmse as depth
 
 
 def main():
-    bulk_sites = read_output(bulk.calibration.DATA_PATH)
+    bulk_sites = read_output(bulk.DATA_PATH)
     observations = read_output(bulk.ROOT / "results/processed_balesdent_2018.csv")
     keys = ["Latitude", "Longitude", "Ctotal_0-100estim"]
     np.testing.assert_allclose(bulk_sites[keys], observations[keys])
