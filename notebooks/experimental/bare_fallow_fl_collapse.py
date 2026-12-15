@@ -57,6 +57,7 @@ from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
     GRID, INK, POWERLAW_FM, TABLE, save)
 from soil_diskin.continuum_models import PowerLawDisKin  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 FIGURE = ROOT / 'figures/experimental/bare_fallow_fl_collapse'
@@ -95,7 +96,7 @@ def tau(years, t_min, t_max):
 
 def sources_of_t_and_fm(fit_model='powerlaw'):
     """Per source, a frame indexed by series name with turnover_years, fm and a note of what was used."""
-    fits = pd.read_csv(TABLE).query("model == @fit_model").set_index('name')
+    fits = read_output(TABLE).query("model == @fit_model").set_index('name')
     est = estimates()
     product = est[~est.estimate.str.startswith('site')].pivot(index='name', columns='quantity', values='value')
     site = est[est.estimate.str.startswith('site')].pivot(index='name', columns='quantity', values='value')

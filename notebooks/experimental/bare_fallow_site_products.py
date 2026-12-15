@@ -49,6 +49,7 @@ from notebooks.experimental.bare_fallow_log_time import DATA, fujisaki_table, lo
 from soil_diskin import soilgrids_utils  # noqa: E402
 
 from soil_diskin.experimental import site_inputs as prepare  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 SOILGRIDS_LAYERS = {'0-5cm': (0, 5), '5-15cm': (5, 15), '15-30cm': (15, 30),
@@ -119,10 +120,10 @@ def product_table():
 def site_input_table():
     """Stock / measured carbon input for cropped treatments without organic amendments."""
     series = pd.DataFrame(load_series())
-    treatments = pd.read_csv(DATA / 'treatments_info.csv')
+    treatments = read_output(DATA / 'treatments_info.csv')
     cropped = treatments[treatments.site_name.isin(series.site_name)
                          & (treatments.bare_fallow == 'no') & (treatments.eom == 'no')]
-    crops = pd.read_csv(DATA / 'c_inputs_crop.csv', low_memory=False)
+    crops = read_output(DATA / 'c_inputs_crop.csv', low_memory=False)
     crops['year'] = crops.harvest_date.astype(str).str[:4].astype(int)
     soc = fujisaki_table('soc.csv')
     rows = []

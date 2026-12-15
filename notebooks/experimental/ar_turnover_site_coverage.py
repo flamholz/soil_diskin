@@ -15,6 +15,7 @@ from notebooks.experimental.scaled_fl_radiocarbon import fl_predictions
 from notebooks.experimental.scaled_lognormal_radiocarbon import ln_predictions
 from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.radiocarbon_utils import load_atm14c
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 def site_layer_index(data):
@@ -51,7 +52,7 @@ def complete_site_scores(predicted, residual_sq, baseline_sq, site_index):
 def main():
     from notebooks.experimental.ar_turnover_scaling import FACTORS, OUTPUT
 
-    records = pd.read_csv(SOURCE)
+    records = read_output(SOURCE)
     data, fl, ln = aligned_fits(records.loc[records.npp_multiplier.eq(1)], "depth_resolved")
     site_index = site_layer_index(data)
     atm = load_atm14c(ROOT / "data/14C_atm_annot.csv")
@@ -70,7 +71,7 @@ def main():
 
     keys = ["model", "c_T", "c_Ar"]
     grid = pd.concat(rows, ignore_index=True).sort_values(keys)
-    reference = pd.read_csv(OUTPUT / "surface.csv").query("cohort == 'depth_resolved'").sort_values(keys)
+    reference = read_output(OUTPUT / "surface.csv").query("cohort == 'depth_resolved'").sort_values(keys)
     np.testing.assert_array_equal(grid.model, reference.model)
     np.testing.assert_allclose(grid[keys[1:]], reference[keys[1:]], rtol=1e-14)
     np.testing.assert_array_equal(grid.n_failed_layers, reference.n_records - reference.n_matched)

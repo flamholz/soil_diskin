@@ -49,6 +49,7 @@ from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation as fit_fl  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 fit_lognormal = import_module('soil_diskin.experimental.lognormal').fit_observation
 MODELS = {'powerlaw': 'FL', 'lognormal': 'Lognormal'}
@@ -103,7 +104,7 @@ def predicted_interval(series, model, fallow):
 
 
 def compare(all_series):
-    fits = pd.read_csv(TABLE).set_index(['model', 'name'], verify_integrity=True)
+    fits = read_output(TABLE).set_index(['model', 'name'], verify_integrity=True)
     inputs = sources_of_t_and_fm()
     evaluator = cached_radiocarbon(ATMOSPHERE)
     rows = []

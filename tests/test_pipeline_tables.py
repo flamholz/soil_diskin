@@ -53,3 +53,13 @@ def test_experiment_table_with_old_names_is_read_unchanged(tmp_path):
     path = tmp_path / 'fits.csv'
     pd.DataFrame({'turnover': [10.], 'fm': [.9]}).to_csv(path, index=False)
     pd.testing.assert_frame_equal(read_output(path), pd.read_csv(path))
+
+
+def test_experiments_read_tables_only_through_the_reader():
+    """A direct read_csv in an experiment misses main's renames when its path is an imported
+    constant (depth_powerlaw_alpha_rmse read LAYERS from notebooks.depth_resolved_powerlaw),
+    so no experiment calls pandas' reader itself."""
+    import re
+    direct = {path.name: n for path in sorted((ROOT / 'notebooks/experimental').glob('*.py'))
+              if (n := len(re.findall(r'\b(?:pd|pandas)\.read_csv\(', path.read_text())))}
+    assert direct == {}

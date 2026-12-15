@@ -27,6 +27,7 @@ from notebooks.experimental.plot_fnew_rank_comparison import save_fnew_compariso
 from notebooks.experimental.kinetics_plot import ROOT
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from soil_diskin.continuum_models import PowerLawDisKin
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 SOURCE = ROOT / "figures/experimental/npp_scaling_sensitivity/records.csv"
@@ -149,7 +150,7 @@ def main(output=OUTPUT, n_draws=20_000, seed=20261122):
     if n_draws < 1:
         raise ValueError("At least one permutation is required")
     output.mkdir(parents=True, exist_ok=True)
-    records = pd.read_csv(SOURCE)
+    records = read_output(SOURCE)
     baseline = records.loc[records.npp_multiplier.eq(1)]
     rng = np.random.default_rng(seed)
     summaries, draws = [], []
@@ -194,8 +195,8 @@ def main(output=OUTPUT, n_draws=20_000, seed=20261122):
     save_all_comparisons(cases, output / "comparison_six_panel.png")
     save_normalized_time_comparison(cases, output / "comparison_normalized_time.png")
     save_stats_table(summary, output / "comparison_stats.png")
-    save_fnew_comparison(pd.read_csv(output / "example_layers.csv"),
-                         pd.read_csv(output / "example_layers_within_profile.csv"),
+    save_fnew_comparison(read_output(output / "example_layers.csv"),
+                         read_output(output / "example_layers_within_profile.csv"),
                          output / "comparison_observed_fnew.png")
     print(summary[["cohort", "shuffle", "metric", "matched", "null_median", "permutation_p"]]
           .to_string(index=False))

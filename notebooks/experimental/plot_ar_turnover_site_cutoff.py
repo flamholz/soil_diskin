@@ -4,7 +4,6 @@ Run .venv/bin/python -m notebooks.experimental.plot_ar_turnover_site_cutoff
 after running notebooks.experimental.ar_turnover_site_coverage.
 """
 import numpy as np
-import pandas as pd
 from matplotlib import patheffects
 from matplotlib.colors import Normalize
 from matplotlib.figure import Figure
@@ -12,10 +11,11 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from notebooks.experimental.ar_turnover_scaling import MODEL_LABEL, OUTPUT
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 def main():
-    grid = pd.read_csv(OUTPUT / "site_coverage_grid.csv")
+    grid = read_output(OUTPUT / "site_coverage_grid.csv")
     n_sites = grid.n_sites.unique().item()
     max_failed = int(n_sites * 5 // 100)
     allowed = grid.n_failed_sites.le(max_failed)

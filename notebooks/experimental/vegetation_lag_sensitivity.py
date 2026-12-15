@@ -29,6 +29,7 @@ from notebooks.experimental.kinetics_plot import ROOT, kinetics_observations
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from notebooks.experimental.plot_powerlaw_exact_scaling import exact_coordinates
 from soil_diskin.utils import file_digest
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 OUTPUT = ROOT / "figures/experimental/vegetation_lag_sensitivity"
@@ -97,7 +98,7 @@ def equivalent_soil_time(cdf, duration, predicted):
 def load_baseline(cohort, model):
     prefix = "lognormal" if model == "lognormal" else "powerlaw_alpha1"
     path = ROOT / "figures/experimental" / f"{prefix}_kinetics_{cohort}.csv"
-    data = pd.read_csv(path, dtype={"profile_id": str})
+    data = read_output(path, dtype={"profile_id": str})
     source = kinetics_observations(cohort == "depth_resolved").reset_index(drop=True)
     if cohort == "depth_resolved":
         source = source.set_index("source_excel_row").loc[data.source_excel_row]

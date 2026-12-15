@@ -35,6 +35,7 @@ from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.experimental.radiocarbon import decayed_atmospheric_peak, scaled_fraction_modern
 from soil_diskin.radiocarbon_utils import load_atm14c
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 OUTPUT = ROOT / "figures/experimental/ar_turnover_scaling"
@@ -222,7 +223,7 @@ def main(output: Path = OUTPUT, *, positive_ages_only=False, bomb_reference=None
             reference_fm, peak_turnover = single_pool_radiocarbon_peak(atmosphere)
         else:
             reference_fm = decayed_atmospheric_peak(atmosphere)
-    records = pd.read_csv(SOURCE)
+    records = read_output(SOURCE)
     baseline = records.loc[records.npp_multiplier.eq(1)]
     surface = pd.concat([score_model(model, baseline, FACTORS, atmosphere, positive_ages_only=positive_ages_only,
                                      reference_fm=reference_fm)

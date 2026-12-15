@@ -48,6 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
@@ -137,13 +138,13 @@ def main(argv=None):
     parser.add_argument('--inert', action='store_true', help='lognormal and lognormal + inert instead of the power law')
     inert = parser.parse_args(argv).inert
     SHOWN = ['lognormal', 'lognormal + inert'] if inert else ['lognormal', 'powerlaw']
-    fits = pd.read_csv(RESULTS / 'bare_fallow_rate_fits.csv')
+    fits = read_output(RESULTS / 'bare_fallow_rate_fits.csv')
     if inert:
         fits = pd.concat([fits[fits.model == 'lognormal'],
-                          pd.read_csv(RESULTS / 'bare_fallow_lognormal_inert_fits.csv')], ignore_index=True)
-    products = pd.read_csv(RESULTS / 'bare_fallow_site_products.csv').set_index('name')
-    inputs = pd.read_csv(RESULTS / 'bare_fallow_site_inputs.csv')
-    literature = pd.read_csv(LITERATURE)
+                          read_output(RESULTS / 'bare_fallow_lognormal_inert_fits.csv')], ignore_index=True)
+    products = read_output(RESULTS / 'bare_fallow_site_products.csv').set_index('name')
+    inputs = read_output(RESULTS / 'bare_fallow_site_inputs.csv')
+    literature = read_output(LITERATURE)
     literature = literature[literature.use_in_scatter]
     lognormal = fits[fits.model == 'lognormal'].set_index('name')
 
@@ -155,7 +156,7 @@ def main(argv=None):
     left.annotate('1:1', (150, 150), xytext=(-4, 6), textcoords='offset points', fontsize=8.5,
                   color=MUTED, ha='right')
     draw(left, products.layer_turnover_years, fits, 'turnover_years')
-    grassland = pd.read_csv(RESULTS / 'bare_fallow_grassland_inputs.csv')
+    grassland = read_output(RESULTS / 'bare_fallow_grassland_inputs.csv')
     measured_inputs = pd.concat([
         inputs.assign(value=inputs.turnover_years, figure_note='cropped plots'),
         grassland.assign(value=grassland.turnover_prefallow_years, figure_note='grassland inputs'),

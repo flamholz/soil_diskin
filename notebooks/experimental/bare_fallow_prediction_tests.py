@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_prediction_scatter import LITERATURE, RESULTS, site_estimates  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 Z = 1.96
 AMS_PRECISION = .003  # fraction modern, Ludwig et al. 2007
@@ -44,10 +45,10 @@ PARK_GRASS_SE = .021
 
 def estimates():
     """Rows of (name, quantity, kind, value, low, high), low/high a 95% interval or the value itself."""
-    products = pd.read_csv(RESULTS / 'bare_fallow_site_products.csv').set_index('name')
-    inputs = pd.read_csv(RESULTS / 'bare_fallow_site_inputs.csv')
-    grassland = pd.read_csv(RESULTS / 'bare_fallow_grassland_inputs.csv')
-    literature = pd.read_csv(LITERATURE)
+    products = read_output(RESULTS / 'bare_fallow_site_products.csv').set_index('name')
+    inputs = read_output(RESULTS / 'bare_fallow_site_inputs.csv')
+    grassland = read_output(RESULTS / 'bare_fallow_grassland_inputs.csv')
+    literature = read_output(LITERATURE)
     used = literature[literature.use_in_scatter]
     rows = []
     for name, row in products.iterrows():
@@ -90,8 +91,8 @@ def z_score(prediction, low, high, open_low, open_high, value, value_low, value_
 
 
 def main():
-    fits = pd.concat([pd.read_csv(RESULTS / 'bare_fallow_rate_fits.csv').query("model == 'lognormal'"),
-                      pd.read_csv(RESULTS / 'bare_fallow_lognormal_inert_fits.csv')], ignore_index=True)
+    fits = pd.concat([read_output(RESULTS / 'bare_fallow_rate_fits.csv').query("model == 'lognormal'"),
+                      read_output(RESULTS / 'bare_fallow_lognormal_inert_fits.csv')], ignore_index=True)
     fits['open_ends'] = fits.open_ends.fillna('')
     rows = []
     for estimate in estimates().itertuples():

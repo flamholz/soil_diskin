@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 FIGURES = Path(__file__).resolve().parents[2] / "figures/experimental"
@@ -20,9 +21,9 @@ def coefficients(values):
 
 
 def main():
-    data = pd.read_csv(FIGURES / "lognormal_kinetics_depth_resolved.csv").set_index(
+    data = read_output(FIGURES / "lognormal_kinetics_depth_resolved.csv").set_index(
         "source_excel_row", verify_integrity=True)
-    powerlaw = pd.read_csv(FIGURES / "powerlaw_alpha1_kinetics_depth_resolved.csv").set_index(
+    powerlaw = read_output(FIGURES / "powerlaw_alpha1_kinetics_depth_resolved.csv").set_index(
         "source_excel_row", verify_integrity=True)
     pd.testing.assert_index_equal(data.index.sort_values(), powerlaw.index.sort_values())
     powerlaw = powerlaw.loc[data.index]

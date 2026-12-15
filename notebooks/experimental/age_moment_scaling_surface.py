@@ -23,6 +23,7 @@ from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
 from notebooks.experimental.kinetics_plot import ROOT
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from soil_diskin.continuum_models import PowerLawDisKin
+from soil_diskin.experimental.pipeline_tables import read_output
 
 OUTPUT = ROOT / "figures/experimental/age_moment_scaling"
 LOG_FACTORS = np.linspace(-1., 1., 81)
@@ -148,7 +149,7 @@ def plot(surfaces, summaries):
 
 
 def main():
-    records = pd.read_csv(SOURCE)
+    records = read_output(SOURCE)
     baseline = records.loc[records.npp_multiplier.eq(1)]
     surfaces, summaries = [], []
     for cohort in ("bulk", "depth_resolved"):

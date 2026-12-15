@@ -20,7 +20,6 @@ import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from scipy.optimize import brentq, least_squares
 from scipy.stats import norm
 
@@ -30,6 +29,7 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, save  # noqa: E402
 from notebooks.experimental.rothamsted_site_calibration import atmosphere_at, fallow_data  # noqa: E402
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 FM_SITE = .977
@@ -42,8 +42,8 @@ def main():
     radiocarbon = np.array([1 / tau * inner_integral(atmosphere, 1 / tau + 1 / C14_MEAN_LIFE) for tau in TAU])
     data = fallow_data()
 
-    fits = pd.read_csv(RESULTS / 'bare_fallow_rate_fits.csv').set_index(['name', 'model'])
-    site = pd.read_csv(RESULTS / 'rothamsted_site_calibration_summary.csv')
+    fits = read_output(RESULTS / 'bare_fallow_rate_fits.csv').set_index(['name', 'model'])
+    site = read_output(RESULTS / 'rothamsted_site_calibration_summary.csv')
     site = site[(site.scenario == 'coal-corrected') & (site.model == 'lognormal')].set_index('parameter').central
     # Resident ln tau of a lognormal input-rate distribution is Normal(sigma^2 - mu, sigma).
     lognormals = {'site': (site['mu'], site['sigma']),

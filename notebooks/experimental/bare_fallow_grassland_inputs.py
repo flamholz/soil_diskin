@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_log_time import DATA, fujisaki_table, load_series  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
 OUTPUT = ROOT / 'results/experimental/bare_fallow_grassland_inputs.csv'
@@ -50,9 +51,9 @@ PREFALLOW_STOCK_DEPTH_CM = {'rothamsted_ltbf': 30.7}
 
 
 def main():
-    allometry = pd.read_csv(DATA / 'crop_allom.csv')
+    allometry = read_output(DATA / 'crop_allom.csv')
     ley = allometry[(allometry.crop_name == 'grass ley') & (allometry.crop_type == 'main crop')].iloc[0]
-    literature = pd.read_csv(LITERATURE)
+    literature = read_output(LITERATURE)
     yields = literature[literature.quantity == 'herbage_yield_t_dm_ha']
     soc = fujisaki_table('soc.csv').set_index(['site_name', 'treatment']).sort_index()
 

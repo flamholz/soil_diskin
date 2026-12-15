@@ -12,8 +12,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from matplotlib.ticker import MultipleLocator
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +25,7 @@ def main(full_match=False):
     output = OUTPUT
     xlim = (.05, 1.30)
     if full_match:
-        joint = pd.read_csv(SCORES / "full_match.csv").sort_values("alpha")
+        joint = read_output(SCORES / "full_match.csv").sort_values("alpha")
         for cohort in ("bulk", "depth"):
             if joint.empty or not joint[f"{cohort}_n_exact"].eq(joint[f"{cohort}_n"]).all():
                 raise ValueError(f"Expected complete calibration for {cohort} at every exponent")
@@ -43,7 +43,7 @@ def main(full_match=False):
             metrics = {f"{name}_{key}": key for key in ("rmse", "n", "n_exact")}
             df = joint.rename(columns=metrics)
         else:
-            df = pd.read_csv(SCORES / f"{name}.csv").sort_values("alpha")
+            df = read_output(SCORES / f"{name}.csv").sort_values("alpha")
         if (df.empty or df.n.nunique() != 1 or df.n.iloc[0] <= 0
                 or not np.isfinite(df[["alpha", "rmse", "n_exact"]]).all().all()
                 or not df.n_exact.between(0, df.n).all()):

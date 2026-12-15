@@ -20,8 +20,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 from scipy.stats import linregress
+from soil_diskin.experimental.pipeline_tables import read_output
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / 'data/fujisaki2026'
@@ -49,7 +49,7 @@ PRIOR_LABEL = {'grassland': 'grass', 'arable': 'arable'}
 
 @cache
 def _read_fujisaki_table(name):
-    return pd.read_csv(DATA / name)
+    return read_output(DATA / name)
 
 
 def fujisaki_table(name):

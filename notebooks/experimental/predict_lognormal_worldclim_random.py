@@ -17,6 +17,7 @@ from sklearn.metrics.pairwise import haversine_distances
 from sklearn.model_selection import GridSearchCV, KFold
 
 
+from soil_diskin.experimental.pipeline_tables import read_output
 from notebooks.experimental.predict_lognormal_worldclim import (  # noqa: E402
     COORDS, METHODS, OUTPUT as PREVIOUS, REPEATS, ROOT, SEED, TARGETS,
     VARIABLES, evaluate_fold, model_specs,
@@ -27,7 +28,7 @@ OUTPUT = ROOT / 'results/worldclim_prediction_random'
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    data = pd.read_csv(PREVIOUS / 'site_data.csv').set_index('site_id')
+    data = read_output(PREVIOUS / 'site_data.csv').set_index('site_id')
     assert np.array_equal(data.index, np.arange(len(data)))
     columns = [column for column, _, _ in VARIABLES]
     X = data[columns].to_numpy()
@@ -109,7 +110,7 @@ def main():
     training = pd.DataFrame(training)
     training.to_csv(OUTPUT / 'training_scores.csv', index=False)
     pd.DataFrame(fitted_predictions).to_csv(OUTPUT / 'training_predictions.csv', index=False)
-    combined = pd.concat([pd.read_csv(PREVIOUS / 'summary.csv'), summary], ignore_index=True)
+    combined = pd.concat([read_output(PREVIOUS / 'summary.csv'), summary], ignore_index=True)
     combined.to_csv(OUTPUT / 'comparison.csv', index=False)
     print('RANDOM CV\n' + summary.to_string(index=False), flush=True)
     print('TRAINING FIT\n' + training.to_string(index=False), flush=True)

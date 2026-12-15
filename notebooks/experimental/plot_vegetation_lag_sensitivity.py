@@ -11,7 +11,6 @@ from pathlib import Path
 
 import matplotlib as mpl
 import numpy as np
-import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -20,6 +19,7 @@ from scipy.special import exp1, ndtr
 
 from notebooks.experimental.kinetics_plot import KINETICS_STYLE
 from notebooks.experimental.plot_raw_fnew_ols import PALETTE, ROOT
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 DIRECTORY = ROOT / "figures/experimental/vegetation_lag_sensitivity"
@@ -172,8 +172,8 @@ def draw_predictions(records, metrics):
 
 def main(directory=DIRECTORY):
     directory = Path(directory)
-    records = pd.read_csv(directory / "records.csv")
-    metrics = pd.read_csv(directory / "metrics.csv")
+    records = read_output(directory / "records.csv")
+    metrics = read_output(directory / "metrics.csv")
     validate_records(records)
     with mpl.rc_context(KINETICS_STYLE):
         for model, _ in MODELS:

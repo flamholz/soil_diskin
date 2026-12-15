@@ -18,6 +18,7 @@ from matplotlib.ticker import MultipleLocator
 
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
 from notebooks.experimental.kinetics_plot import ROOT
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 OUTPUT = ROOT / "figures/experimental/binned_kinetics_rmse"
@@ -123,7 +124,7 @@ def draw(data, bins, title):
 
 
 def main():
-    baseline = pd.read_csv(SOURCE).query("npp_multiplier == 1")
+    baseline = read_output(SOURCE).query("npp_multiplier == 1")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     tables = []
     for cohort in ("depth_resolved", "bulk"):

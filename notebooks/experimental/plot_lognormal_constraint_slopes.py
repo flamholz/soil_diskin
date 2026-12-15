@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 SOURCE = ROOT / "results/experimental/bulk_log_rate_shuffle_completed/original_refits.csv"
 STEM = ROOT / "figures/experimental/lognormal_constraint_slopes"
@@ -36,7 +37,7 @@ STYLES = {"turnover": "-", "observed": "-", "predicted": "--",
 
 
 def calculate():
-    data = pd.read_csv(SOURCE).query("model == 'lognormal'").copy()
+    data = read_output(SOURCE).query("model == 'lognormal'").copy()
     regression = linregress(data.sd_log_k, data.mean_log_k)
     log_t = np.log(data.turnover.to_numpy())
     t0, f0 = float(np.exp(log_t.mean())), float(data.fm.mean())

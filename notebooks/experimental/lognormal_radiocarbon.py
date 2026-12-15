@@ -9,9 +9,9 @@ where I(k) = integral over a from 0 to inf of atm14C(a) * exp(-(1/8267 + k) a) d
 is computed analytically because atm14C is piecewise constant.
 """
 import numpy as np
-import pandas as pd
 from math import sqrt, log, exp
 from scipy.integrate import quad
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 C14_MEAN_LIFE = 8267.0  # years
@@ -37,7 +37,7 @@ def load_atm14c(path: str = "data/14C_atm_annot.csv") -> AtmC14:
     - mean_R = mean of R_14C over the LAST 50 000 rows (in original file order)
     - keep only ages >= 0, sorted ascending
     """
-    df = pd.read_csv(path)
+    df = read_output(path)
     raw_age = df.iloc[:, 3].to_numpy(dtype=np.float64)  # years_before_2000
     raw_fm = df.iloc[:, 4].to_numpy(dtype=np.float64)   # R_14C
     mean_R = float(raw_fm[-50_000:].mean())

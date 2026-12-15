@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental import rothamsted_model_selection as selection  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, save  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 ORDER = list(selection.MODELS)
@@ -128,8 +129,8 @@ def plot_holdout(posteriors):
 
 
 def main():
-    fits = pd.read_csv(RESULTS / 'rothamsted_model_selection_fits.csv')
-    posteriors = pd.read_csv(RESULTS / 'rothamsted_model_selection_posteriors.csv')
+    fits = read_output(RESULTS / 'rothamsted_model_selection_fits.csv')
+    posteriors = read_output(RESULTS / 'rothamsted_model_selection_posteriors.csv')
     print_tables(fits, posteriors)
     plot_overview(fits)
     plot_holdout(posteriors)

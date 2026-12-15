@@ -22,6 +22,7 @@ from notebooks.depth_resolved_powerlaw import ATMOSPHERE, LAYERS, PREDICTIONS
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, WIDTH_GRID
 from soil_diskin.radiocarbon_utils import load_atm14c
+from soil_diskin.experimental.pipeline_tables import read_output
 
 OUTPUT = Path("results/experimental/generalized_powerlaw_alpha_sweep/depth.csv")
 
@@ -130,12 +131,12 @@ def fit_alpha(alpha, layers, atmosphere, *, return_fits=False):
 
 
 def main():
-    data = pd.read_csv(LAYERS)
+    data = read_output(LAYERS)
     columns = ["turnover", "fm", "Duration_labeling", "fnew_obs"]
     layers = data.loc[np.isfinite(data[columns]).all(axis=1) & (data.turnover > 0)
                       & (data.fm > 0) & (data.Duration_labeling >= 0), columns]
     atmosphere = PowerLawAtmosphere(load_atm14c(ATMOSPHERE))
-    baseline = pd.read_csv(PREDICTIONS)
+    baseline = read_output(PREDICTIONS)
     baseline = baseline.loc[np.isfinite(baseline[["predicted_fnew", "fnew_obs"]]).all(axis=1)]
     if not layers.index.equals(baseline.index):
         raise ValueError("Scored intervals differ from the saved alpha=1 cohort.")

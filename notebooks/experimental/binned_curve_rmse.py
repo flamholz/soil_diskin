@@ -13,6 +13,7 @@ from matplotlib.ticker import MultipleLocator
 
 from notebooks.experimental.curve_rmse_tables import add_bin_tables
 from notebooks.experimental.depth_paired_permutation import OUTPUT, assignments, prediction_grid
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 WIDTH = {"FL": 2.0, "LN": 0.5}
@@ -108,7 +109,7 @@ def plot_bins(bins, pooled, n):
 
 
 def main():
-    data = pd.read_csv(OUTPUT / "example_layers.csv").set_index("source_excel_row", verify_integrity=True)
+    data = read_output(OUTPUT / "example_layers.csv").set_index("source_excel_row", verify_integrity=True)
     points = chart_points(data)
     bins = summarize_bins(points)
     bins.to_csv(OUTPUT / "red_curve_rmse_bins.csv", index=False)

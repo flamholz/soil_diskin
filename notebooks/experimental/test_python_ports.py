@@ -17,7 +17,6 @@ import time
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 
 import sys
@@ -26,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from notebooks.experimental.diskin_utils_fast import run_diskin_fast as run_diskin_fast_py  # noqa: E402
 from notebooks.experimental.lognormal_radiocarbon import load_atm14c, scan_ages  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -156,8 +156,8 @@ def section_full_age_scan():
     # Compare results to Julia CSVs
     print(f"{'scan':>5} {'shape':>14} {'median rel':>14} {'p99 rel':>14} {'max rel':>14}")
     for k in ("main", "q05", "q95"):
-        J = pd.read_csv(julia_paths[k], header=None).to_numpy()
-        P = pd.read_csv(python_paths[k], header=None).to_numpy()
+        J = read_output(julia_paths[k], header=None).to_numpy()
+        P = read_output(python_paths[k], header=None).to_numpy()
         assert J.shape == P.shape, f"shape mismatch for {k}: {J.shape} vs {P.shape}"
         rel = np.abs(J - P) / np.maximum(np.abs(J), 1e-12)
         print(f"{k:>5} {str(J.shape):>14} "

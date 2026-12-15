@@ -63,6 +63,7 @@ from soil_diskin.experimental.lognormal import C14_MEAN_LIFE  # noqa: E402
 from soil_diskin.experimental.lognormal_quadrature import LognormalQuadrature  # noqa: E402
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 YEARS_14C = (1999, 1884)
@@ -74,7 +75,7 @@ LAMBDA = 1 / C14_MEAN_LIFE
 # ---------------------------------------------------------------- data
 
 def fallow():
-    soc = pd.read_csv(DATA / 'soc.csv').query("site_name == 'rothamsted_ltbf'").sort_values('sampling_date')
+    soc = read_output(DATA / 'soc.csv').query("site_name == 'rothamsted_ltbf'").sort_values('sampling_date')
     years = (soc.sampling_date - soc.sampling_date.iloc[0]).to_numpy(float)
     return years, soc.soc_stock.to_numpy(), (soc.soc_stock_sd / np.sqrt(soc.n_replicates)).to_numpy()
 
@@ -338,7 +339,7 @@ def main(models=None):
                       ('posteriors', pd.DataFrame([summary for _, summary, _ in results if summary is not None]))]:
         path = RESULTS / f'rothamsted_model_selection_{name}.csv'
         if path.exists() and len(models) < len(MODELS):
-            old = pd.read_csv(path)
+            old = read_output(path)
             new = pd.concat([old[~old.model.isin(models)], new], ignore_index=True)
         new.to_csv(path, index=False)
     print(f"Saved {RESULTS / 'rothamsted_model_selection_fits.csv'} and _posteriors.csv")

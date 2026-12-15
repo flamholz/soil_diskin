@@ -8,7 +8,6 @@ y = (1 - observed) E1(t_min / t_max). The exact model curve is E1(exp(x)).
 """
 import matplotlib as mpl
 import numpy as np
-import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.ticker import FormatStrFormatter, MultipleLocator
@@ -17,6 +16,7 @@ from scipy.stats import spearmanr
 
 from notebooks.experimental.kinetics_plot import KINETICS_STYLE
 from notebooks.experimental.plot_raw_fnew_ols import PALETTE, ROOT
+from soil_diskin.experimental.pipeline_tables import read_output
 
 
 SOURCE = ROOT / "figures/experimental/powerlaw_alpha1_kinetics_depth_resolved.csv"
@@ -79,7 +79,7 @@ def draw(data):
 
 
 def main():
-    data = exact_coordinates(pd.read_csv(SOURCE))
+    data = exact_coordinates(read_output(SOURCE))
     OUTPUT.parent.mkdir(exist_ok=True)
     with mpl.rc_context(KINETICS_STYLE):
         figure = draw(data)

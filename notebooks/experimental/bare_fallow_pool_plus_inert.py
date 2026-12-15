@@ -45,6 +45,7 @@ from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E40
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 RESULTS = ROOT / 'results/experimental'
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
@@ -128,12 +129,12 @@ def old_pool_age(inert_fm, curve):
 def independent_turnover():
     """Site turnover estimates (years) from measured inputs: name -> (median, low, high)."""
     estimates = {}
-    grass = pd.read_csv(RESULTS / 'bare_fallow_grassland_inputs.csv')
-    literature = pd.read_csv(LITERATURE)
+    grass = read_output(RESULTS / 'bare_fallow_grassland_inputs.csv')
+    literature = read_output(LITERATURE)
     values = np.r_[grass.turnover_prefallow_years,
                    literature.query("site_name == 'rothamsted_ltbf' and quantity == 'turnover_years'").value]
     estimates['Rothamsted'] = values
-    crops = pd.read_csv(RESULTS / 'bare_fallow_site_inputs.csv')
+    crops = read_output(RESULTS / 'bare_fallow_site_inputs.csv')
     estimates['Ultuna'] = crops.query("site_name == 'ultuna'").turnover_years.to_numpy()
     estimates['Colmar'] = crops.query("site_name == 'colmar_prospective'").turnover_years.to_numpy()
     estimates['Bad Lauchstädt'] = literature.query(
@@ -189,7 +190,7 @@ def main():
     table = pd.DataFrame(rows)
     weighted = pd.DataFrame(weighted).drop(columns='n').add_prefix('weighted_').rename(columns={'weighted_name': 'name'})
     table = table.merge(weighted, on='name', how='left')
-    rate_fits = pd.read_csv(RESULTS / 'bare_fallow_rate_fits.csv').pivot(index='name', columns='model')
+    rate_fits = read_output(RESULTS / 'bare_fallow_rate_fits.csv').pivot(index='name', columns='model')
     for model in ['lognormal', 'powerlaw']:
         table[f'{model}_rmse'] = rate_fits[('rmse', model)].loc[table.name].to_numpy()
         table[f'{model}_turnover_years'] = rate_fits[('turnover_years', model)].loc[table.name].to_numpy()
@@ -229,7 +230,7 @@ def plot(table, regions, rate_fits, measured_errors):
     """Each series with its two-pool fit (95% band over the accepted region) and its lognormal fit."""
     fig, axes = plt.subplots(3, 3, figsize=(10.5, 8.8), sharex=True, sharey=True, layout='constrained')
     fits = table.set_index('name')
-    bands = pd.read_csv(RESULTS / 'bare_fallow_rate_fits_bands.csv')
+    bands = read_output(RESULTS / 'bare_fallow_rate_fits_bands.csv')
     for ax, series in zip(axes.flat, load_series()):
         name, row = series['name'], fits.loc[series['name']]
         fractions, taus, scales = regions[name]

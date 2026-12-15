@@ -53,6 +53,7 @@ from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation as fit_powerlaw  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output
 
 fit_lognormal = import_module('soil_diskin.experimental.lognormal').fit_observation
 
@@ -72,8 +73,8 @@ def atmosphere_at(year):
 
 def site_observations():
     """Turnover estimates (years) and the two Park Grass radiocarbon values (fraction modern)."""
-    grassland = pd.read_csv(RESULTS / 'bare_fallow_grassland_inputs.csv')
-    literature = pd.read_csv(LITERATURE)
+    grassland = read_output(RESULTS / 'bare_fallow_grassland_inputs.csv')
+    literature = read_output(LITERATURE)
     rothamsted = literature[literature.site_name == 'rothamsted_ltbf']
     turnover = np.r_[grassland.loc[grassland.site_name == 'rothamsted_ltbf', 'turnover_prefallow_years'],
                      rothamsted.loc[rothamsted.quantity == 'turnover_years', 'value']]
@@ -110,7 +111,7 @@ def fallow_data():
     would all move together if it were known; the assumed carbon content of
     the subsoil added by the equivalent-mass correction is not included.
     """
-    rows = pd.read_csv(DATA / 'soc.csv').query("site_name == 'rothamsted_ltbf'").sort_values('sampling_date')
+    rows = read_output(DATA / 'soc.csv').query("site_name == 'rothamsted_ltbf'").sort_values('sampling_date')
     start = rows.soc_stock.iloc[0]
     remaining = rows.soc_stock / start
     standard_error = rows.soc_stock_sd / np.sqrt(rows.n_replicates)
