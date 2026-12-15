@@ -1,8 +1,11 @@
 """Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
+import shutil
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from soil_diskin.experimental import pipeline_tables
 from soil_diskin.experimental.pipeline_tables import ROOT, producer, read_output, to_experiment_names
 
 BULK = ROOT / 'results/all_sites_14C_turnover.csv'
@@ -42,16 +45,31 @@ def test_main_calibration_table_gets_the_experiments_columns():
     assert table.params_valid_05.tolist() == [False]
 
 
-def test_renamed_and_missing_files_name_their_source(tmp_path):
+@pytest.fixture
+def unrun_repository(tmp_path, monkeypatch):
+    """A repository root with the real Snakefile and its config and nothing made yet, so a file
+    a rule makes is absent however far the real pipeline has run."""
+    root = tmp_path / 'repo'
+    root.mkdir()
+    for name in ('Snakefile', 'config.yaml'):
+        shutil.copy(ROOT / name, root / name)
+    pipeline_tables._rules.cache_clear()
+    monkeypatch.setattr(pipeline_tables, 'ROOT', root)
+    yield root
+    pipeline_tables._rules.cache_clear()
+
+
+def test_renamed_and_missing_files_name_their_source(tmp_path, unrun_repository):
+    root = unrun_repository
     with pytest.raises(FileNotFoundError, match='alpha_half'):
-        read_output(ROOT / 'results/03_calibrate_models/general_powerlaw_model_optimization_results_beta_half.csv')
-    missing = ROOT / 'results/04_calibration_exports/lognormal_calibration_results_permuted_fm_balesdent_depth_resolved.csv'
-    assert not missing.exists()
+        read_output(root / 'results/03_calibrate_models/general_powerlaw_model_optimization_results_beta_half.csv')
+    # One of the pipeline's default targets, so the real results/ may hold it.
     with pytest.raises(FileNotFoundError, match='rule export_calibration_results_depth_resolved'):
-        read_output(missing)
+        read_output(root / 'results/04_calibration_exports/'
+                    'lognormal_calibration_results_permuted_fm_balesdent_depth_resolved.csv')
     # The rule's wildcard allows only turnover, fm and turnover_fm, so no rule makes this one.
     with pytest.raises(FileNotFoundError, match='no pipeline rule makes it'):
-        read_output(ROOT / 'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_x.csv')
+        read_output(root / 'results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_x.csv')
     with pytest.raises(FileNotFoundError, match='python -m soil_diskin.experimental.lognormal'):
         read_output(tmp_path / '03b_lognormal_predictions_calcurve_python.csv')
 
