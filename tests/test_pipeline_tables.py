@@ -42,7 +42,7 @@ def test_renamed_and_missing_files_name_their_source(tmp_path):
     assert not missing.exists()
     with pytest.raises(FileNotFoundError, match='rule run_layered_lognormal_calibration_permuted'):
         read_output(missing)
-    with pytest.raises(FileNotFoundError, match='03b_lognormal_calibration'):
+    with pytest.raises(FileNotFoundError, match='python -m soil_diskin.experimental.lognormal'):
         read_output(tmp_path / '03b_lognormal_predictions_calcurve_python.csv')
 
 

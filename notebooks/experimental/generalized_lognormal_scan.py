@@ -7,7 +7,8 @@ beta=2 is the ordinary lognormal (sigma=scale/sqrt(2)). beta>1 guarantees finite
 turnover at any scale; beta<1 has infinite turnover without a separate cutoff.
 
 Run: .venv/bin/python notebooks/experimental/generalized_lognormal_scan.py
-Uses the saved lognormal atmosphere convention, including its mean ancient tail.
+Uses the pipeline atmosphere, with main's constant tail (the last record value). The saved
+lognormal fits used the mean of the last 50,000 rows instead, so beta=2 matches them only after a refit.
 KGE uses the repository's correlation/mean-ratio/CV-ratio convention.
 """
 

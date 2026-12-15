@@ -59,11 +59,11 @@ class GaussianDisKin(AbstractDiskinModel):
         sigma,
         k_min=1e-4,
         k_max=1.0,
-        interp_r_14c=None,
+        atm=None,
         I=None,
         quad_points=512,
     ):
-        super().__init__(interp_r_14c=interp_r_14c)
+        super().__init__(atm=atm)
 
         self.mu = float(mu)
         self.sigma = float(sigma)
@@ -217,7 +217,7 @@ class WeibullDisKin(AbstractDiskinModel):
     (scipy.special.gammainc).
     """
 
-    def __init__(self, k, alpha, interp_r_14c=None, I=None):
+    def __init__(self, k, alpha, atm=None, I=None):
         """
         Args:
         k: float
@@ -225,15 +225,15 @@ class WeibullDisKin(AbstractDiskinModel):
         alpha: float
             Shape parameter (dimensionless). Must be positive. alpha < 1
             gives the hockey-stick shape; alpha = 1 is first-order kinetics.
-        interp_r_14c: callable
-            An interpolator for the estimated historical radiocarbon
-            concentration. Takes a single argument, the number of years
-            before a reference time (e.g. 2000). If None uses the default
+        atm: AtmC14 or None
+            The atmosphere (soil_diskin.radiocarbon_utils.AtmC14), giving the
+            historical radiocarbon by years before a reference time (e.g. 2000).
+            If None uses the default
             interpolator from constants.
         I: np.ndarray, optional
             An array of inputs to the model.
         """
-        super().__init__(interp_r_14c=interp_r_14c)
+        super().__init__(atm=atm)
 
         self.k = float(k)
         self.alpha = float(alpha)
@@ -310,8 +310,8 @@ class WeibullDisKin(AbstractDiskinModel):
 class LogUniformRateDisKin(AbstractDiskinModel):
     """A continuum model where p(k) is proportional to 1/k on [k_min, k_max]."""
 
-    def __init__(self, k_min, k_max, interp_r_14c=None, I=None):
-        super().__init__(interp_r_14c=interp_r_14c)
+    def __init__(self, k_min, k_max, atm=None, I=None):
+        super().__init__(atm=atm)
 
         self.k_min = float(k_min)
         self.k_max = float(k_max)

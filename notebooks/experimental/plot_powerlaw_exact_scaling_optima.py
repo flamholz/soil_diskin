@@ -43,7 +43,7 @@ def upper_gamma(alpha, z):
 
 
 def bulk_fits(alpha):
-    data = read_output(bulk.calibration.DATA_PATH)
+    data = read_output(bulk.DATA_PATH)
     obs = read_output(ROOT / "results/processed_balesdent_2018.csv")
     shared = ["Latitude", "Longitude", "Ctotal_0-100estim"]
     np.testing.assert_allclose(data[shared], obs[shared])

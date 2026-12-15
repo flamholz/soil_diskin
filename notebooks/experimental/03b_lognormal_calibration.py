@@ -123,7 +123,9 @@ def main(n_jobs: int = -1, write_age_scans: bool = True) -> None:
                                     index=sites.index[backfilled_mask])
     out = out.join(backfilled_preds)
 
-    out_path = OUT_DIR / "03b_lognormal_predictions_calcurve_python.csv"
+    # Not 03b_lognormal_predictions_calcurve_python.csv: that name is the frozen fitter's
+    # (python -m soil_diskin.experimental.lognormal), whose format the experiments read.
+    out_path = OUT_DIR / "03b_lognormal_predictions_calcurve_lowess_python.csv"
     out.to_csv(out_path, index=False)
     print(f"\nWrote {out_path}  ({len(out)} rows, columns: pred, pred_05, pred_95 added)")
 

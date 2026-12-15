@@ -43,8 +43,9 @@ RENAMED_FILES = {
     'general_power_law_model_predictions_beta_half.csv':
         'renamed on main to general_power_law_model_predictions_alpha_half.csv',
     '03b_lognormal_predictions_calcurve_python.csv':
-        'main no longer makes it; the frozen fitter makes it: '
-        'python -m notebooks.experimental.03b_lognormal_calibration',
+        'main no longer makes it; the frozen fitter makes it: python -m soil_diskin.experimental.lognormal '
+        '(add --sites results/all_sites_14C_turnover_depth_resolved.csv '
+        '--out-dir results/03_calibrate_models/depth_resolved for the layers)',
 }
 
 
