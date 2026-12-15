@@ -1,4 +1,5 @@
 import unittest
+from importlib import import_module
 import os
 import sys
 import tempfile
@@ -9,6 +10,34 @@ import xarray as xr
 
 from unittest.mock import patch, MagicMock, mock_open
 from soil_diskin.geo_utils import find_nearest
+
+
+def test_colocated_profiles_share_npp_but_keep_their_own_radiocarbon_weights():
+    turnover = import_module('notebooks.02_get_turnover_14C')
+    sites = pd.DataFrame({
+        'Latitude': [10., 10.], 'Longitude': [20., 20.],
+        'Ctotal_0-100estim': [5., 10.],
+        'Ctotal_0-100estim_q05': [4., 8.],
+        'Ctotal_0-100estim_q95': [6., 12.],
+        **{f'weight_{depth*10}': [float(depth == 0), float(depth == 1)]
+           for depth in range(10)},
+    }, index=[3, 8])
+    delta = np.repeat(-100.*np.arange(10), 10)[:, None, None]
+    shi = xr.Dataset({'temp': (('level', 'lat', 'lon'), delta)},
+                     coords={'level': np.arange(100), 'lat': [10.], 'lon': [20.]})
+    with patch.object(turnover, 'fetch_npp', return_value=np.array([500.])) as fetch:
+        result = turnover.prepare_turnover(sites, shi, distribution=None)
+        pd.testing.assert_frame_equal(fetch.call_args.args[0],
+                                      sites[['Latitude', 'Longitude']].iloc[:1].reset_index(drop=True))
+        reversed_result = turnover.prepare_turnover(sites.iloc[::-1], shi, distribution=None)
+
+    np.testing.assert_allclose(result.NPP, [500., 500.])
+    np.testing.assert_allclose(result['14C'], [0., -100.])
+    np.testing.assert_allclose(result.fm, [1., .9])
+    np.testing.assert_allclose(result.turnover, [10., 20.])
+    np.testing.assert_allclose(result.turnover_q05, [8., 16.])
+    np.testing.assert_allclose(result.turnover_q95, [12., 24.])
+    pd.testing.assert_frame_equal(result, reversed_result.iloc[::-1].reset_index(drop=True))
 
 """
 TODO: test should not require google earth engine credentials.

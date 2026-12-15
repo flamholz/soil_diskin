@@ -72,3 +72,17 @@ def test_load_atm14c_uses_all_rows_when_less_than_50k(monkeypatch):
     atm = rc.load_atm14c("dummy.csv")
 
     np.testing.assert_allclose(atm.mean_R, raw_fm.mean(), rtol=0.0, atol=0.0)
+
+
+def test_load_atm14c_reference_year_shifts_ages(monkeypatch):
+    """A later reference year moves age zero forward and keeps the same tail mean."""
+    raw_age = np.array([-3.0, -1.0, 0.0, 2.0, 5.0], dtype=np.float64)  # years before 2000
+    raw_fm = np.array([1.05, 1.04, 1.03, 1.02, 1.01], dtype=np.float64)
+    df = _make_df(raw_age, raw_fm)
+
+    monkeypatch.setattr(rc.pd, "read_csv", lambda _: df)
+    atm = rc.load_atm14c("dummy.csv", reference_year=2003)
+
+    np.testing.assert_array_equal(atm.ages, [0.0, 2.0, 3.0, 5.0, 8.0])
+    np.testing.assert_array_equal(atm.fm, raw_fm)
+    np.testing.assert_allclose(atm.mean_R, raw_fm.mean(), rtol=0.0, atol=0.0)
