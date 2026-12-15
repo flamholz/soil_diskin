@@ -192,8 +192,9 @@ def plot(data, curves, metadata):
                frameon=False, columnspacing=2, handlelength=3)
     fig.suptitle("Why the observed slope lies between the two calibration constraints",
                  fontsize=19, y=.975)
-    fig.text(.5, .919, "Same bulk-soil fits as the original mean-versus-spread figure; "
-             "natural log rates with k in yr⁻¹", ha="center", fontsize=11.5, color="#50565C")
+    fig.text(.5, .919, "The same 99 bulk-soil inputs as the original mean-versus-spread figure, "
+             "refit under main's atmosphere; natural log rates with k in yr⁻¹",
+             ha="center", fontsize=11.5, color="#50565C")
     fig.text(.5, .245, rf"Slopes evaluated at the reference soil: $\sigma_0={center['sigma']:.3f}$, "
              rf"$\mu_0={center['mu']:.3f}$.  Colored constraints curve; "
              "their slopes vary away from this point.", ha="center", fontsize=10.5,
