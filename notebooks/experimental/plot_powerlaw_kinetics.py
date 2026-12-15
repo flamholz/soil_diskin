@@ -35,7 +35,7 @@ def calibrated_observations(depth_resolved, atmosphere):
         layer_input = data.NPP / 1000 * layer_share
         for suffix in ["_q05", "_q95"]:
             data["turnover" + suffix] = data["stock_kg_m2" + suffix] / layer_input
-    fitted = fit_layers(data, atmosphere)
+    fitted = fit_layers(data.assign(fm_obs=data.fm), atmosphere)  # the pipeline's fit_layers takes main's fm_obs
     if not fitted.calibration_status.isin(["calibrated", "approximate_fit"]).all():
         raise ValueError("Each plotted observation needs a successful power-law calibration.")
     width = np.log(fitted.t_max / fitted.t_min) - np.euler_gamma

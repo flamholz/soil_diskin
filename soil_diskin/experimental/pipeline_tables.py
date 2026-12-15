@@ -8,12 +8,14 @@ reads a pipeline output through `read_output`, so the renames live in one map
 here and nowhere else:
 
 - a column main writes is copied to the experiments' old name, next to it;
-- a table that lacks a column main's producer writes is refused with an error
-  that names the rule making it, never filled with NaN;
+- a table from a pipeline rule in the pre-merge format (it has the old name,
+  not main's) is read as it is, with a warning naming the rule to rerun; no
+  column is ever filled with NaN, so a column neither name provides raises;
 - a missing file raises FileNotFoundError naming its rule, and an old file name
   raises naming the new one.
 """
 from functools import cache
+import warnings
 from pathlib import Path
 import re
 
@@ -95,8 +97,8 @@ def to_experiment_names(table, path):
     for new, olds in renames.items():
         stale = [old for old in olds if old in table and new not in table]
         if stale and rule:
-            raise ValueError(f'{path} has {stale[0]} where main writes {new}: it is in the pre-merge format. '
-                             f'Rerun rule {rule}.')
+            warnings.warn(f'{path} has {stale[0]} where main writes {new}: it is pre-merge output. '
+                          f'Rerun rule {rule} to refresh it.', stacklevel=3)
         if new in table:
             for old in olds:
                 if old not in table:

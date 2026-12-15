@@ -19,9 +19,11 @@ def test_main_step02_table_gets_the_experiments_fm():
     assert table.fm.tolist() == [.9] and table.fm_obs.tolist() == [.9]
 
 
-def test_pre_merge_step02_table_is_refused_with_its_rule():
-    with pytest.raises(ValueError, match='fm where main writes fm_obs.*turnover_14C'):
-        to_experiment_names(pd.DataFrame({'turnover': [10.], 'fm': [.9]}), BULK)
+def test_pre_merge_step02_table_is_read_with_a_warning_naming_its_rule():
+    old = pd.DataFrame({'turnover': [10.], 'fm': [.9]})
+    with pytest.warns(UserWarning, match='fm where main writes fm_obs.*turnover_14C'):
+        table = to_experiment_names(old, BULK)
+    pd.testing.assert_frame_equal(table, old)
 
 
 def test_main_calibration_table_gets_the_experiments_columns():

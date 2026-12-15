@@ -69,3 +69,13 @@ def test_a_table_without_fm_obs_is_refused():
     layers = step02c_layers().rename(columns={'fm_obs': 'fm'})
     with pytest.raises(KeyError, match='fm_obs'):
         fit_layers(layers, PowerLawAtmosphere(load_atm14c()))
+
+
+def test_stock_scenarios_may_be_absent_but_turnover_may_not():
+    layers = step02c_layers()
+    bulk_like = layers.drop(columns=['turnover_q05', 'turnover_q95'])
+    fitted = fit_layers(bulk_like, PowerLawAtmosphere(load_atm14c()))
+    assert fitted.calibration_status_05.eq('invalid_input').all()
+    assert fitted.calibration_status[layers.turnover.gt(0)].isin(['calibrated', 'approximate_fit']).all()
+    with pytest.raises(KeyError, match='turnover'):
+        fit_layers(layers.drop(columns=['turnover']), PowerLawAtmosphere(load_atm14c()))
