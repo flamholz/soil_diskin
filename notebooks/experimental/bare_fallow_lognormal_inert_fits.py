@@ -30,11 +30,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
-from notebooks.experimental.bare_fallow_pool_plus_inert import POOL_TAUS, pool_radiocarbon  # noqa: E402
+from notebooks.experimental.bare_fallow_pool_plus_inert import POOL_TAUS, atmosphere_at, pool_radiocarbon  # noqa: E402
 from notebooks.experimental.bare_fallow_weighted_fits import FRACTIONS, OUTER, derived, search  # noqa: E402
 from soil_diskin.continuum_models import LognormalDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
-from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
 OUTPUT = RESULTS / 'bare_fallow_lognormal_inert_fits.csv'
@@ -84,7 +83,7 @@ def fit(series, atmosphere, fm_evaluator, inert_fm_max):
 
 
 def main():
-    atmosphere = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=YEAR)
+    atmosphere = atmosphere_at(YEAR)
     fm_evaluator = cached_radiocarbon(atmosphere)
     inert_fm_max = float(np.interp(np.log(INERT_MIN_TURNOVER), np.log(POOL_TAUS), pool_radiocarbon(YEAR)))
     rows = []

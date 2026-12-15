@@ -17,7 +17,6 @@ JSON output until the test removes it.
 
 import json
 import os
-import shutil
 import subprocess
 
 import numpy as np
@@ -25,6 +24,7 @@ import pytest
 
 from soil_diskin.continuum_models import LognormalDisKin
 from soil_diskin.radiocarbon_utils import load_atm14c
+from tests.conftest import require_wolframscript
 
 
 def test_wolfram_vs_python_lognormal():
@@ -33,8 +33,7 @@ def test_wolfram_vs_python_lognormal():
     This is an integration-style test and is skipped if `wolframscript` is
     not available on the PATH.
     """
-    if shutil.which("wolframscript") is None:
-        pytest.skip("wolframscript not available")
+    require_wolframscript()
 
     script = os.path.join(os.path.dirname(__file__), "test_lognormal_age_scan_small.wls")
     # Ensure no leftover file

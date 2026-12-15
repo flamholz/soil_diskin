@@ -11,7 +11,8 @@ import warnings
 from pathlib import Path
 
 import pandas as pd
-import pytest
+
+from tests.conftest import require_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ROOT/'results/israd/israd_profiles.csv'
@@ -23,8 +24,7 @@ class NearBalesdentWarning(UserWarning):
 
 
 def test_warn_about_israd_profiles_near_balesdent_sites():
-    if not PROFILES.exists():
-        pytest.skip(f'{PROFILES.relative_to(ROOT)} has not been made')
+    require_inputs(str(PROFILES.relative_to(ROOT)))
     profiles = pd.read_csv(PROFILES)
     near = profiles[profiles.km_to_nearest_balesdent_site <= MAX_KM]
     for (entry, site, lat, lon), group in near.groupby(['entry_name', 'site_name', 'latitude', 'longitude']):

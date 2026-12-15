@@ -28,6 +28,7 @@ the age is the turnover of a pool with that fraction modern. Two measurements
 in different years at one place must give the same age if the model holds.
 """
 
+from functools import cache
 from pathlib import Path
 import sys
 
@@ -40,7 +41,7 @@ from scipy.stats import chi2, f as f_dist
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
+from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, inner_integral  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
@@ -98,9 +99,22 @@ def fit(series, errors=None):
     return row, f_grid[inside], tau_grid[inside], scale[inside]
 
 
+@cache
+def atmosphere_at(year):
+    """The atmospheric record with ages counted back from year, built once per year per process."""
+    return load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=year)
+
+
+@cache
 def pool_radiocarbon(year):
-    atmosphere = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=year)
-    return np.array([inner_integral(atmosphere, 1 / tau + 1 / C14_MEAN_LIFE) / tau for tau in POOL_TAUS])
+    """Steady-state fraction modern in year of a single pool, for each turnover in POOL_TAUS.
+
+    Computed once per year per process and returned read-only, since every caller shares it.
+    """
+    atmosphere = atmosphere_at(year)
+    curve = np.array([inner_integral(atmosphere, 1 / tau + 1 / C14_MEAN_LIFE) / tau for tau in POOL_TAUS])
+    curve.flags.writeable = False
+    return curve
 
 
 def old_pool_age(inert_fm, curve):
@@ -129,11 +143,37 @@ def independent_turnover():
 
 def ratio_errors(series):
     """Standard errors of stock / first stock from the reported spread, or None if any date lacks one."""
-    soc = pd.read_csv(DATA / 'soc.csv')
-    rows = soc[(soc.site_name == series['site_name']) & (soc.treatment == series['treatment'])].sort_values('sampling_date')
-    assert np.array_equal(rows.soc_stock.to_numpy(), series['stocks'])
-    errors = (rows.soc_stock_sd / np.sqrt(rows.n_replicates)).to_numpy() / series['stocks'][0]
+    errors = series['stock_errors'] / series['stocks'][0]
     return errors if np.isfinite(errors).all() else None
+
+
+def implied_ages(table, regions):
+    """Inert fraction modern and old-pool age implied by each RADIOCARBON measurement.
+
+    table holds the central fit of each series (name, decaying_share, decaying_tau_years) and
+    regions maps a series name to the (fractions, taus, scales) of its accepted region.
+    """
+    implied = []
+    for name, year, fm, description in RADIOCARBON:
+        curve = pool_radiocarbon(year)
+        fractions, taus, _ = regions[name]
+        central = table.set_index('name').loc[name]
+        share = np.r_[central.decaying_share, fractions]
+        tau = np.r_[central.decaying_tau_years, taus]
+        decaying_fm = np.interp(np.log(tau), np.log(POOL_TAUS), curve)
+        with np.errstate(divide='ignore', invalid='ignore'):  # no inert part when the share is 1
+            inert_fm = np.where(share < .999, (fm - share * decaying_fm) / (1 - share), np.nan)
+        age = old_pool_age(inert_fm, curve)
+        # Report ranges over the parameter pairs that allow an old pool at all.
+        valid = np.isfinite(age[1:])
+        region_fm, region_age = inert_fm[1:][valid], age[1:][valid]
+        implied.append(dict(name=name, year=year, fm=fm, measurement=description,
+                            inert_fm=inert_fm[0], old_pool_years=age[0],
+                            inert_fm_lo=region_fm.min(initial=np.inf), inert_fm_hi=region_fm.max(initial=-np.inf),
+                            old_pool_years_lo=region_age.min(initial=np.inf),
+                            old_pool_years_hi=region_age.max(initial=-np.inf),
+                            share_of_region_with_an_old_pool=valid.mean()))
+    return pd.DataFrame(implied)
 
 
 def main():
@@ -166,27 +206,7 @@ def main():
                  'tau_open_above', 'lognormal_turnover_years', 'powerlaw_turnover_years', 'site_turnover']]
           .to_string(index=False, float_format=lambda v: f'{v:.3g}'))
 
-    curves, implied = {}, []
-    for name, year, fm, description in RADIOCARBON:
-        curve = curves.setdefault(year, pool_radiocarbon(year))
-        fractions, taus, _ = regions[name]
-        central = table.set_index('name').loc[name]
-        share = np.r_[central.decaying_share, fractions]
-        tau = np.r_[central.decaying_tau_years, taus]
-        decaying_fm = np.interp(np.log(tau), np.log(POOL_TAUS), curve)
-        with np.errstate(divide='ignore', invalid='ignore'):  # no inert part when the share is 1
-            inert_fm = np.where(share < .999, (fm - share * decaying_fm) / (1 - share), np.nan)
-        age = old_pool_age(inert_fm, curve)
-        # Report ranges over the parameter pairs that allow an old pool at all.
-        valid = np.isfinite(age[1:])
-        region_fm, region_age = inert_fm[1:][valid], age[1:][valid]
-        implied.append(dict(name=name, year=year, fm=fm, measurement=description,
-                            inert_fm=inert_fm[0], old_pool_years=age[0],
-                            inert_fm_lo=region_fm.min(initial=np.inf), inert_fm_hi=region_fm.max(initial=-np.inf),
-                            old_pool_years_lo=region_age.min(initial=np.inf),
-                            old_pool_years_hi=region_age.max(initial=-np.inf),
-                            share_of_region_with_an_old_pool=valid.mean()))
-    implied = pd.DataFrame(implied)
+    implied = implied_ages(table, regions)
     implied.to_csv(RESULTS / 'bare_fallow_pool_plus_inert_radiocarbon.csv', index=False)
     print(implied.drop(columns='fm').to_string(index=False, float_format=lambda v: f'{v:.3g}'))
     compare = table.dropna(subset=['weighted_chi2_min'])

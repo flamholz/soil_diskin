@@ -45,7 +45,7 @@ import xarray as xr
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
+from notebooks.experimental.bare_fallow_log_time import DATA, fujisaki_table, load_series  # noqa: E402
 from soil_diskin import soilgrids_utils  # noqa: E402
 
 from soil_diskin.experimental import site_inputs as prepare  # noqa: E402
@@ -76,8 +76,8 @@ def soilgrids_near(latitude, longitude, step_km=.5, rings=4):
 
 def product_table():
     series = pd.DataFrame(load_series())
-    metadata = pd.read_csv(DATA / 'site_metadata.csv').set_index('site_name')
-    soc = pd.read_csv(DATA / 'soc.csv').set_index(['site_name', 'treatment'])
+    metadata = fujisaki_table('site_metadata.csv').set_index('site_name')
+    soc = fujisaki_table('soc.csv').set_index(['site_name', 'treatment'])
     table = series[['name', 'site_name', 'treatment', 'previous_lu']].copy()
     table[['latitude', 'longitude']] = metadata.loc[table.site_name, ['latitude', 'longitude']].to_numpy()
     table['layer_bottom_cm'] = [soc.loc[key, 'lower_sampling_depth'].iloc[0]
@@ -124,7 +124,7 @@ def site_input_table():
                          & (treatments.bare_fallow == 'no') & (treatments.eom == 'no')]
     crops = pd.read_csv(DATA / 'c_inputs_crop.csv', low_memory=False)
     crops['year'] = crops.harvest_date.astype(str).str[:4].astype(int)
-    soc = pd.read_csv(DATA / 'soc.csv')
+    soc = fujisaki_table('soc.csv')
     rows = []
     for site, treatment in zip(cropped.site_name, cropped.treatment):
         cycles = crops[(crops.site_name == site) & (crops.treatment == treatment)]

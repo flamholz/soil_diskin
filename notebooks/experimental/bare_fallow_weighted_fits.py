@@ -39,12 +39,11 @@ from scipy.stats import chi2
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from notebooks.experimental.bare_fallow_log_time import DATA, load_series  # noqa: E402
+from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
-from notebooks.experimental.bare_fallow_pool_plus_inert import POOL_TAUS, old_pool_age, pool_radiocarbon  # noqa: E402
+from notebooks.experimental.bare_fallow_pool_plus_inert import atmosphere_at, old_pool_age, pool_radiocarbon  # noqa: E402
 from soil_diskin.continuum_models import LognormalDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal import cached_radiocarbon  # noqa: E402
-from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
 FRACTIONS = np.r_[np.linspace(.02, .98, 49), 1.]   # decaying share; 1 is the plain lognormal
@@ -126,10 +125,7 @@ def band(pairs, c0, fractions, inside):
 
 
 def fallow(series):
-    soc = pd.read_csv(DATA / 'soc.csv')
-    rows = soc[(soc.site_name == series['site_name']) & (soc.treatment == series['treatment'])].sort_values('sampling_date')
-    assert np.array_equal(rows.soc_stock.to_numpy(), series['stocks']), 'rows out of step with load_series'
-    return series['years'], rows.soc_stock.to_numpy(), (rows.soc_stock_sd / np.sqrt(rows.n_replicates)).to_numpy()
+    return series['years'], series['stocks'], series['stock_errors']
 
 
 def site_terms(fm_evaluator):
@@ -148,15 +144,13 @@ def radiocarbon(fm_evaluator, mu, sigma):
     try:
         return fm_evaluator(mu, sigma)
     except ValueError:  # outside the cached grid; use the adaptive integral
-        atmosphere = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=SITE['year'])
-        return LognormalDisKin(mu, sigma, atmosphere).calc_radiocarbon_ratio_ss()[0]
+        return LognormalDisKin(mu, sigma, atmosphere_at(SITE['year'])).calc_radiocarbon_ratio_ss()[0]
 
 
 def main():
     selected = [s for s in load_series() if s['name'] in
                 ['Rothamsted', 'Versailles', 'Grignon', 'Askov B3', 'Askov B4']]
-    atmosphere = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'), reference_year=SITE['year'])
-    fm_evaluator = cached_radiocarbon(atmosphere)
+    fm_evaluator = cached_radiocarbon(atmosphere_at(SITE['year']))
     rows, rothamsted = [], {}
     for series in selected:
         years, stocks, errors = fallow(series)

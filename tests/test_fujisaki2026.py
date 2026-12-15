@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tests.conftest import require_inputs
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT/'notebooks/01_preprocess_fujisaki2026.py'
 module = runpy.run_path(str(SCRIPT))
@@ -71,8 +73,8 @@ def test_warns_about_known_oddities_without_dropping_data(caplog):
     assert '[2014]' in messages[0] and 'ends in 1985' in messages[1]
 
 
-@pytest.mark.skipif(not TABLE.exists(), reason='run `snakemake fujisaki2026` first')
 def test_bare_fallow_table_matches_the_published_series():
+    require_inputs(str(TABLE.relative_to(ROOT)))
     table = pd.read_csv(TABLE)
     series = table.groupby('treatment')
     # Every treatment has one sample at t = 0, where it is 1.

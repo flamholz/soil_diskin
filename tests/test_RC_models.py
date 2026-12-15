@@ -6,12 +6,14 @@ import xarray as xr
 from collections import namedtuple
 from soil_diskin.compartmental_models import ReducedComplexModel
 from soil_diskin.data_wrangling import parse_he_data
+from tests.conftest import require_inputs
 
 
 # The parameterization of this class is quite obtuse, as evident
 # from my need to copy this code from the script running the RC models.
 # TODO: more clearly document and simplify the interface for this class.
 def make_RC_params():
+    require_inputs('results/processed_balesdent_2018.csv', 'results/all_sites_14C_turnover.csv')
     # Load the site data
     site_data = pd.read_csv('results/processed_balesdent_2018.csv')
     turnover_14C = pd.read_csv('results/all_sites_14C_turnover.csv')

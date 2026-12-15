@@ -8,6 +8,10 @@ from notebooks.experimental.atmospheric_lognormal_variants import (
 )
 from soil_diskin.experimental.lognormal import cached_radiocarbon, lognormal_radiocarbon
 from soil_diskin.radiocarbon_utils import AtmC14, load_atm14c
+from tests.conftest import require_inputs
+
+SOURCE_FILES = {'hua_2022': 'data/atmospheric_radiocarbon/hua_2022_monthly.xls',
+                'graven_2017': 'data/atmospheric_radiocarbon/graven_2017_supplement.zip'}
 
 
 def test_latitude_bands_and_invalid_locations():
@@ -21,6 +25,7 @@ def test_latitude_bands_and_invalid_locations():
 
 @pytest.mark.parametrize('source,start,end', [('hua_2022', 1941, 2019), ('graven_2017', 1850, 2015)])
 def test_full_history_preserves_ancient_values_and_model_reference(tmp_path, source, start, end):
+    require_inputs(SOURCE_FILES[source])
     metadata = prepare_atmospheres(source, tmp_path)
     original = pd.read_csv(ROOT / 'data/14C_atm_annot.csv').set_index('year')
     baseline = load_atm14c(ROOT / 'data/14C_atm_annot.csv')

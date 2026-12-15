@@ -8,9 +8,12 @@ from notebooks.plot_atmospheric_radiocarbon_comparison import (
     SOURCE_DIR,
     comparison_table,
 )
+from tests.conftest import require_inputs
 
 
 def test_published_values_aggregation_and_pipeline_alignment():
+    require_inputs('data/atmospheric_radiocarbon/hua_2022_monthly.xls',
+                   'data/atmospheric_radiocarbon/graven_2017_supplement.zip')
     table = comparison_table(ROOT / "data/14C_atm.csv",
                              SOURCE_DIR / "hua_2022_monthly.xls",
                              SOURCE_DIR / "graven_2017_supplement.zip")

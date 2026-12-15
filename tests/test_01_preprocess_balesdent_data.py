@@ -6,6 +6,7 @@ import pytest
 from unittest import TestCase
 
 from soil_diskin.data_wrangling import process_balesdent_data
+from tests.conftest import require_inputs
 pbd = process_balesdent_data
 
 # Column with index 2 will have all NaN values for Ctotal_0-...
@@ -242,8 +243,8 @@ PROCESSED = Path(__file__).resolve().parents[1]/'results/processed_balesdent_201
 LAYERS = Path(__file__).resolve().parents[1]/'results/processed_balesdent_2018_sampled_soilgrids.csv'
 
 
-@pytest.mark.skipif(not WORKBOOK.exists(), reason='Balesdent workbook not downloaded')
 def test_every_workbook_row_is_in_exactly_one_site():
+    require_inputs('data/balesdent_2018/balesdent_2018_raw.xlsx')
     raw = pd.read_excel(WORKBOOK, skiprows=7)
     sites = pbd(raw, keep_missing_soc=True)
     rows = [int(row) for rows in sites.workbook_rows for row in rows.split(';')]

@@ -15,6 +15,7 @@ fit of the stock ratio against log10(years), over the measurements after
 year zero, drawn from year one to the last measurement.
 """
 
+from functools import cache
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -46,14 +47,28 @@ PANELS = {
 PRIOR_LABEL = {'grassland': 'grass', 'arable': 'arable'}
 
 
+@cache
+def _read_fujisaki_table(name):
+    return pd.read_csv(DATA / name)
+
+
+def fujisaki_table(name):
+    """A table of data/fujisaki2026 by file name, read from disk once per process.
+
+    Every caller gets its own copy, so changing it cannot reach other callers.
+    """
+    return _read_fujisaki_table(name).copy()
+
+
 def load_series():
     """Return the plotted treatments in legend order, one dict each.
 
     years counts from the fallow start and begins at zero; stocks are in
-    t C/ha. description is e.g. 'grass, 0–23 cm, ESM'.
+    t C/ha, and stock_errors are their standard errors, SD / sqrt(n_replicates),
+    NaN where a date reports no spread. description is e.g. 'grass, 0–23 cm, ESM'.
     """
-    soc = pd.read_csv(DATA / 'soc.csv').set_index(['site_name', 'treatment']).sort_index()
-    sites = pd.read_csv(DATA / 'site_metadata.csv').set_index('site_name')
+    soc = fujisaki_table('soc.csv').set_index(['site_name', 'treatment']).sort_index()
+    sites = fujisaki_table('site_metadata.csv').set_index('site_name')
     series = []
     for panel, members in PANELS.items():
         for site, treatment, name in members:
@@ -67,7 +82,8 @@ def load_series():
             series.append(dict(
                 panel=panel, site_name=site, treatment=treatment, name=name, previous_lu=prior,
                 description=f'{PRIOR_LABEL[prior]}, {depth}{esm}',
-                years=years, stocks=rows['soc_stock'].to_numpy(dtype=float)))
+                years=years, stocks=rows['soc_stock'].to_numpy(dtype=float),
+                stock_errors=(rows['soc_stock_sd'] / np.sqrt(rows['n_replicates'])).to_numpy(dtype=float)))
     return series
 
 

@@ -17,6 +17,10 @@ from itertools import product
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
+from tests.conftest import require_inputs
+
+CLM_INPUTS = ('data/CLM5_global_simulation/soildepth.mat', 'data/CLM5_global_simulation/global_demo_in.nc')
+
 # Helper function to run the model for a single grid cell
 # Defined at module level to be picklable for joblib.Parallel
 def run_model_for_cell(lat, lon, config, global_data, empty_gridcell):
@@ -39,6 +43,7 @@ def run_model_for_cell(lat, lon, config, global_data, empty_gridcell):
 # from the script that runs CLM5. Simplify and better document
 # the configuration and parameterization of this class.
 def make_CLM_config():
+    require_inputs(*CLM_INPUTS)
     fn = 'data/CLM5_global_simulation/soildepth.mat'
     mat = loadmat(fn)
     zisoi = mat['zisoi'].squeeze()
@@ -229,6 +234,7 @@ def make_CLM_config_years():
     seconds. Mirrors notebooks/04_CLM45_model_predictions.py so the analytical
     F_new is tested against the same parameterization the predictions use.
     """
+    require_inputs(*CLM_INPUTS)
     mat = loadmat('data/CLM5_global_simulation/soildepth.mat')
     zisoi, zsoi = mat['zisoi'].squeeze(), mat['zsoi'].squeeze()
     dz, dz_node = mat['dz'].squeeze(), mat['dz_node'].squeeze()

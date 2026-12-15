@@ -12,6 +12,8 @@ from soil_diskin.compartmental_models import JSBACH
 from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY, T_MELT
 import subprocess
 
+from tests.conftest import require_inputs
+
 JSBACH_FORCING_DIR = 'data/model_params/JSBACH'
 JSBACH_FORCING_FILES = [f'{JSBACH_FORCING_DIR}/JSBACH_S3_{v}.nc'
                         for v in ('tas', 'pr', 'npp')]
@@ -117,10 +119,6 @@ def _load_jsbach_forcing(path):
     return da.rio.interpolate_na()
 
 
-@unittest.skipUnless(
-    all(os.path.exists(f) for f in JSBACH_FORCING_FILES),
-    f"JSBACH forcing not found in {JSBACH_FORCING_DIR}/ (downloaded, not in git)"
-)
 class TestJSBACHFnewAccuracy(unittest.TestCase):
     """Check the analytical F_new for JSBACH against a tracer simulation.
 
@@ -156,6 +154,7 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        require_inputs(*JSBACH_FORCING_FILES)
         tas, pr, npp = (_load_jsbach_forcing(f) for f in JSBACH_FORCING_FILES)
         sel = dict(longitude=cls.LON, latitude=cls.LAT, method='nearest')
 
