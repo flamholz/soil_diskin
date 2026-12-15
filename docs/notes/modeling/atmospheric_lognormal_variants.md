@@ -77,12 +77,23 @@ uv run snakemake --snakefile notebooks/experimental/Snakefile.atmospheric --core
 This separate Snakefile treats the prepared site tables as inputs; it does not
 rerun Earth Engine, other model families, or the original calibration workflow.
 It downloads either publisher supplement if absent, refits each source in its
-own directory, and renders the comparison. To fit one variant directly:
+own directory, and renders the comparison. To fit the variants directly:
 
 ```sh
 uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source hua_2022 --n-jobs 4
 uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source graven_2017 --n-jobs 4
-uv run python -m notebooks.experimental.atmospheric_lognormal_variants plot
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants plot --overwrite-figures
+```
+
+The plot step replaces the committed `figures/experimental/fig4_atmospheric_forcing.*`
+only when given `--overwrite-figures`, as the Snakefile's rule does; without it,
+it stops before drawing. To keep the committed figure, fit and plot into another
+folder; the figure then goes to `figures/experimental/<that folder's name>/`:
+
+```sh
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source hua_2022 --n-jobs 4 --output-dir results/experimental/atmospheric_lognormal_rerun
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source graven_2017 --n-jobs 4 --output-dir results/experimental/atmospheric_lognormal_rerun
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants plot --output-dir results/experimental/atmospheric_lognormal_rerun
 ```
 
 Each `results/atmospheric_lognormal/{source}/` contains:
