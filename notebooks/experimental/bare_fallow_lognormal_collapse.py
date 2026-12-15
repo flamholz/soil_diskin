@@ -1,7 +1,7 @@
 """Bare-fallow SOC remaining on standardized log time for the lognormal model.
 
 Run .venv/bin/python notebooks/experimental/bare_fallow_lognormal_collapse.py
-to write figures/bare_fallow_lognormal_collapse.{png,svg} and the corresponding
+to write figures/experimental/bare_fallow_lognormal_collapse.{png,svg} and the corresponding
 _points.csv and _series.csv tables under results/experimental.
 
 As in bare_fallow_fl_collapse.py, every panel shows stock divided by its
@@ -32,10 +32,10 @@ from notebooks.experimental.bare_fallow_fl_collapse import (  # noqa: E402
     RESULTS, plot_observations, site_marker_key, sources_of_t_and_fm)
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import ATMOSPHERE, INK, save  # noqa: E402
-from notebooks.plot_lognormal_age_collapse import standardized_age_cdf  # noqa: E402
+from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf  # noqa: E402
 from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
 
-FIGURE = ROOT / 'figures/bare_fallow_lognormal_collapse'
+FIGURE = ROOT / 'figures/experimental/bare_fallow_lognormal_collapse'
 TITLES = {
     'fallow fit': 'Lognormal parameters fitted to each decline',
     'products': 'T and Fm from MODIS NPP and Shi et al. (2020)',

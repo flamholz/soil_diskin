@@ -153,7 +153,7 @@ def make_plots(metrics, predictions, output):
     save_figure(fig, output, "best_shape_scatter")
 
 
-def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None):
+def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None, figure_dir=None):
     if not 1 < beta_min < beta_max or n_betas < 2:
         raise ValueError("1 < beta-min < beta-max and n-betas>=2 required")
     output = Path(output)
@@ -203,7 +203,9 @@ def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None):
             print(f"beta={beta:.2f}: RMSE={score['RMSE']:.6f}, KGE={score['KGE']:.6f}; "
                   f"calibrated={score['calibrated_N']}/{len(sites)}, boundaries={score['boundary_N']}", flush=True)
         fits, metrics = pd.DataFrame(rows), pd.DataFrame(scores)
-        make_plots(metrics, fits, output)
+        figures = output if figure_dir is None else Path(figure_dir)
+        figures.mkdir(parents=True, exist_ok=True)
+        make_plots(metrics, fits, figures)
         metadata.update(all_calibrated=bool(fits.calibrated.all()),
                         best_rmse_beta=float(metrics.loc[metrics.RMSE.idxmin(), "beta"]),
                         best_kge_beta=float(metrics.loc[metrics.KGE.idxmax(), "beta"]))
@@ -213,6 +215,8 @@ def main(output, beta_min=1.2, beta_max=5., n_betas=20, limit=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "results/experimental/generalized_lognormal_scan")
+    parser.add_argument("--figure-dir", type=Path, default=ROOT / "figures/experimental/generalized_lognormal_scan",
+                        help="Folder for the figures; the tables stay in the output folder.")
     parser.add_argument("--beta-min", type=float, default=1.2)
     parser.add_argument("--beta-max", type=float, default=5.)
     parser.add_argument("--n-betas", type=int, default=20)

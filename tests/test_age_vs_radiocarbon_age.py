@@ -4,7 +4,7 @@ import numpy as np
 from scipy.integrate import quad
 from scipy.linalg import expm
 
-from notebooks.plot_age_vs_radiocarbon_age import compartmental_fm, general_powerlaw_fm
+from notebooks.experimental.plot_age_vs_radiocarbon_age import compartmental_fm, general_powerlaw_fm
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.continuum_models import GeneralPowerLawDisKin
 from soil_diskin.radiocarbon_utils import AtmC14

@@ -44,6 +44,7 @@ fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_obser
 BULK_INPUT = ROOT/'results/all_sites_14C_turnover.csv'
 LAYERED_INPUT = ROOT/'results/all_sites_14C_turnover_depth_resolved.csv'
 OUTPUT = ROOT/'results/experimental/lognormal_randomization'
+FIGURES = ROOT/'figures/experimental/lognormal_randomization'
 
 
 def randomize_inputs(sites, seed):
@@ -70,7 +71,7 @@ def randomize_inputs(sites, seed):
     return out, excluded
 
 
-def plot_parameters(tables, seed, output_dir):
+def plot_parameters(tables, seed, output_dir, figures):
     """Compare original and shuffled fits, using crosses for compromises."""
     regressions = []
     with plt.style.context(ROOT/'notebooks/style.mpl'):
@@ -125,13 +126,14 @@ def plot_parameters(tables, seed, output_dir):
                  ha='center', fontsize=9, color='#555555')
         fig.subplots_adjust(left=.08, right=.98, bottom=.30, top=.81, wspace=.12)
         for extension in ['png', 'pdf', 'svg']:
-            fig.savefig(output_dir/f'mu_vs_sigma.{extension}', dpi=300, bbox_inches='tight')
+            fig.savefig(figures/f'mu_vs_sigma.{extension}', dpi=300, bbox_inches='tight')
         plt.close(fig)
     pd.DataFrame(regressions).to_csv(output_dir/'mu_vs_sigma_linear_fits.csv', index=False)
 
 
-def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, seed=42, n_jobs=4):
+def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, seed=42, n_jobs=4, figure_dir=None):
     output_dir = Path(output_dir)
+    figures = output_dir if figure_dir is None else Path(figure_dir)
     require_empty_output(output_dir)
     inputs = {'Bulk': Path(bulk_input), 'Depth-resolved': Path(layered_input)}
     prepared = {name: randomize_inputs(pd.read_csv(path, dtype={'profile_id': str}), seed)
@@ -170,7 +172,8 @@ def main(bulk_input=BULK_INPUT, layered_input=LAYERED_INPUT, output_dir=OUTPUT, 
                                           'fit_status_counts': counts,
                                           'original_fit_status_counts': tables[name].original_calibration_status.value_counts().to_dict()}
             print(f'{name}: {metadata["datasets"][name]}', flush=True)
-        plot_parameters(tables, seed, output_dir)
+        figures.mkdir(parents=True, exist_ok=True)
+        plot_parameters(tables, seed, output_dir, figures)
     print(f'Saved experiment and mu-versus-sigma figure to {output_dir}', flush=True)
 
 
@@ -179,6 +182,7 @@ if __name__ == '__main__':
     parser.add_argument('--bulk-input', type=Path, default=BULK_INPUT)
     parser.add_argument('--layered-input', type=Path, default=LAYERED_INPUT)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT, help='Use a new or empty directory.')
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--n-jobs', type=int, default=4)
     main(**vars(parser.parse_args()))

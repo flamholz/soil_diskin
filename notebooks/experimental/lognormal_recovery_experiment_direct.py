@@ -33,6 +33,7 @@ from soil_diskin.run_output import require_empty_output, run_record  # noqa: E40
 
 fit_observation = import_module('notebooks.03b_lognormal_calibration').fit_observation
 OUTPUT = ROOT/'results/experimental/lognormal_recovery_direct'
+FIGURES = ROOT/'figures/experimental/lognormal_recovery_direct'
 MU_RANGE, SIGMA_RANGE = (-4., 6.), (1., 4.)
 MU_TOLERANCE, SIGMA_TOLERANCE = .1, .05
 
@@ -92,7 +93,7 @@ def plot_recovery(table, seed, output_dir):
         plt.close(fig)
 
 
-def main(output_dir=OUTPUT, seed=42, n_draws=100, n_jobs=4):
+def main(output_dir=OUTPUT, seed=42, n_draws=100, n_jobs=4, figure_dir=None):
     if n_draws < 1:
         raise ValueError('n_draws must be positive')
     output_dir = Path(output_dir)
@@ -124,7 +125,9 @@ def main(output_dir=OUTPUT, seed=42, n_draws=100, n_jobs=4):
                         finite_fits=int(finite.sum()), recovered=int(table.recovered.sum()),
                         parameter_rmse={p: float(np.sqrt(np.mean(table.loc[finite, p+'_error']**2)))
                                         if finite.any() else None for p in ['mu', 'sigma']})
-        plot_recovery(table, seed, output_dir)
+        figures = output_dir if figure_dir is None else Path(figure_dir)
+        figures.mkdir(parents=True, exist_ok=True)
+        plot_recovery(table, seed, figures)
         print(f'Recovered {table.recovered.sum()}/{n_draws}; {metadata["fit_status_counts"]}', flush=True)
         print(f'Parameter RMSE: {metadata["parameter_rmse"]}', flush=True)
     print(f'Saved recovery results and figures to {output_dir}', flush=True)
@@ -133,6 +136,7 @@ def main(output_dir=OUTPUT, seed=42, n_draws=100, n_jobs=4):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--n-draws', type=int, default=100)
     parser.add_argument('--n-jobs', type=int, default=4)

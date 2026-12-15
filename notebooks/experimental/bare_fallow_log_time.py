@@ -1,7 +1,7 @@
 """Bare-fallow SOC stocks decline linearly in log time.
 
 Run: python notebooks/experimental/bare_fallow_log_time.py
-Writes figures/bare_fallow_log_time.{png,svg}.
+Writes figures/experimental/bare_fallow_log_time.{png,svg}.
 
 Data: Fujisaki et al. (2026), Sci. Data 13,
 https://doi.org/10.1038/s41597-026-06863-7. The tables in
@@ -92,7 +92,7 @@ def main():
         ax.legend(loc='upper right', fontsize=7.5)
     axes['Grassland-prior bare fallows'].set_ylabel('SOC stock / initial stock')
 
-    destination = ROOT / 'figures/bare_fallow_log_time'
+    destination = ROOT / 'figures/experimental/bare_fallow_log_time'
     for extension in ['png', 'svg']:
         fig.savefig(destination.with_suffix('.' + extension), dpi=150)
     print(f'Saved {destination}.{{png,svg}}')

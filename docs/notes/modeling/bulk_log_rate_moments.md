@@ -222,7 +222,7 @@ be plotted on the same coordinates.
 ## Reproduction and outputs
 
 ```sh
-.venv/bin/python notebooks/plot_bulk_log_rate_moments.py
+.venv/bin/python notebooks/experimental/plot_bulk_log_rate_moments.py
 .venv/bin/python -m pytest -q tests/test_bulk_log_rate_moments.py
 ```
 
@@ -231,11 +231,11 @@ of the exponential density, the zero-offset limit and scaling, the
 hockey-stick moments against the explicit Levy density at \(\alpha=1/2\),
 the single-rate limit at \(\alpha=1\), and invalid parameter domains.
 
-- [Scatter plots (PNG)](../../../figures/bulk_log_rate_moments.png)
-- [Vector figure (PDF)](../../../figures/bulk_log_rate_moments.pdf)
-- [Vector figure (SVG)](../../../figures/bulk_log_rate_moments.svg)
-- [Per-record moments and fitted parameters (CSV)](../../../figures/bulk_log_rate_moments.csv)
-- [Correlation summary (CSV)](../../../figures/bulk_log_rate_moments_correlations.csv)
+- [Scatter plots (PNG)](../../../figures/experimental/bulk_log_rate_moments.png)
+- [Vector figure (PDF)](../../../figures/experimental/bulk_log_rate_moments.pdf)
+- [Vector figure (SVG)](../../../figures/experimental/bulk_log_rate_moments.svg)
+- [Per-record moments and fitted parameters (CSV)](../../../figures/experimental/bulk_log_rate_moments.csv)
+- [Correlation summary (CSV)](../../../figures/experimental/bulk_log_rate_moments_correlations.csv)
 - [Reproduction script](../../../notebooks/plot_bulk_log_rate_moments.py)
 
 The subsequent [1,000-shuffle refitting experiment](bulk_log_rate_shuffle.md)

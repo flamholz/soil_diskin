@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from notebooks.vegetation_lag_sensitivity import (
+from notebooks.experimental.vegetation_lag_sensitivity import (
     equivalent_soil_time,
     exponential_lag_cdf,
 )

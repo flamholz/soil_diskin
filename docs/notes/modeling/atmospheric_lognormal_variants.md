@@ -8,7 +8,7 @@ test that one atmospheric product is superior.
 
 ## Results
 
-![Figure 4 atmospheric comparison](../../../figures/fig4_atmospheric_forcing.png)
+![Figure 4 atmospheric comparison](../../../figures/experimental/fig4_atmospheric_forcing.png)
 
 | Atmospheric record | Bulk N | Bulk RMSE | Bulk KGE | Layer N | Layer RMSE | Layer KGE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -71,7 +71,7 @@ new-carbon fractions are used only for evaluation. Predictions reuse script
 From the repository root, with the existing Figure 4 site and prediction tables:
 
 ```sh
-uv run snakemake --snakefile Snakefile.atmospheric --cores 4
+uv run snakemake --snakefile notebooks/experimental/Snakefile.atmospheric --cores 4
 ```
 
 This separate Snakefile treats the prepared site tables as inputs; it does not
@@ -80,9 +80,9 @@ It downloads either publisher supplement if absent, refits each source in its
 own directory, and renders the comparison. To fit one variant directly:
 
 ```sh
-uv run python -m notebooks.atmospheric_lognormal_variants fit --source hua_2022 --n-jobs 4
-uv run python -m notebooks.atmospheric_lognormal_variants fit --source graven_2017 --n-jobs 4
-uv run python -m notebooks.atmospheric_lognormal_variants plot
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source hua_2022 --n-jobs 4
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants fit --source graven_2017 --n-jobs 4
+uv run python -m notebooks.experimental.atmospheric_lognormal_variants plot
 ```
 
 Each `results/atmospheric_lognormal/{source}/` contains:

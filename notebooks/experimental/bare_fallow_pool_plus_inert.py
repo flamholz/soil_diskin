@@ -3,7 +3,7 @@
 Run: python notebooks/experimental/bare_fallow_pool_plus_inert.py
 Writes results/experimental/bare_fallow_pool_plus_inert.csv (fits),
 bare_fallow_pool_plus_inert_radiocarbon.csv (old-pool ages implied by
-radiocarbon measurements) and figures/bare_fallow_pool_plus_inert.{png,svg}
+radiocarbon measurements) and figures/experimental/bare_fallow_pool_plus_inert.{png,svg}
 (the fits on the data, with the lognormal fits and 95% bands of
 bare_fallow_rate_fits.py, read from bare_fallow_rate_fits_bands.csv).
 
@@ -247,7 +247,7 @@ def plot(table, regions, rate_fits, measured_errors):
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc='outside upper center', ncols=3, fontsize=8.5, frameon=False)
     fig.supxlabel('years since fallow start (shaded: beyond the last measurement)', fontsize=10)
     fig.supylabel('SOC stock / first measurement', fontsize=10)
-    save(fig, ROOT / 'figures/bare_fallow_pool_plus_inert')
+    save(fig, ROOT / 'figures/experimental/bare_fallow_pool_plus_inert')
 
 
 if __name__ == '__main__':

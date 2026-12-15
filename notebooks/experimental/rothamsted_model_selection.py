@@ -2,7 +2,7 @@
 
 Run: python notebooks/experimental/rothamsted_model_selection.py  (about 15 min)
 Writes results/experimental/rothamsted_model_selection_{fits,posteriors}.csv
-and figures/rothamsted_model_selection.{png,svg}.
+and figures/experimental/rothamsted_model_selection.{png,svg}.
 
 Data, all for the Highfield sward before the fallow or the nearest analogue:
   fallow      9 stocks 1959-2023, t C/ha (0-23 cm, equivalent mass), each with

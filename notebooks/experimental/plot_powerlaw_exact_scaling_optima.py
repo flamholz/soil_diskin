@@ -22,14 +22,14 @@ from notebooks.depth_resolved_powerlaw import ATMOSPHERE, LAYERS
 from notebooks.experimental import bulk_powerlaw_alpha_rmse as bulk
 from notebooks.experimental.depth_powerlaw_alpha_rmse import fit_alpha
 from notebooks.experimental.plot_powerlaw_alpha_rmse import SCORES
-from notebooks.kinetics_plot import KINETICS_STYLE
-from notebooks.plot_raw_fnew_ols import PALETTE, ROOT
+from notebooks.experimental.kinetics_plot import KINETICS_STYLE
+from notebooks.experimental.plot_raw_fnew_ols import PALETTE, ROOT
 from soil_diskin.continuum_models import GeneralPowerLawDisKin
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere
 from soil_diskin.radiocarbon_utils import load_atm14c
 
 
-OUTPUT = ROOT / "figures/generalized_powerlaw_exact_scaling_optima"
+OUTPUT = ROOT / "figures/experimental/generalized_powerlaw_exact_scaling_optima"
 
 
 def upper_gamma(alpha, z):

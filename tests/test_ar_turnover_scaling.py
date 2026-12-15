@@ -3,7 +3,7 @@ import pandas as pd
 
 from notebooks.experimental.scaled_fl_radiocarbon import fl_predictions
 from notebooks.experimental.scaled_lognormal_radiocarbon import ln_predictions
-from notebooks.kinetics_plot import ROOT
+from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.lognormal import inner_integral, single_pool_radiocarbon_peak
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.radiocarbon_utils import decayed_atmospheric_peak, load_atm14c, scaled_fraction_modern

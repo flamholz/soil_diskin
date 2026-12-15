@@ -3,7 +3,7 @@
 Run: python notebooks/experimental/bare_fallow_fl_collapse.py  (a few seconds)
 Reads results/experimental/bare_fallow_rate_fits.csv (bare_fallow_rate_fits.py)
 and the independent estimates of bare_fallow_prediction_tests.estimates().
-Writes figures/bare_fallow_fl_collapse.{png,svg},
+Writes figures/experimental/bare_fallow_fl_collapse.{png,svg},
 results/experimental/bare_fallow_fl_collapse_points.csv (every measurement
 with its tau under each source) and
 results/experimental/bare_fallow_fl_collapse_series.csv (per series and source:
@@ -15,7 +15,7 @@ With no input after the fallow starts, the stock left after t years is the
 steady-state carbon older than t: C(t)/C0 = 1 - cdfA(t). For the alpha=1
 power law, while t << t_max (docs/notes/modeling/powerlaw_radiocarbon_derivation.md),
     1 - cdfA(t) ~= 1 - tau,   tau = ln(1 + t/t_min) / (ln(t_max/t_min) - EulerGamma),
-the survival form of the normalization in notebooks/plot_powerlaw_kinetics.py.
+the survival form of the normalization in notebooks/experimental/plot_powerlaw_kinetics.py.
 Every series is plotted as measured stock / first measurement against its own
 tau, so only the horizontal axis changes between panels.
 
@@ -59,7 +59,7 @@ from soil_diskin.continuum_models import PowerLawDisKin  # noqa: E402
 from soil_diskin.powerlaw_calibration import fit_observation  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
-FIGURE = ROOT / 'figures/bare_fallow_fl_collapse'
+FIGURE = ROOT / 'figures/experimental/bare_fallow_fl_collapse'
 SOURCES = {
     'fallow fit': 'T and Fm inferred from the FL fit to the decline',
     'products': 'T and Fm observed: MODIS NPP turnover, Shi et al. (2020) Fm',

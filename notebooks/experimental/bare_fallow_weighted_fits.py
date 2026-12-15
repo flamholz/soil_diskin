@@ -2,7 +2,7 @@
 
 Run: python notebooks/experimental/bare_fallow_weighted_fits.py  (a few minutes)
 Writes results/experimental/bare_fallow_weighted_fits.csv and, for Rothamsted,
-figures/bare_fallow_weighted_fits_rothamsted.{png,svg}.
+figures/experimental/bare_fallow_weighted_fits_rothamsted.{png,svg}.
 
 Only series that report a spread for every sampling date are fitted:
 Rothamsted, Versailles, Grignon, Askov B3 and B4. Stocks are fitted in
@@ -228,7 +228,7 @@ def plot(fits):
         ax.spines[['top', 'right']].set_visible(False)
         ax.legend(loc='lower left', fontsize=8, frameon=False)
     axes[0].set_ylabel('SOC stock, t C/ha (0-23 cm, equivalent mass)', fontsize=9.5)
-    save(fig, ROOT / 'figures/bare_fallow_weighted_fits_rothamsted')
+    save(fig, ROOT / 'figures/experimental/bare_fallow_weighted_fits_rothamsted')
 
 
 if __name__ == '__main__':

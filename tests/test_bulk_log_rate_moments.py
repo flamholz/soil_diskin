@@ -5,7 +5,7 @@ import pytest
 from scipy.integrate import quad
 from scipy.special import gamma
 
-from notebooks.plot_bulk_log_rate_moments import (
+from notebooks.experimental.plot_bulk_log_rate_moments import (
     hockey_stick_log_moments,
     powerlaw_log_moments,
 )

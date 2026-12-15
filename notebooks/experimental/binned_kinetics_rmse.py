@@ -17,10 +17,10 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MultipleLocator
 
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
-from notebooks.kinetics_plot import ROOT
+from notebooks.experimental.kinetics_plot import ROOT
 
 
-OUTPUT = ROOT / "figures/binned_kinetics_rmse"
+OUTPUT = ROOT / "figures/experimental/binned_kinetics_rmse"
 FL_COLOR, LN_COLOR, GUIDE_COLOR = "#A34320", "#135C80", "#303844"
 
 

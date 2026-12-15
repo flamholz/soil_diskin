@@ -39,6 +39,7 @@ from soil_diskin.run_output import require_empty_output, run_record  # noqa: E40
 
 INPUT = ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv"
 OUTPUT = ROOT / "results/experimental/slow_tail_shape"
+FIGURES = ROOT / "figures/experimental/slow_tail_shape"
 TIMES = np.array([10., 30., 100.])
 CUTOFFS = [300., 1000., 10000.]
 
@@ -187,8 +188,9 @@ def plot_results(bounds, atoms, inputs, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, grid_size=2001, limit=None):
+def main(output=OUTPUT, grid_size=2001, limit=None, figure_dir=None):
     output = Path(output)
+    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
     inputs = pd.read_csv(INPUT)
     if limit is not None:
@@ -278,7 +280,8 @@ def main(output=OUTPUT, grid_size=2001, limit=None):
         assert metadata['max_grid_refinement_change_pp'] < 2e-5
         assert metadata['max_exact_fm_error'] < 2e-9
         assert metadata['max_tail_input_relative_error'] < 2e-8
-        plot_results(bounds, atom_frame, inputs, output)
+        figures.mkdir(parents=True, exist_ok=True)
+        plot_results(bounds, atom_frame, inputs, figures)
         print(summary[summary.time_years.eq(100)].to_string(index=False), flush=True)
         print(f'Saved results to {output}', flush=True)
 
@@ -286,7 +289,8 @@ def main(output=OUTPUT, grid_size=2001, limit=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     parser.add_argument('--grid-size', type=int, default=2001)
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
-    main(args.output_dir, args.grid_size, args.limit)
+    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir)

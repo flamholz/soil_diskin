@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from notebooks.atmospheric_lognormal_variants import (
+from notebooks.experimental.atmospheric_lognormal_variants import (
     ROOT, atmospheric_regions, prepare_atmospheres, refit_group, splice_history,
 )
 from soil_diskin.lognormal import cached_radiocarbon, lognormal_radiocarbon

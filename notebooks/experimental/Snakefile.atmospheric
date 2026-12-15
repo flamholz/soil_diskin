@@ -1,0 +1,67 @@
+# Optional branch from the already-prepared Figure 4 inputs.
+# No rules here regenerate site data or overwrite the original fitted results.
+rule all:
+    input:
+        "figures/experimental/fig4_atmospheric_forcing.png",
+        "figures/experimental/fig4_atmospheric_forcing.pdf",
+        "figures/experimental/fig4_atmospheric_forcing.svg",
+        "figures/experimental/fig4_atmospheric_forcing.csv",
+
+rule download_hua:
+    output: "data/atmospheric_radiocarbon/hua_2022_monthly.xls"
+    shell:
+        "mkdir -p data/atmospheric_radiocarbon && curl -fL --retry 3 -o {output:q} "
+        "https://static.cambridge.org/content/id/urn:cambridge.org:id:article:S0033822221000953/resource/name/S0033822221000953sup002.xls"
+
+rule download_graven:
+    output: "data/atmospheric_radiocarbon/graven_2017_supplement.zip"
+    shell:
+        "mkdir -p data/atmospheric_radiocarbon && curl -fL --retry 3 -o {output:q} "
+        "https://gmd.copernicus.org/articles/10/4405/2017/gmd-10-4405-2017-supplement.zip"
+
+rule fit_lognormal_atmospheric_variant:
+    wildcard_constraints:
+        source="hua_2022|graven_2017"
+    input:
+        "results/all_sites_14C_turnover.csv",
+        "results/all_sites_14C_turnover_depth_resolved.csv",
+        "results/processed_balesdent_2018.csv",
+        "data/14C_atm.csv",
+        "data/14C_atm_annot.csv",
+        "notebooks/experimental/atmospheric_lognormal_variants.py",
+        "notebooks/03b_lognormal_calibration.py",
+        "notebooks/04_collect_continuum_model_predictions.py",
+        "notebooks/plot_atmospheric_radiocarbon_comparison.py",
+        "soil_diskin/continuum_models.py",
+        "soil_diskin/lognormal.py",
+        "soil_diskin/radiocarbon_utils.py",
+        supplement=lambda w: "data/atmospheric_radiocarbon/" + (
+            "hua_2022_monthly.xls" if w.source == "hua_2022" else "graven_2017_supplement.zip"),
+    output:
+        "results/atmospheric_lognormal/{source}/bulk_fits.csv",
+        "results/atmospheric_lognormal/{source}/layered_fits.csv",
+        "results/atmospheric_lognormal/{source}/bulk_predictions.csv",
+        "results/atmospheric_lognormal/{source}/layered_predictions.csv",
+        directory("results/atmospheric_lognormal/{source}/atmospheres"),
+        "results/atmospheric_lognormal/{source}/run.json",
+    threads: 4
+    shell:
+        "python -m notebooks.experimental.atmospheric_lognormal_variants fit --source {wildcards.source} --n-jobs {threads}"
+
+rule plot_atmospheric_variants:
+    input:
+        expand("results/atmospheric_lognormal/{source}/{dataset}_predictions.csv",
+               source=["hua_2022", "graven_2017"], dataset=["bulk", "layered"]),
+        "results/04_model_predictions/lognormal_model_predictions.csv",
+        "results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv",
+        "notebooks/experimental/atmospheric_lognormal_variants.py",
+        "notebooks/fig4.py",
+        "notebooks/style.mpl",
+        "notebooks/viz.py",
+    output:
+        "figures/experimental/fig4_atmospheric_forcing.png",
+        "figures/experimental/fig4_atmospheric_forcing.pdf",
+        "figures/experimental/fig4_atmospheric_forcing.svg",
+        "figures/experimental/fig4_atmospheric_forcing.csv",
+    shell:
+        "python -m notebooks.experimental.atmospheric_lognormal_variants plot"

@@ -5,7 +5,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from scipy.stats import spearmanr
 
-from notebooks.kinetics_plot import KINETICS_STYLE
+from notebooks.experimental.kinetics_plot import KINETICS_STYLE
 
 
 def save_fnew_comparison(pooled, within, path):

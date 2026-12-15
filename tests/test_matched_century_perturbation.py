@@ -1,6 +1,6 @@
 import numpy as np
 
-from notebooks.matched_century_perturbation import simulate
+from notebooks.experimental.matched_century_perturbation import simulate
 
 
 def test_input_step_from_matched_equilibria():

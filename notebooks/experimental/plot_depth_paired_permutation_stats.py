@@ -3,7 +3,7 @@
 import matplotlib as mpl
 from matplotlib.figure import Figure
 
-from notebooks.kinetics_plot import KINETICS_STYLE
+from notebooks.experimental.kinetics_plot import KINETICS_STYLE
 
 
 def save_stats_table(summary, path):

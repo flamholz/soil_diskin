@@ -33,6 +33,7 @@ BASELINE = ROOT / 'results/04_model_predictions/depth_resolved/lognormal_model_p
 BULK = ROOT / 'results/04_model_predictions/lognormal_model_predictions.csv'
 SHI = ROOT / 'data/shi_2020/global_delta_14C.nc'
 OUTPUT = ROOT / 'results/experimental/depth_no_cutoff'
+FIGURES = ROOT / 'figures/experimental/depth_no_cutoff'
 turnover = import_module('notebooks.02_get_turnover_14C')
 calibration = import_module('notebooks.03b_lognormal_calibration')
 generate_predictions = import_module('notebooks.04_collect_continuum_model_predictions').generate_predictions
@@ -71,7 +72,7 @@ def prepare_layers(layers, delta, filled):
     return out
 
 
-def draw_results(baseline, experiment, bulk, output):
+def draw_results(baseline, experiment, bulk, output, figures):
     """Use Figure 4's scoring/bars; identify the added intervals in orange."""
     palette = color_palette()
     deep = experiment.z_bottom_cm.gt(100)
@@ -122,7 +123,7 @@ def draw_results(baseline, experiment, bulk, output):
                  ha='center', fontsize=9)
         fig.subplots_adjust(left=.065, right=.985, bottom=.13, top=.90, wspace=.19, hspace=.38)
         for extension in ['png', 'pdf', 'svg']:
-            fig.savefig(output / f'fig4_depth_no_cutoff.{extension}', dpi=300, bbox_inches='tight')
+            fig.savefig(figures / f'fig4_depth_no_cutoff.{extension}', dpi=300, bbox_inches='tight')
         plt.close(fig)
     pd.DataFrame(metrics).to_csv(output / 'metrics.csv', index=False)
     print(pd.DataFrame(metrics)[['comparison', 'N', 'RMSE', 'KGE']].to_string(index=False), flush=True)
@@ -149,8 +150,9 @@ def validate_fits(fits):
     return diagnostics
 
 
-def main(output_dir=OUTPUT, n_jobs=4):
+def main(output_dir=OUTPUT, n_jobs=4, figure_dir=None):
     output_dir = Path(output_dir)
+    figures = output_dir if figure_dir is None else Path(figure_dir)
     require_empty_output(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = [INPUT, INPUT.with_suffix('.json'), BASELINE, BULK, SHI,
@@ -203,7 +205,8 @@ def main(output_dir=OUTPUT, n_jobs=4):
                 'max_abs_turnover_relative_residual': float(group.turnover_relative_residual.abs().max()),
                 'max_abs_fm_residual': float(group.fm_residual.abs().max())}
         predictions.loc[deep].to_csv(output_dir / 'deeper_intervals.csv', index=False)
-        draw_results(baseline, predictions, pd.read_csv(BULK), output_dir)
+        figures.mkdir(parents=True, exist_ok=True)
+        draw_results(baseline, predictions, pd.read_csv(BULK), output_dir, figures)
         metadata['outputs'] = {str(path.relative_to(output_dir)): file_digest(path)
                                for path in output_dir.rglob('*') if path.is_file() and path.name != 'run.json'}
     print(f'Completed experimental run: {output_dir}', flush=True)
@@ -213,4 +216,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
     parser.add_argument('--n-jobs', type=int, default=4)
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     main(**vars(parser.parse_args()))

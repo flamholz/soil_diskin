@@ -18,7 +18,7 @@ from matplotlib.ticker import MultipleLocator
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORES = ROOT / "results/experimental/generalized_powerlaw_alpha_sweep"
-OUTPUT = ROOT / "figures/generalized_powerlaw_alpha_rmse"
+OUTPUT = ROOT / "figures/experimental/generalized_powerlaw_alpha_rmse"
 
 
 def main(full_match=False):

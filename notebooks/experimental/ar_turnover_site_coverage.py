@@ -13,7 +13,7 @@ import pandas as pd
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
 from notebooks.experimental.scaled_fl_radiocarbon import fl_predictions
 from notebooks.experimental.scaled_lognormal_radiocarbon import ln_predictions
-from notebooks.kinetics_plot import ROOT
+from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.radiocarbon_utils import load_atm14c
 
 

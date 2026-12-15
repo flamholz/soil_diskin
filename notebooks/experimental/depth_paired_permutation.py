@@ -4,7 +4,7 @@ Run from the repo root with
     .venv/bin/python -m notebooks.experimental.depth_paired_permutation
 
 Inputs are the saved 5 km MODIS central fits (NPP multiplier 1) produced by
-notebooks.npp_scaling_sensitivity. Each interval has equal weight. Reassign
+notebooks.experimental.npp_scaling_sensitivity. Each interval has equal weight. Reassign
 whole fitted pairs without replacement, retaining the recipient's labeling
 duration and observed fraction. The pooled test allows any layer to donate;
 the within-profile test only exchanges layers of the same calibration profile.
@@ -24,13 +24,13 @@ from notebooks.experimental.plot_depth_paired_permutation import (
 )
 from notebooks.experimental.plot_depth_paired_permutation_stats import save_stats_table
 from notebooks.experimental.plot_fnew_rank_comparison import save_fnew_comparison
-from notebooks.kinetics_plot import ROOT
-from notebooks.plot_lognormal_age_collapse import standardized_age_cdf
+from notebooks.experimental.kinetics_plot import ROOT
+from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from soil_diskin.continuum_models import PowerLawDisKin
 
 
-SOURCE = ROOT / "figures/npp_scaling_sensitivity/records.csv"
-OUTPUT = ROOT / "figures/depth_paired_permutation"
+SOURCE = ROOT / "figures/experimental/npp_scaling_sensitivity/records.csv"
+OUTPUT = ROOT / "figures/experimental/depth_paired_permutation"
 # The original five scores select the illustrated draws. More negative FL collapse
 # correlations are a better match to its decreasing curve.
 ORIGINAL_METRICS = {"fl_rmse": "lower", "fl_rho": "lower", "ln_scaling_rmse": "lower",

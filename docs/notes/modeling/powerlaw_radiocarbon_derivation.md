@@ -150,7 +150,7 @@ D_{\rm PL}=1-F
 =\frac{\ln(1+\lambda\tau_{\max})}{\ln R-\gamma}.
 $$
 
-![Resident stock and retained radiocarbon activity per age decade. The 10–100 and 100–1,000 year intervals hold 25.0% and 25.9% of the stock. The gap between the curves shows the activity lost at each age.](../../../figures/powerlaw_radiocarbon_log_age.png)
+![Resident stock and retained radiocarbon activity per age decade. The 10–100 and 100–1,000 year intervals hold 25.0% and 25.9% of the stock. The gap between the curves shows the activity lost at each age.](../../../figures/experimental/powerlaw_radiocarbon_log_age.png)
 
 In the region where equal log ages bins contribute the same about of stock, this ratio is basically the width of the bins between  $\tau_{eff}$ and $\tau_{max}$ and the width of the bins between $\tau_{min}$ and $\tau_{max}$:
 
@@ -353,4 +353,4 @@ $$
 \sigma(R)\simeq\sqrt{\left(q(R)+\sqrt{q(R)^2+2A+s^2}\right)^2-s^2}.}
 $$
 
-The same inversion can use the exact power-law loss by setting $q(R)=\Phi^{-1}(D_{\rm PL}(R,T))$ with the exact $D_{\rm PL}$ derived above. Using the logarithmic approximation and $T=14.1$ years gives $\sigma=2.416$ at $R=10^4$ and $\sigma=2.881$ at $R=10^5$. Over this decade the analytical offset at $10^4$ is therefore **2.416**, and the rise per decade is **0.465**. Direct integration with the exact power-law and lognormal loss functions gives **2.425** and **2.887** at the same two ratios. For comparison, the 99 site fits with historical atmospheric radiocarbon give an offset of **2.403** and a slope of **0.467** per decade. [Site-level fit parameters](../../../figures/sigma_vs_powerlaw_ratio_99_sites.csv)
+The same inversion can use the exact power-law loss by setting $q(R)=\Phi^{-1}(D_{\rm PL}(R,T))$ with the exact $D_{\rm PL}$ derived above. Using the logarithmic approximation and $T=14.1$ years gives $\sigma=2.416$ at $R=10^4$ and $\sigma=2.881$ at $R=10^5$. Over this decade the analytical offset at $10^4$ is therefore **2.416**, and the rise per decade is **0.465**. Direct integration with the exact power-law and lognormal loss functions gives **2.425** and **2.887** at the same two ratios. For comparison, the 99 site fits with historical atmospheric radiocarbon give an offset of **2.403** and a slope of **0.467** per decade. [Site-level fit parameters](../../../figures/experimental/sigma_vs_powerlaw_ratio_99_sites.csv)

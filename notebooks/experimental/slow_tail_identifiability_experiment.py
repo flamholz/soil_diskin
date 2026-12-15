@@ -46,6 +46,7 @@ from notebooks.experimental.slow_tail_shape_experiment import radio_response  # 
 INPUT = ROOT/'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv'
 OBS = ROOT/'results/processed_balesdent_2018.csv'
 OUTPUT = ROOT/'results/experimental/slow_tail_identifiability'
+FIGURES = ROOT/'figures/experimental/slow_tail_identifiability'
 CUTOFFS = [100., 300., 1000., 10000.]
 TIMES = [10., 30., 100.]
 
@@ -258,8 +259,9 @@ def make_figures(bounds, mass_bounds, summary, coverage, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, grid_size=3601, limit=None):
+def main(output=OUTPUT, grid_size=3601, limit=None, figure_dir=None):
     output = Path(output)
+    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
     inputs, observations = pd.read_csv(INPUT), pd.read_csv(OBS)
     align = ['Latitude', 'Longitude', 'Ctotal_0-100estim']
@@ -351,7 +353,8 @@ def main(output=OUTPUT, grid_size=3601, limit=None):
             metadata[name] = all_results[name].max()
         assert metadata['max_grid_change'] < 2e-5
         summary, coverage, mass_summary = summarize(bounds, mass_bounds, output)
-        make_figures(bounds, mass_bounds, summary, coverage, output)
+        figures.mkdir(parents=True, exist_ok=True)
+        make_figures(bounds, mass_bounds, summary, coverage, figures)
         print(mass_summary.to_string(index=False), flush=True)
         print(coverage.to_string(index=False), flush=True)
 
@@ -359,7 +362,8 @@ def main(output=OUTPUT, grid_size=3601, limit=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     parser.add_argument('--grid-size', type=int, default=3601)
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
-    main(args.output_dir, args.grid_size, args.limit)
+    main(args.output_dir, args.grid_size, args.limit, figure_dir=args.figure_dir)

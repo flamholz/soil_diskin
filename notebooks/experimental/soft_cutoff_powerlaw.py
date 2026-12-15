@@ -113,7 +113,7 @@ def save_figure(fig, output, name):
     plt.close(fig)
 
 
-def make_comparison(predictions, baselines, output):
+def make_comparison(predictions, baselines, figures):
     fig, axes = plt.subplots(2, 2, figsize=(10, 10), sharex=True, sharey=True)
     metrics = []
     for col, (alpha, baseline, color) in enumerate(zip(ALPHAS, baselines, COLORS)):
@@ -134,11 +134,11 @@ def make_comparison(predictions, baselines, output):
              "Bars propagate SoilGrids stock q05/q95 scenarios; they are not prediction confidence intervals.",
              ha="center", fontsize=10)
     fig.subplots_adjust(left=.10, right=.97, bottom=.13, top=.89, hspace=.30, wspace=.18)
-    save_figure(fig, output, "balesdent_comparison")
+    save_figure(fig, figures, "balesdent_comparison")
     return pd.DataFrame(metrics)
 
 
-def make_distributions(fits, sites, site_row, output):
+def make_distributions(fits, sites, site_row, output, figures):
     central = fits[fits.scenario.eq("central")]
     # Covers the smooth slow/fast rolloffs of every fitted input distribution.
     lo = min(central.epsilon) / 100
@@ -173,7 +173,7 @@ def make_distributions(fits, sites, site_row, output):
     fig.text(.5, .015, "Input rates: S(t) = ∫ exp(−kt) p(k) dk. No hard minimum rate; both tails smoothly vanish.",
              ha="center", fontsize=10)
     fig.subplots_adjust(left=.08, right=.98, top=.76, bottom=.27, wspace=.28)
-    save_figure(fig, output, f"rate_distributions_site_{site_row}")
+    save_figure(fig, figures, f"rate_distributions_site_{site_row}")
     pd.DataFrame(curves).to_csv(output / f"rate_distributions_site_{site_row}.csv", index=False)
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.2), sharex=True, sharey=True)
@@ -192,11 +192,12 @@ def make_distributions(fits, sites, site_row, output):
     fig.text(.5, .035, "Each curve is one record's normalized input distribution; repeated site observations may overlap.",
              ha="center", fontsize=10)
     fig.subplots_adjust(left=.08, right=.98, bottom=.18, top=.80, wspace=.20)
-    save_figure(fig, output, "rate_distributions_all_sites")
+    save_figure(fig, figures, "rate_distributions_all_sites")
 
 
-def main(output, site_row=0, limit=None):
+def main(output, site_row=0, limit=None, figure_dir=None):
     output = Path(output)
+    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
     sources = [ROOT / "results/all_sites_14C_turnover.csv",
                ROOT / "results/processed_balesdent_2018.csv",
@@ -247,9 +248,10 @@ def main(output, site_row=0, limit=None):
             pd.DataFrame(fits).to_csv(output / "fits.csv", index=False)
             pd.DataFrame(predictions).to_csv(output / "predictions.csv", index=False)
         fits, predictions = pd.DataFrame(fits), pd.DataFrame(predictions)
-        scores = make_comparison(predictions, baselines, output)
+        figures.mkdir(parents=True, exist_ok=True)
+        scores = make_comparison(predictions, baselines, figures)
         scores.to_csv(output / "metrics.csv", index=False)
-        make_distributions(fits, sites, site_row, output)
+        make_distributions(fits, sites, site_row, output, figures)
         summary = fits.groupby(["alpha", "scenario"]).agg(
             N=("calibrated", "size"), calibrated=("calibrated", "sum"),
             boundary_fits=("at_bound", "sum"), max_objective=("objective_value", "max"),
@@ -264,6 +266,8 @@ def main(output, site_row=0, limit=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "results/experimental/soft_cutoff_powerlaw")
+    parser.add_argument("--figure-dir", type=Path, default=ROOT / "figures/experimental/soft_cutoff_powerlaw",
+                        help="Folder for the figures; the tables stay in the output folder.")
     parser.add_argument("--site-row", type=int, default=0)
     parser.add_argument("--limit", type=int)
     main(**vars(parser.parse_args()))

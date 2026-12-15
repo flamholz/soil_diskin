@@ -89,7 +89,7 @@ def main():
         assert np.isfinite(values).all() and (values >= 0).all()
         np.testing.assert_allclose(np.trapezoid(values, logk), masses[name], atol=1e-8, rtol=1e-6)
 
-    output = ROOT / "figures"
+    output = ROOT / "figures/experimental"
     stem = f"site_soft_cutoff_alpha_scan_rates_{site_row}_kge"
     cmap = ListedColormap(plt.colormaps["viridis"](np.linspace(.05, .90, 256)))
     norm = Normalize(fits.KGE.min(), fits.KGE.max())

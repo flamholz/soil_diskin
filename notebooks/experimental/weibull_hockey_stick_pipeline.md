@@ -135,7 +135,7 @@ Reproduces the main panel of `notebooks/fig3.py` (predicted vs. observed
 `F_new`, `y=x` reference line, KGE + RMSE box per model) as a 3×3 grid and adds
 the hockey-stick model as **panel D** (red), next to the power-law, lognormal
 and gamma continuum models, the CLM4.5/JSBACH ESMs, and the three
-reduced-complexity models. Output: `figures/fig3_weibull.png` / `.svg`.
+reduced-complexity models. Output: `figures/experimental/fig3_weibull.png` / `.svg`.
 
 ## 4. Result
 

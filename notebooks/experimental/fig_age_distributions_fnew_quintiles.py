@@ -34,9 +34,9 @@ from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin
 REPO = Path(__file__).resolve().parents[2]
 QUANTILES = np.arange(0.1, 1.0, 0.2)
 NORMALIZED_AGES = np.logspace(-7, 6, 700)
-OUTPUT = REPO / "figures/age_distributions_fnew_quintiles.png"
-OUTPUT_LINEAR = REPO / "figures/age_distributions_fnew_quintiles_linear_y.png"
-OUTPUT_CDF = REPO / "figures/age_distributions_fnew_quintiles_cdf.png"
+OUTPUT = REPO / "figures/experimental/age_distributions_fnew_quintiles.png"
+OUTPUT_LINEAR = REPO / "figures/experimental/age_distributions_fnew_quintiles_linear_y.png"
+OUTPUT_CDF = REPO / "figures/experimental/age_distributions_fnew_quintiles_cdf.png"
 RCM_LABELS = {
     "CESM": r"CESM1 ($^{14}$C)",
     "IPSL": r"IPSL ($^{14}$C)",

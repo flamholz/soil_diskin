@@ -1,7 +1,7 @@
 """Why the Rothamsted site calibration misses the fallow: one distribution, three averages.
 
 Run: python notebooks/experimental/rothamsted_calibration_diagnosis.py
-Writes figures/rothamsted_calibration_diagnosis.{png,svg} and prints the numbers.
+Writes figures/experimental/rothamsted_calibration_diagnosis.{png,svg} and prints the numbers.
 
 Turnover, radiocarbon and the fallow decline are all averages over the same
 steady-state distribution of the stock over turnover times tau = 1/k:
@@ -116,7 +116,7 @@ def main():
         ax.grid(color=GRID, linewidth=.8)
         ax.set_axisbelow(True)
         ax.spines[['top', 'right']].set_visible(False)
-    save(fig, ROOT / 'figures/rothamsted_calibration_diagnosis')
+    save(fig, ROOT / 'figures/experimental/rothamsted_calibration_diagnosis')
 
 
 if __name__ == '__main__':

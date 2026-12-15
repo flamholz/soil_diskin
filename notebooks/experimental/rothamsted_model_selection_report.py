@@ -2,8 +2,8 @@
 
 Run: python notebooks/experimental/rothamsted_model_selection_report.py
 Reads results/experimental/rothamsted_model_selection_{fits,posteriors}.csv;
-writes figures/rothamsted_model_selection.{png,svg} (fallow fits to all data
-and AIC differences) and figures/rothamsted_model_selection_holdout.{png,svg}
+writes figures/experimental/rothamsted_model_selection.{png,svg} (fallow fits to all data
+and AIC differences) and figures/experimental/rothamsted_model_selection_holdout.{png,svg}
 (each data type predicted with that type held out).
 """
 
@@ -97,7 +97,7 @@ def plot_overview(fits):
         ax.grid(color=GRID, linewidth=.8)
         ax.set_axisbelow(True)
         ax.spines[['top', 'right']].set_visible(False)
-    save(fig, ROOT / 'figures/rothamsted_model_selection')
+    save(fig, ROOT / 'figures/experimental/rothamsted_model_selection')
 
 
 def plot_holdout(posteriors):
@@ -124,7 +124,7 @@ def plot_holdout(posteriors):
     axes[0, 0].set_ylim(len(ORDER) - .4, -.6)
     fig.suptitle('Each data type predicted from the others (posterior median, 95% interval); '
                  'grey: observed ± 1.96 SE', fontsize=11, color=INK, x=.01, ha='left')
-    save(fig, ROOT / 'figures/rothamsted_model_selection_holdout')
+    save(fig, ROOT / 'figures/experimental/rothamsted_model_selection_holdout')
 
 
 def main():

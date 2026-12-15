@@ -177,6 +177,6 @@ For comparison, regressing $\mu$ on $\sigma$ in the 99 original fits gives an ob
 
 Each colored curve joins pairs of $\sigma$ and $\mu$ that give the same value of the labeled measurement. Both panels show the same 99 soil fits obtained with the historical atmospheric record. In panel B, the orange curves show what soil radiocarbon would be at those parameter values if the atmosphere had always been $F_a=1$.
 
-![Turnover-time and soil-radiocarbon isolines over the fitted log rates.](../../../figures/lognormal_constraint_isolines.png)
+![Turnover-time and soil-radiocarbon isolines over the fitted log rates.](../../../figures/experimental/lognormal_constraint_isolines.png)
 
 The diamond marks the fixed-atmosphere reference soil in both panels. Starting at the diamond and moving a little to the right, follow the thick blue curve to keep $T=14.57$ years or the thick orange curve to keep $F=0.89545$. Their local slopes are **2.32** and **5.65**, respectively. The dashed line shows the observed slope of **3.98** across the soils.

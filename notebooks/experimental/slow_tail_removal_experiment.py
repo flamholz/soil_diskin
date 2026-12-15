@@ -42,6 +42,7 @@ from notebooks.experimental.slow_tail_shape_experiment import radio_response  # 
 INPUT = ROOT/'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv'
 OBS = ROOT/'results/processed_balesdent_2018.csv'
 OUTPUT = ROOT/'results/experimental/slow_tail_removal'
+FIGURES = ROOT/'figures/experimental/slow_tail_removal'
 CUTOFFS = [100., 300., 1000., 10000.]
 FIT_TOL = 1e-7
 
@@ -217,8 +218,9 @@ def make_figures(predictions, scores, calibration, output):
     plt.close(fig)
 
 
-def main(output=OUTPUT, limit=None, draws=10000):
+def main(output=OUTPUT, limit=None, draws=10000, figure_dir=None):
     output = Path(output)
+    figures = output if figure_dir is None else Path(figure_dir)
     require_empty_output(output)
     inputs, observations = pd.read_csv(INPUT), pd.read_csv(OBS)
     align = ['Latitude', 'Longitude', 'Ctotal_0-100estim']
@@ -293,7 +295,8 @@ def main(output=OUTPUT, limit=None, draws=10000):
         assert metadata['max_turnover_relative_error'] < 1e-7
         assert metadata['max_refined_fm_error_calibrated'] < 2e-6
         assert not (exact.support_excluded).any()
-        make_figures(predictions, scores, calibration, output)
+        figures.mkdir(parents=True, exist_ok=True)
+        make_figures(predictions, scores, calibration, figures)
         print(calibration.to_string(index=False), flush=True)
         print(scores.to_string(index=False), flush=True)
 
@@ -301,7 +304,8 @@ def main(output=OUTPUT, limit=None, draws=10000):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, default=OUTPUT)
+    parser.add_argument('--figure-dir', type=Path, default=FIGURES, help='Folder for the figures; the tables stay in the output folder.')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--bootstrap-draws', type=int, default=10000)
     args = parser.parse_args()
-    main(args.output_dir, args.limit, args.bootstrap_draws)
+    main(args.output_dir, args.limit, args.bootstrap_draws, figure_dir=args.figure_dir)

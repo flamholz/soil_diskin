@@ -1,7 +1,7 @@
 """Compare mean SOC age / turnover and log-time slopes for bare fallows.
 
 Run .venv/bin/python notebooks/experimental/bare_fallow_age_turnover.py.
-Writes figures/bare_fallow_{age_turnover,age_turnover_intervals,log_slopes}.{png,svg} and
+Writes figures/experimental/bare_fallow_{age_turnover,age_turnover_intervals,log_slopes}.{png,svg} and
 results/experimental/bare_fallow_age_turnover{,_summary}.csv.
 
 This comparison excludes Bad Lauchstädt because the time series places
@@ -297,9 +297,9 @@ def main():
     summary.to_csv(RESULTS / 'bare_fallow_age_turnover_summary.csv', index=False)
     print(summary.to_string(index=False, float_format='%.4g'))
     styles = series_styles(all_series)
-    save(draw(data, styles), ROOT / 'figures/bare_fallow_age_turnover')
-    save(draw_site_intervals(data, styles), ROOT / 'figures/bare_fallow_age_turnover_intervals')
-    save(draw(data, styles, slopes=True), ROOT / 'figures/bare_fallow_log_slopes')
+    save(draw(data, styles), ROOT / 'figures/experimental/bare_fallow_age_turnover')
+    save(draw_site_intervals(data, styles), ROOT / 'figures/experimental/bare_fallow_age_turnover_intervals')
+    save(draw(data, styles, slopes=True), ROOT / 'figures/experimental/bare_fallow_log_slopes')
 
 
 if __name__ == '__main__':

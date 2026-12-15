@@ -4,9 +4,9 @@ Run: python notebooks/experimental/bare_fallow_rate_fits.py  (about 2 min)
 Writes results/experimental/bare_fallow_rate_fits.csv,
 results/experimental/bare_fallow_rate_fits_bands.csv (best curve and 95% band
 of every fit, out to 150 years) and three figures:
-figures/bare_fallow_rate_fits.{png,svg} (fitted curves with 95% bands),
-figures/bare_fallow_rate_fits_mu_sigma.{png,svg} and
-figures/bare_fallow_rate_fits_turnover_fm.{png,svg} (estimates and intervals).
+figures/experimental/bare_fallow_rate_fits.{png,svg} (fitted curves with 95% bands),
+figures/experimental/bare_fallow_rate_fits_mu_sigma.{png,svg} and
+figures/experimental/bare_fallow_rate_fits_turnover_fm.{png,svg} (estimates and intervals).
 Series and data are those of bare_fallow_log_time.py.
 
 With steady stocks before the fallow, no inputs once it starts, and
@@ -63,7 +63,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
-from notebooks.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
+from notebooks.experimental.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
 from soil_diskin.continuum_models import (  # noqa: E402
     LognormalDisKin, LognormalDisKinFast, PowerLawDisKin)
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
@@ -72,7 +72,7 @@ from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 TABLE = ROOT / 'results/experimental/bare_fallow_rate_fits.csv'
 BANDS = ROOT / 'results/experimental/bare_fallow_rate_fits_bands.csv'
 BAND_YEARS = np.geomspace(.7, 150, 60)
-FIGURE = ROOT / 'figures/bare_fallow_rate_fits'
+FIGURE = ROOT / 'figures/experimental/bare_fallow_rate_fits'
 # The calibration scripts' atmospheric record; its ages are years before 2000.
 ATMOSPHERE = load_atm14c(str(ROOT / 'data/14C_atm_annot.csv'))
 POWERLAW_FM = PowerLawAtmosphere(ATMOSPHERE)

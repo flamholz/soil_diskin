@@ -5,7 +5,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from scipy.special import exp1, ndtr
 
-from notebooks.kinetics_plot import KINETICS_STYLE
+from notebooks.experimental.kinetics_plot import KINETICS_STYLE
 
 
 def save_comparison(cases, path, shuffle_title="All data shuffle"):

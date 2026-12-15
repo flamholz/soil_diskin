@@ -20,11 +20,11 @@ from matplotlib.patches import Patch
 from scipy.optimize.elementwise import find_root
 
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
-from notebooks.kinetics_plot import ROOT
-from notebooks.plot_lognormal_age_collapse import standardized_age_cdf
+from notebooks.experimental.kinetics_plot import ROOT
+from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from soil_diskin.continuum_models import PowerLawDisKin
 
-OUTPUT = ROOT / "figures/age_moment_scaling"
+OUTPUT = ROOT / "figures/experimental/age_moment_scaling"
 LOG_FACTORS = np.linspace(-1., 1., 81)
 
 

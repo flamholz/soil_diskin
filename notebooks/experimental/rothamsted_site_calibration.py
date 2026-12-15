@@ -2,7 +2,7 @@
 
 Run: python notebooks/experimental/rothamsted_site_calibration.py [--turnover YEARS]
 Writes results/experimental/rothamsted_site_calibration_{draws,summary,times}.csv
-and figures/rothamsted_site_calibration.{png,svg}; with --turnover, the central
+and figures/experimental/rothamsted_site_calibration.{png,svg}; with --turnover, the central
 turnover is replaced and every output name gets a _turnover<YEARS> suffix.
 
 Both models are calibrated to the pre-fallow soil, as the bulk calibration
@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_rate_fits import GRID, INK, MUTED, STYLES, save  # noqa: E402
-from notebooks.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
+from notebooks.experimental.plot_bulk_log_rate_moments import powerlaw_log_moments  # noqa: E402
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
 from soil_diskin.lognormal import cached_radiocarbon  # noqa: E402
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere  # noqa: E402
@@ -210,7 +210,7 @@ def plot(data, curves, radiocarbon, centre, log_sd, suffix=''):
     fig.suptitle(f'Rothamsted Highfield: fallow predicted from pre-fallow turnover '
                  f'({centre:.0f} years, ×/÷{np.exp(log_sd):.2f}) and radiocarbon',
                  fontsize=11.5, color=INK, x=.01, ha='left')
-    save(fig, ROOT / f'figures/rothamsted_site_calibration{suffix}')
+    save(fig, ROOT / f'figures/experimental/rothamsted_site_calibration{suffix}')
 
 
 if __name__ == '__main__':

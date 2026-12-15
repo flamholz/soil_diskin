@@ -3,14 +3,14 @@
 Run: python notebooks/experimental/bare_fallow_prediction_scatter.py [--inert]
 With --inert the two models are the lognormal and the lognormal plus an inert
 share (bare_fallow_lognormal_inert_fits.py), drawn in
-figures/bare_fallow_prediction_scatter_inert.{png,svg}. That model gives only
+figures/experimental/bare_fallow_prediction_scatter_inert.{png,svg}. That model gives only
 a range for radiocarbon, from an inert share without radiocarbon to one with a
 1,000-year turnover, drawn as a bar without a marker.
 Reads results/experimental/bare_fallow_rate_fits.csv (bare_fallow_rate_fits.py),
 bare_fallow_site_{products,inputs}.csv (bare_fallow_site_products.py),
 bare_fallow_grassland_inputs.csv (bare_fallow_grassland_inputs.py) and
 data/bare_fallow_literature/site_measurements.csv (rows with use_in_scatter);
-writes figures/bare_fallow_prediction_scatter.{png,svg}.
+writes figures/experimental/bare_fallow_prediction_scatter.{png,svg}.
 
 Vertical axis: turnover time and steady-state fraction modern in 2000
 predicted by the lognormal and power-law fits, with 95% intervals. Both
@@ -196,7 +196,7 @@ def main(argv=None):
          'estimate from gridded products (MODIS NPP, Shi et al. 2020)',
          'estimate from site data on vegetated plots (bar: range)'],
         loc='outside lower center', ncols=2, fontsize=8.5, frameon=False)
-    save(fig, ROOT / ('figures/bare_fallow_prediction_scatter' + ('_inert' if inert else '')))
+    save(fig, ROOT / ('figures/experimental/bare_fallow_prediction_scatter' + ('_inert' if inert else '')))
 
 
 if __name__ == '__main__':

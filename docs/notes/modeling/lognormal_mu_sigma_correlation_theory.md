@@ -179,7 +179,7 @@ For the historical calculation write $F(\mu,\sigma)=G(\mu-\sigma^2,\sigma)$. A c
 F_\mu=0.10038779,\qquad F_\sigma=-0.58248571 .
 \]
 
-For a small width increase of $0.01$ at fixed $\mu$, the predicted change in $F$ is about $-0.005825$. To restore the measured $F$, the required increase in $\mu$ is $0.005825/0.100388\approx0.0580$. Thus the historical slope is $B=-F_\sigma/F_\mu=5.80236$. Of this, $2\sigma_0=5.19472$ offsets the shift in the resident center and the remaining $0.60764$ offsets the effect of width at fixed center. The derivatives agree with centered finite differences at step sizes $10^{-3}$, $10^{-4}$, and $10^{-5}$. [Historical reference fit and derivatives](../../../figures/lognormal_constraint_slopes.json)
+For a small width increase of $0.01$ at fixed $\mu$, the predicted change in $F$ is about $-0.005825$. To restore the measured $F$, the required increase in $\mu$ is $0.005825/0.100388\approx0.0580$. Thus the historical slope is $B=-F_\sigma/F_\mu=5.80236$. Of this, $2\sigma_0=5.19472$ offsets the shift in the resident center and the remaining $0.60764$ offsets the effect of width at fixed center. The derivatives agree with centered finite differences at step sizes $10^{-3}$, $10^{-4}$, and $10^{-5}$. [Historical reference fit and derivatives](../../../figures/experimental/lognormal_constraint_slopes.json)
 
 ## 5. How the two measurements produce the across-soil slope
 
@@ -239,8 +239,8 @@ An exact check uses the stock identity on each fitted record. Regression is line
 
 ## 6. Reading the slope figure
 
-![Observed scatter, model constraints, and local slope comparison](../../../figures/lognormal_constraint_slopes.png)
+![Observed scatter, model constraints, and local slope comparison](../../../figures/experimental/lognormal_constraint_slopes.png)
 
-The figure uses the **historical atmosphere**. On the left, each gray point is a bulk fit. The diamond is the model fit at geometric-mean turnover and mean fraction modern. Blue holds turnover fixed. Purple holds the resident mean log rate fixed. Orange holds the full radiocarbon measurement fixed. In the right panel, the orange–purple difference shows how much extra compensation is required when the resident spread changes. Green combines the blue and orange slopes using the observed input variances. Black is the regression across the 99 original fits. [Figure PDF](../../../figures/lognormal_constraint_slopes.pdf) · [Plotting code](../../../notebooks/plot_lognormal_constraint_slopes.py)
+The figure uses the **historical atmosphere**. On the left, each gray point is a bulk fit. The diamond is the model fit at geometric-mean turnover and mean fraction modern. Blue holds turnover fixed. Purple holds the resident mean log rate fixed. Orange holds the full radiocarbon measurement fixed. In the right panel, the orange–purple difference shows how much extra compensation is required when the resident spread changes. Green combines the blue and orange slopes using the observed input variances. Black is the regression across the 99 original fits. [Figure PDF](../../../figures/experimental/lognormal_constraint_slopes.pdf) · [Plotting code](../../../notebooks/plot_lognormal_constraint_slopes.py)
 
 A shared slow input-rate quantile is a possible physical interpretation of a straight line. The lognormal quantile satisfies $\ln k_p=\mu+\sigma\Phi^{-1}(p)$. If measurements independently establish that $k_p$ has a common value at the same $p<1/2$ across soils, then $\mu=\ln k_p-\Phi^{-1}(p)\sigma$ predicts a positive slope. The litter experiments of Forney and Rothman provide a precedent for comparatively stable slow rates as faster rates vary with composition. In these soil fits, the independent-pair calculation already accounts for much of the observed slope. [Forney and Rothman (2012)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3405759/)

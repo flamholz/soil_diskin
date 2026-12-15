@@ -31,12 +31,12 @@ from matplotlib.patches import Patch
 
 from notebooks.experimental.ar_turnover_site_coverage import complete_site_scores, masked_rmse, site_layer_index
 from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
-from notebooks.kinetics_plot import ROOT
+from notebooks.experimental.kinetics_plot import ROOT
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.radiocarbon_utils import decayed_atmospheric_peak, load_atm14c, scaled_fraction_modern
 
 
-OUTPUT = ROOT / "figures/ar_turnover_scaling"
+OUTPUT = ROOT / "figures/experimental/ar_turnover_scaling"
 FACTORS = np.logspace(-1, 1, 81)
 MODEL_LABEL = {"fl": r"FL power law ($\alpha=1$)", "lognormal": "Lognormal"}
 COHORT_LABEL = {"bulk": "Bulk", "depth_resolved": "Depth-resolved"}
