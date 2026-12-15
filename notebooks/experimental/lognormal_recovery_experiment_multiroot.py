@@ -40,6 +40,7 @@ ATM_PATH = Path("data/14C_atm_annot.csv")
 OUT = Path("results/03_calibrate_models/lognormal_recovery_experiment_multiroot.csv")
 FIG_OUT = Path("figures/lognormal_recovery_experiment_multiroot.png")
 FIG_CORR_OUT = Path("figures/lognormal_recovery_experiment_multiroot_musigma_corr.png")
+FIG_CANDIDATES_OUT = Path("figures/lognormal_recovery_multiroot_mu_vs_sigma.png")
 
 
 def _build_agelist(tau: float, age: float, n: int = N_GRID) -> np.ndarray:
@@ -210,6 +211,64 @@ def plot_musigma_corr(df: pd.DataFrame, out: Path = FIG_CORR_OUT) -> None:
     print(f"Wrote {out}")
 
 
+def plot_mu_sigma_candidates(df: pd.DataFrame, out: Path = FIG_CANDIDATES_OUT) -> None:
+    """Plot mu against sigma for all roots and for the closest-to-truth selection."""
+    import matplotlib.pyplot as plt
+
+    candidates = pd.DataFrame([
+        {'draw': draw, 'candidate': index, 'selected': index == row.best_idx,
+         'mu': candidate['mu_est'], 'sigma': candidate['sigma_est'],
+         'mu_true': row.mu, 'sigma_true': row.sigma}
+        for draw, row in enumerate(df.itertuples(index=False))
+        for index, candidate in enumerate(json.loads(row.candidates_json))
+    ], columns=['draw', 'candidate', 'selected', 'mu', 'sigma', 'mu_true', 'sigma_true'])
+    candidates = candidates.loc[np.isfinite(candidates[['mu', 'sigma']]).all(axis=1)].copy()
+    selected = candidates.loc[candidates.selected]
+    no_root = int(df.n_candidates.eq(0).sum())
+    metrics = []
+    style = Path(__file__).resolve().parents[1]/'style.mpl'
+    with plt.style.context(style):
+        plt.rcParams.update({'font.size': 10, 'axes.labelsize': 12, 'axes.titlesize': 12,
+                             'xtick.labelsize': 10, 'ytick.labelsize': 10, 'legend.fontsize': 9})
+        fig, axes = plt.subplots(1, 2, figsize=(10, 5), sharex=True, sharey=True)
+        for ax, title, table in zip(axes, ['All candidate solutions', 'Selected solutions'],
+                                    [candidates, selected]):
+            for chosen, label, color in [(False, 'Other candidates', '#d55e00'),
+                                         (True, 'Selected (closest to truth)', '#277a9e')]:
+                rows = table.loc[table.selected.eq(chosen)]
+                if len(rows):
+                    ax.scatter(rows.sigma, rows.mu, s=30, alpha=.7, color=color,
+                               edgecolors='white', linewidths=.4, label=label)
+            r = table.mu.corr(table.sigma)
+            metrics.append({'group': title, 'n_points': len(table),
+                            'n_draws': table.draw.nunique(), 'pearson_r': r})
+            ax.text(.04, .96, f'n = {len(table)}\nPearson r = {r:.3f}',
+                    transform=ax.transAxes, va='top', fontsize=10,
+                    bbox=dict(facecolor='white', edgecolor='none', alpha=.85))
+            ax.set(title=title, xlabel=r'$\sigma$')
+            ax.grid(alpha=.18, linewidth=.6)
+            ax.set_axisbelow(True)
+            ax.spines[['top', 'right']].set_visible(False)
+        axes[0].set_ylabel(r'$\mu$')
+        handles, labels = axes[0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc='lower center', bbox_to_anchor=(.5, .10),
+                   ncol=2, frameon=False)
+        fig.suptitle('Mu versus sigma in the multiple-root recovery experiment', fontsize=15, y=.98)
+        fig.text(.5, .89, f'{len(df)} synthetic draws; {no_root} with no root on the smoothed curve',
+                 ha='center', fontsize=10, color='#444444')
+        fig.text(.5, .035, 'All candidates: each root has equal weight. Selected: one root per draw, chosen using the true parameters.',
+                 ha='center', fontsize=9, color='#555555')
+        fig.subplots_adjust(left=.08, right=.98, bottom=.25, top=.79, wspace=.12)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        for extension in ['png', 'pdf', 'svg']:
+            fig.savefig(out.with_suffix('.'+extension), dpi=300, bbox_inches='tight')
+        plt.close(fig)
+    candidates.to_csv(out.with_suffix('.csv'), index=False)
+    pd.DataFrame(metrics).to_csv(out.with_name(out.stem+'_correlations.csv'), index=False)
+    print(pd.DataFrame(metrics).to_string(index=False))
+    print(f'Wrote {out}')
+
+
 def main(n_jobs: int = -1) -> None:
     atm = load_atm14c(str(ATM_PATH))
     print(f"atm14C: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
@@ -232,6 +291,7 @@ def main(n_jobs: int = -1) -> None:
 
     plot_recovery(df)
     plot_musigma_corr(df)
+    plot_mu_sigma_candidates(df)
 
     # Compact summary
     print(f"\nMulti-root statistics:")
