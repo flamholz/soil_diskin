@@ -1,0 +1,24 @@
+{
+  "source": "results/experimental/bulk_log_rate_shuffle_completed/original_refits.csv",
+  "n_records": 99,
+  "center": {
+    "mu": 0.6938775857259445,
+    "sigma": 2.5973598177925528,
+    "turnover_years": 14.574325099542792,
+    "fm": 0.8954498292758579
+  },
+  "slopes_mu_on_sigma": {
+    "turnover": 2.5973598177925528,
+    "observed": 3.9791450263088803,
+    "predicted": 4.1760917532617094,
+    "resident": 5.1947196355851055,
+    "radiocarbon": 5.802355969383483
+  },
+  "observed_intercept": -9.594177016201487,
+  "observed_r": 0.9281666141653824,
+  "fm_derivative_mu": 0.10038779211074544,
+  "fm_derivative_sigma": -0.582485704807012,
+  "predicted_slope_assumption": "Local linearization with independent empirical input marginals",
+  "isotope_max_abs_residual": 3.3306690738754696e-16,
+  "right_panel": "All slopes translated to a common zero; first-order changes only"
+}

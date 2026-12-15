@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="760" viewBox="0 0 860 760" fill="none">
+  <title>Open microcentrifuge tube</title>
+  <desc>Simple vector illustration of an open microcentrifuge tube, styled similarly to a clean clipart reference.</desc>
+
+  <defs>
+    <linearGradient id="bodyFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BECBD5"/>
+      <stop offset="55%" stop-color="#D9DEE2"/>
+      <stop offset="100%" stop-color="#F1F2F3"/>
+    </linearGradient>
+    <linearGradient id="coneFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B9BEC4"/>
+      <stop offset="55%" stop-color="#CDD1D6"/>
+      <stop offset="100%" stop-color="#E3E5E8"/>
+    </linearGradient>
+    <linearGradient id="capFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E8EDF1"/>
+      <stop offset="100%" stop-color="#C9D3DB"/>
+    </linearGradient>
+    <clipPath id="tubeClip">
+      <path d="M471 152H629V473C629 531 620 594 607 651C593 711 580 752 550 752C520 752 507 711 493 651C480 594 471 531 471 473V152Z"/>
+    </clipPath>
+    <style>
+      .outline{stroke:#231C19;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+      .mark{stroke:#A8AFB5;stroke-width:8;stroke-linecap:square;opacity:.95}
+    </style>
+  </defs>
+
+  <!-- Cap -->
+  <path class="outline" fill="url(#capFill)" d="M220 74L329 0L399 94L289 168Z"/>
+  <path class="outline" fill="#DCE4EA" d="M207 94L224 73L387 183L369 204Z"/>
+
+  <!-- Hinge -->
+  <path class="outline" fill="none" d="M370 204C387 217 403 226 420 229C440 233 458 233 473 229"/>
+  <path class="outline" fill="#BAC5CE" d="M462 215H642V239H462Z"/>
+
+  <!-- Rim / top lip -->
+  <path class="outline" fill="#D2DCE4" d="M462 215H642V239H462Z"/>
+
+  <!-- Tube body -->
+  <path class="outline" fill="url(#bodyFill)" d="M471 239H629V473C629 531 620 594 607 651C593 711 580 752 550 752C520 752 507 711 493 651C480 594 471 531 471 473V239Z"/>
+
+  <!-- Lower cone shading -->
+  <g clip-path="url(#tubeClip)">
+    <path d="M471 535H629V760H471Z" fill="url(#coneFill)" opacity="0.97"/>
+    <path d="M471 531H629V543H471Z" fill="#D2D6DA" opacity="0.9"/>
+  </g>
+
+  <!-- Graduation marks -->
+  <path class="mark" d="M487 270H564"/>
+  <path class="mark" d="M487 403H564"/>
+  <path class="mark" d="M487 535H564"/>
+
+  <!-- Subtle inner highlight -->
+  <path d="M492 248V470C492 540 506 647 529 720" stroke="#E9EEF1" stroke-width="10" stroke-linecap="round" opacity="0.55"/>
+
+</svg>

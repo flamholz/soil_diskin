@@ -1,0 +1,2 @@
+n_layers,n_profiles,n_locations,excluded_rows,pearson_r,spearman_rho,slope_mu_on_sigma,intercept
+662,112,74,92,0.6315187811976822,0.538084883741876,2.6309462564129076,-6.447900978981385

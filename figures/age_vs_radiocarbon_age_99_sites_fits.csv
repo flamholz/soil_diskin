@@ -1,0 +1,5 @@
+model,n_records,a_years,b_per_year,r_squared_log_age,method
+lognormal,99,2494.8091189570932,0.001710680217840952,0.8604766054596255,OLS: ln(mean_age_years) = ln(a) + b * radiocarbon_age_years
+powerlaw_alpha1,99,1116.4927524100262,0.0013680648822348895,0.9690584509674407,OLS: ln(mean_age_years) = ln(a) + b * radiocarbon_age_years
+powerlaw_alpha_exp_gamma,99,630.2509236283232,0.0009109222927694357,0.9716635327143137,OLS: ln(mean_age_years) = ln(a) + b * radiocarbon_age_years
+powerlaw_alpha_exp_gamma_half,99,493.2859972806442,0.0009271532143509279,0.9692963450631933,OLS: ln(mean_age_years) = ln(a) + b * radiocarbon_age_years

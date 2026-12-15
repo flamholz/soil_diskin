@@ -1,0 +1,154 @@
+{
+  "site_row": 0,
+  "site": {
+    "Latitude": -28.666666666666668,
+    "Longitude": 153.33333333333334,
+    "14C": -86.77242690714733,
+    "NPP": 1388.552,
+    "Ctotal_0-100estim": 18.79145,
+    "Ctotal_0-100estim_q05": 5.328918656716418,
+    "Ctotal_0-100estim_q95": 35.90008358208955,
+    "fm": 0.9132275730928526,
+    "turnover": 13.533126595186928,
+    "turnover_q05": 3.837752318038083,
+    "turnover_q95": 25.85433140573025
+  },
+  "source_files": {
+    "lognormal": "03b_lognormal_predictions_calcurve_python.csv",
+    "powerlaw_alpha1": "powerlaw_model_optimization_results.csv",
+    "loguniform": "loguniform_model_optimization_results.csv",
+    "soft_powerlaw_alpha_0561": "results/experimental/soft_cutoff_powerlaw/fits.csv",
+    "soft_powerlaw_alpha_0281": "results/experimental/soft_cutoff_powerlaw/fits.csv"
+  },
+  "parameters": {
+    "lognormal": {
+      "mu": 0.6826481278761725,
+      "sigma": 2.564288840782704
+    },
+    "powerlaw_alpha1": {
+      "t_min": 1.4428155144366783,
+      "t_max": 30423.94112717802
+    },
+    "loguniform": {
+      "k_min": 0.0004623292054038,
+      "log_width": 159.82713952283032,
+      "log_k_max": 152.1479061680024
+    },
+    "soft_powerlaw_alpha_0561": {
+      "alpha": 0.5614594835668851,
+      "beta": 0.1057168118267667,
+      "epsilon": 0.000250895692393
+    },
+    "soft_powerlaw_alpha_0281": {
+      "alpha": 0.2807297417834425,
+      "beta": 0.00094440222407,
+      "epsilon": 0.0005018926872878
+    }
+  },
+  "probability_in_view": {
+    "lognormal": 0.9999998483694151,
+    "powerlaw_alpha1": 1.0,
+    "loguniform": 0.13448744673129687,
+    "soft_powerlaw_alpha_0561": 1.0000000000000002,
+    "soft_powerlaw_alpha_0281": 0.9999999999999981
+  },
+  "laplace_checks": [
+    {
+      "model": "lognormal",
+      "time_years": 0.01,
+      "integrated_survival": 0.8786959296483221,
+      "expected_survival": 0.8786959296483221
+    },
+    {
+      "model": "lognormal",
+      "time_years": 1.0,
+      "integrated_survival": 0.3334524993265448,
+      "expected_survival": 0.33345249932654486
+    },
+    {
+      "model": "lognormal",
+      "time_years": 100.0,
+      "integrated_survival": 0.018199890445933845,
+      "expected_survival": 0.01819989044593385
+    },
+    {
+      "model": "lognormal",
+      "time_years": 10000.0,
+      "integrated_survival": 7.580078593789725e-05,
+      "expected_survival": 7.580078593789727e-05
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 0.01,
+      "integrated_survival": 0.9931164871675483,
+      "expected_survival": 0.9931164871675484
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 1.0,
+      "integrated_survival": 0.5906168857209064,
+      "expected_survival": 0.5906168857209064
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 100.0,
+      "integrated_survival": 0.014176271858663277,
+      "expected_survival": 0.014176271858663277
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 10000.0,
+      "integrated_survival": 0.0001038485745115343,
+      "expected_survival": 0.00010384857451153428
+    },
+    {
+      "model": "loguniform",
+      "time_years": 0.01,
+      "integrated_survival": 0.07324908982387747,
+      "expected_survival": 0.07324908982387744
+    },
+    {
+      "model": "loguniform",
+      "time_years": 1.0,
+      "integrated_survival": 0.04443851017358454,
+      "expected_survival": 0.044438510173584536
+    },
+    {
+      "model": "loguniform",
+      "time_years": 100.0,
+      "integrated_survival": 0.0159081336511898,
+      "expected_survival": 0.0159081336511898
+    },
+    {
+      "model": "loguniform",
+      "time_years": 10000.0,
+      "integrated_survival": 1.1204749576138997e-05,
+      "expected_survival": 1.1204749576138972e-05
+    }
+  ],
+  "models": [
+    "lognormal",
+    "powerlaw_alpha1",
+    "loguniform",
+    "soft_powerlaw_alpha_0561",
+    "soft_powerlaw_alpha_0281"
+  ],
+  "density_measure": "d(ln(k))",
+  "x_scale": "log",
+  "y_scale": "log",
+  "x_limits": [
+    1e-07,
+    1000000.0
+  ],
+  "y_limits": [
+    1e-12,
+    1
+  ],
+  "source_sha256": {
+    "figures/site_kpk_distributions_0_three_models_loglog.csv": "77e0ce742df3027e9ad88fab43814d18ba207a231740f8b544adfaf36813abaf",
+    "figures/site_kpk_distributions_0_three_models_loglog.json": "57dbbf97922e0193d1c8609e90a89db1d6ec7d19264d639264e721e9d86e1818",
+    "results/experimental/soft_cutoff_powerlaw/fits.csv": "f8c86189d8e4f92d27c03c2b94c71193c33f2a2a74b90c0a5e3033b85d7fc1ee",
+    "soil_diskin/continuum_models.py": "cf10f801cae2f62348107bdacc6d54140b16079a3796b6c4fa8d9c0f83084177"
+  },
+  "y_quantity": "k*p(k)"
+}

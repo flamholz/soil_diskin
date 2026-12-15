@@ -1,0 +1,22 @@
+{
+  "lag_mean_years": [
+    0.0,
+    9.0
+  ],
+  "lag_distribution": "Independent exponential vegetation input age; mean 9 years is a user assumption.",
+  "paper": "https://www.pnas.org/doi/full/10.1073/pnas.2525585123",
+  "paper_equation": "Section 1.5, equation 16: independent age PDFs convolve.",
+  "scope": "Forward transition-response sensitivity with all soil fits and turnover times fixed; no radiocarbon recalibration.",
+  "cdf": "F_lag(t) = integral_0^t exp(-v/m)/m * F_soil(t-v) dv",
+  "equivalent_time": "F_soil(t_eff)=F_lag(dt); model-derived coordinate, independent of observed f_new.",
+  "lognormal_axes": "z_eff=(ln(t_eff)+mu-sigma^2+gamma)/sqrt(sigma^2+pi^2/6), y=f_obs; Phi is approximate.",
+  "fl_axes": "x_eff=ln((t_eff+t_min)/t_max), y=(1-f_obs)*E1(t_min/t_max); E1(exp(x_eff)) is exact.",
+  "original_axes": "x uses unadjusted transition duration and remains identical between scenarios.",
+  "metrics": "Native prediction RMSE and Spearman use the full convolved CDF, not the normal approximation.",
+  "source_sha256": {
+    "figures/lognormal_kinetics_bulk.csv": "c14925df2d48518ea7e9a7425aa4307b7e15913b56f8c05b61ed87af22084fa9",
+    "figures/powerlaw_alpha1_kinetics_bulk.csv": "2e04720af1257673ef9e9eab065e61cf01b434210e813c2a6a05a10a7fb9f4c6",
+    "figures/lognormal_kinetics_depth_resolved.csv": "c4cd02335ba77cca02e597a79687bf9de207af7f8252287c98fcc9234ec1cbcf",
+    "figures/powerlaw_alpha1_kinetics_depth_resolved.csv": "2f6d0e12e4205f02c9fd0469a53ced1c8e9353c70d21b6ffdd1df888c04290a5"
+  }
+}

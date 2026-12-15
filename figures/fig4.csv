@@ -1,0 +1,3 @@
+panel,source,source_sha256,N,RMSE,KGE,soilgrids_N,soilgrids_errorbars_N,soilgrids_both_scenarios_N
+bulk soil lognormal model,results/04_model_predictions/lognormal_model_predictions.csv,b254ae841179e1ad6f046c83e1b793d7d87fb1bdd79464fc3c5a234cfc134c47,99,0.10601344684066918,0.8309503080391036,11,11,11
+depth-resolved lognormal model,results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv,1600845657b3ef0604c5379846520b3252a434568983dcc768517bda94cc9292,635,0.13072661872848282,0.7494242324908629,43,43,43

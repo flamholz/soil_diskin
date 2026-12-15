@@ -1,0 +1,37 @@
+{
+  "multipliers": [
+    0.5,
+    0.5946035575013605,
+    0.7071067811865476,
+    0.8408964152537145,
+    1.0,
+    1.189207115002721,
+    1.414213562373095,
+    1.681792830507429,
+    2.0
+  ],
+  "baseline_npp": "5 km native-pixel mean, MODIS MOD17A3HGF, 2001\u20132025, g C/m2/yr",
+  "perturbation": "Apply the same NPP multiplier to every site and refit each record to T0/m and its Fm.",
+  "fixed": [
+    "observed carbon stock",
+    "radiocarbon",
+    "labeling duration",
+    "observed f_new",
+    "layer input fractions",
+    "atmospheric history",
+    "baseline record selection"
+  ],
+  "lognormal_axes": "x=(ln(dt)+mu-sigma^2+gamma)/sqrt(sigma^2+pi^2/6), y=f_obs; guide=Phi(x)",
+  "fl_axes": "x=ln((dt+t_min)/t_max), y=(1-f_obs)*E1(t_min/t_max); guide=E1(exp(x))",
+  "prediction_metrics": "Spearman and RMSE use observed fractions and the full resident-age CDF for each model.",
+  "sources_sha256": {
+    "data/balesdent_2018/modis_npp_5km_bulk.csv": "c23b93153992feb3996ac2d4136413bae7fca3bd54ed8db3a7eb203a1cf9b4c5",
+    "data/14C_atm_annot.csv": "9e7f6264f9dd0062af7ad3f77e57e4f69cc0467d458a50bf825049fb7e1dfbf5",
+    "results/processed_balesdent_2018.csv": "2441ed889890575d1117e511a51fdaceaea5dfc1122dcd1fa53724f06342a8ad",
+    "results/all_sites_14C_turnover.csv": "e4c6b5f9ddc3f6239a452b9f73db086f9261f573d00d35a47afec3c77950ba0d",
+    "results/all_sites_14C_turnover_depth_resolved.csv": "915d6e8bb60ad83d119e50a1797babd369d129c13d0e79ccd9315ef8bd823497",
+    "notebooks/npp_scaling_sensitivity.py": "f7528e0740e738e8474cb92a3f7627e83922c10bbc6929e55fb2882559776f22",
+    "notebooks/03b_lognormal_calibration.py": "a7a41e2daa6d3be2c992214469954ed1d03453093d67db4760ef3ef25e9e17ac",
+    "soil_diskin/powerlaw_calibration.py": "97728f6a966bb7649278593c254bc79389a946b08babe76ed78d5cf4bac1b81c"
+  }
+}

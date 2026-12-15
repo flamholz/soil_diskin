@@ -1,0 +1,662 @@
+profile_id,source_excel_row,stock_source,z_top_cm,z_bottom_cm,depth_cm,mu,sigma,calibration_status
+Dalal C4 buffel grassland,13,Balesdent Layers,0.0,5.0,2.5,1.2946308192465834,2.4810085780273536,calibrated
+Dalal C4 buffel grassland,14,Balesdent Layers,5.0,10.0,7.5,1.6546672151933788,2.6077595524784476,calibrated
+Dalal C4 buffel grassland,15,Balesdent Layers,10.0,20.0,15.0,-0.8179619170874793,2.246247157612015,calibrated
+Dalal C4 buffel grassland,16,Balesdent Layers,20.0,30.0,25.0,0.1349525508662026,2.674617812999473,calibrated
+Dalal C4 buffel grassland,17,Balesdent Layers,30.0,60.0,45.0,-0.2970623500408448,2.578634978423643,calibrated
+Dalal C4 buffel grassland,18,Balesdent Layers,60.0,100.0,80.0,-1.003014973460085,2.5790019925870356,calibrated
+Dalal C3(+C4)crops,28,Balesdent Layers,0.0,5.0,2.5,1.5025980250373532,2.515985380047141,calibrated
+Dalal C3(+C4)crops,29,Balesdent Layers,5.0,10.0,7.5,1.7589822751605264,2.624883187574653,calibrated
+Dalal C3(+C4)crops,30,Balesdent Layers,10.0,20.0,15.0,-0.7032871212510542,2.26854778587893,calibrated
+Dalal C3(+C4)crops,31,Balesdent Layers,20.0,30.0,25.0,0.1659169940569892,2.6800155750466375,calibrated
+Dalal C3(+C4)crops,32,Balesdent Layers,30.0,60.0,45.0,-0.2266201898141253,2.591285784400796,calibrated
+Dalal C3(+C4)crops,33,Balesdent Layers,60.0,100.0,80.0,-1.0987248088891552,2.5612128876047047,calibrated
+Krull tree zone,43,Balesdent Layers,0.0,2.0,1.0,-0.9084346093695468,1.9616515125168092,calibrated
+Krull tree zone,44,Balesdent Layers,2.0,5.0,3.5,0.7913118483514023,2.4593168518639117,calibrated
+Krull tree zone,45,Balesdent Layers,5.0,10.0,7.5,0.9110786186801034,2.520030841389081,calibrated
+Krull tree zone,46,Balesdent Layers,10.0,20.0,15.0,-2.438480619619081,1.7960216186541798,calibrated
+Krull tree zone,47,Balesdent Layers,20.0,30.0,25.0,-2.227126811201294,2.0011556316542767,calibrated
+Krull tree zone,48,Balesdent Layers,30.0,50.0,40.0,-2.0101550777805643,2.2431878447732303,calibrated
+Krull tree zone,49,Balesdent Layers,50.0,70.0,60.0,-1.3432427187520857,2.537613586435789,calibrated
+Krull tree zone,50,Balesdent Layers,70.0,100.0,85.0,-2.5186762165010883,2.4018669707773186,calibrated
+Saffigna Coolabuna pasture,58,Balesdent Layers,0.0,5.0,2.5,0.4380459329065659,2.1208593597837857,calibrated
+Saffigna Coolabuna pasture,59,Balesdent Layers,5.0,10.0,7.5,1.248590958314695,2.448008131629361,calibrated
+Saffigna Coolabuna pasture,60,Balesdent Layers,10.0,20.0,15.0,-1.3040840585084856,2.031221863564454,calibrated
+Saffigna Coolabuna pasture,61,Balesdent Layers,20.0,30.0,25.0,-1.384728907439009,2.1212321119577453,calibrated
+Saffigna Coolabuna pasture,62,Balesdent Layers,30.0,50.0,40.0,-1.1758760155916823,2.4052738377624348,calibrated
+Saffigna Coolabuna pasture,63,Balesdent Layers,50.0,70.0,60.0,-1.507504624645286,2.4449144988600175,calibrated
+Saffigna Coolabuna pasture,64,Balesdent Layers,70.0,90.0,80.0,-1.3050019258629355,2.559688733898149,calibrated
+Jantalla MPZT no till,73,Balesdent Layers,0.0,5.0,2.5,0.566798207698178,2.100200599602514,calibrated
+Jantalla MPZT no till,74,Balesdent Layers,5.0,10.0,7.5,1.374022922422079,2.444731863197722,calibrated
+Jantalla MPZT no till,75,Balesdent Layers,10.0,20.0,15.0,-1.3463232370221243,1.976170089526764,calibrated
+Jantalla MPZT no till,76,Balesdent Layers,20.0,30.0,25.0,-1.3341987924353311,2.101528535684017,calibrated
+Jantalla MPZT no till,77,Balesdent Layers,30.0,40.0,35.0,-1.1262543937487255,2.279037889739664,calibrated
+Jantalla MPZT no till,78,Balesdent Layers,40.0,60.0,50.0,-1.2711548763448497,2.3551100475434033,calibrated
+Jantalla MPZT no till,79,Balesdent Layers,60.0,80.0,70.0,-2.1223130743431167,2.2990925754411564,calibrated
+Jantalla MPZT no till,80,Balesdent Layers,80.0,100.0,90.0,-2.6908775184004874,2.234904420743091,calibrated
+Machado Cane Trash conserved,88,Balesdent Layers,0.0,5.0,2.5,1.291339730532407,2.17641233648622,calibrated
+Machado Cane Trash conserved,89,Balesdent Layers,5.0,10.0,7.5,2.913904175527714,2.715627349663152,calibrated
+Machado Cane Trash conserved,90,Balesdent Layers,10.0,20.0,15.0,0.5716899060242905,2.4255506491454715,calibrated
+Machado Cane Trash conserved,91,Balesdent Layers,20.0,30.0,25.0,0.296492827631747,2.546909418113114,calibrated
+Machado Cane Trash conserved,92,Balesdent Layers,30.0,40.0,35.0,0.4855940549493892,2.636284366350066,calibrated
+Machado Cane Trash conserved,93,Balesdent Layers,40.0,60.0,50.0,-0.01766665705285,2.6412969508367916,calibrated
+Machado Cane Trash conserved,94,Balesdent Layers,60.0,80.0,70.0,-0.8524214455907962,2.576864244001768,calibrated
+Machado Cane Trash conserved,95,Balesdent Layers,80.0,100.0,90.0,-1.5097922192604274,2.4847846263037687,calibrated
+Machado Cane Burned conserved,103,Balesdent Layers,0.0,5.0,2.5,1.8880171796395369,2.2710809529437666,calibrated
+Machado Cane Burned conserved,104,Balesdent Layers,5.0,10.0,7.5,3.0547858604204037,2.737146071858948,calibrated
+Machado Cane Burned conserved,105,Balesdent Layers,10.0,20.0,15.0,0.6232700410931428,2.434671768730003,calibrated
+Machado Cane Burned conserved,106,Balesdent Layers,20.0,30.0,25.0,0.7481089361468483,2.6254352789452553,calibrated
+Machado Cane Burned conserved,107,Balesdent Layers,30.0,40.0,35.0,0.1165185144086665,2.5716776341086915,calibrated
+Machado Cane Burned conserved,108,Balesdent Layers,40.0,60.0,50.0,0.1668002806668506,2.6736392825459045,calibrated
+Machado Cane Burned conserved,109,Balesdent Layers,60.0,80.0,70.0,-0.5308980073511556,2.6354308148435375,calibrated
+Machado Cane Burned conserved,110,Balesdent Layers,80.0,100.0,90.0,-1.3529187751598453,2.5147472704702567,calibrated
+Wilcke pine plantation,119,Balesdent Layers,0.0,15.0,7.5,0.8370102296005497,2.284960435856886,calibrated
+Wilcke pine plantation,120,Balesdent Layers,15.0,30.0,22.5,-0.9683180163791402,2.1361617465275335,calibrated
+Wilcke pine plantation,121,Balesdent Layers,30.0,80.0,55.0,-0.944037831132024,2.4478508936822685,calibrated
+Wilcke Pasture Brachiaria vs Cerrado,134,Balesdent Layers,0.0,15.0,7.5,0.564355598845227,2.236452016405752,calibrated
+Wilcke Pasture Brachiaria vs Cerrado,135,Balesdent Layers,15.0,30.0,22.5,-1.142282693382952,2.1007778030280204,calibrated
+Wilcke Pasture Brachiaria vs Cerrado,136,Balesdent Layers,30.0,80.0,55.0,-1.0857634755529648,2.4209381016077622,calibrated
+Wilcke Pasture Brachiaria vs Pinus,149,Balesdent Layers,0.0,15.0,7.5,0.564355598845227,2.236452016405752,calibrated
+Wilcke Pasture Brachiaria vs Pinus,150,Balesdent Layers,15.0,30.0,22.5,-1.142282693382952,2.1007778030280204,calibrated
+Wilcke Pasture Brachiaria vs Pinus,151,Balesdent Layers,30.0,80.0,55.0,-1.0857634755529648,2.4209381016077622,calibrated
+Koutika C4 Brachiaria brizantha,163,Balesdent Layers,0.0,10.0,5.0,1.1090150540690615,2.272906386506762,calibrated
+Koutika C4 Brachiaria brizantha,164,Balesdent Layers,10.0,20.0,15.0,-0.505679127324356,2.1188385632720657,calibrated
+Koutika C4 Brachiaria brizantha,165,Balesdent Layers,20.0,30.0,25.0,0.0961699523129934,2.4021970308087575,calibrated
+Koutika C4 Brachiaria brizantha,166,Balesdent Layers,30.0,50.0,40.0,0.1221474956712355,2.6357082167571444,calibrated
+Koutika C4 Brachiaria brizantha,167,Balesdent Layers,50.0,80.0,65.0,0.3423359063456143,2.829721904422894,calibrated
+Koutika C4 Brachiaria brizantha,168,Balesdent Layers,80.0,100.0,90.0,-0.645160465205422,2.654983784641887,calibrated
+Koutika C4 Panicum maximum 12yr,178,Balesdent Layers,0.0,10.0,5.0,1.04323123186752,2.2615918803919697,calibrated
+Koutika C4 Panicum maximum 12yr,179,Balesdent Layers,10.0,20.0,15.0,-0.4345524561461587,2.1327996690812325,calibrated
+Koutika C4 Panicum maximum 12yr,180,Balesdent Layers,20.0,30.0,25.0,0.0913395755916102,2.4013177777757013,calibrated
+Koutika C4 Panicum maximum 12yr,181,Balesdent Layers,30.0,50.0,40.0,0.5006393891679543,2.7013482049708015,calibrated
+Koutika C4 Panicum maximum 12yr,182,Balesdent Layers,50.0,80.0,65.0,0.6241443635751632,2.877147625927816,calibrated
+Koutika C4 Panicum maximum 12yr,183,Balesdent Layers,80.0,100.0,90.0,-0.6145896313691424,2.660496225103056,calibrated
+Koutika C4 Panicum maximum 17yr,193,Balesdent Layers,0.0,10.0,5.0,0.7645053997525202,2.2129603101293194,calibrated
+Koutika C4 Panicum maximum 17yr,194,Balesdent Layers,10.0,20.0,15.0,-0.5585090039212077,2.1084055360147778,calibrated
+Koutika C4 Panicum maximum 17yr,195,Balesdent Layers,20.0,30.0,25.0,-0.0537197179796835,2.374761791184616,calibrated
+Koutika C4 Panicum maximum 17yr,196,Balesdent Layers,30.0,50.0,40.0,0.441363971736196,2.6911714056086153,calibrated
+Koutika C4 Panicum maximum 17yr,197,Balesdent Layers,50.0,80.0,65.0,0.3726549549553152,2.834861636866977,calibrated
+Koutika C4 Panicum maximum 17yr,198,Balesdent Layers,80.0,100.0,90.0,-0.8729903433442144,2.6135453024164312,calibrated
+Roscoe pasture 1,208,Balesdent Layers,0.0,8.0,4.0,1.4640321960752716,2.364219121026988,calibrated
+Roscoe pasture 1,209,Balesdent Layers,8.0,24.0,16.0,-0.2337513990278075,2.223495814243483,calibrated
+Roscoe pasture 1,210,Balesdent Layers,24.0,52.0,38.0,-1.122284202702225,2.2812625159018234,calibrated
+Roscoe pasture 1,211,Balesdent Layers,52.0,75.0,63.5,-1.3357035900725531,2.4511162832470657,calibrated
+Roscoe pasture 2,223,Balesdent Layers,0.0,10.0,5.0,1.3312668190307555,2.343980818940404,calibrated
+Roscoe pasture 2,224,Balesdent Layers,10.0,25.0,17.5,-1.1462394514572167,2.0683039324247203,calibrated
+Roscoe pasture 2,225,Balesdent Layers,25.0,40.0,32.5,-0.8503465860208271,2.2777501514088536,calibrated
+Roscoe pasture 2,226,Balesdent Layers,40.0,75.0,57.5,-0.9747607070705092,2.474781939881223,calibrated
+Tarre South Bahia Brachiaria,238,Balesdent Layers,0.0,5.0,2.5,1.135508337271686,2.188405946696508,calibrated
+Tarre South Bahia Brachiaria,239,Balesdent Layers,5.0,10.0,7.5,2.3351113844007547,2.608856892015898,calibrated
+Tarre South Bahia Brachiaria,240,Balesdent Layers,10.0,20.0,15.0,-0.159049544936871,2.206658012876978,calibrated
+Tarre South Bahia Brachiaria,241,Balesdent Layers,20.0,30.0,25.0,0.1972949140825964,2.381669391663592,calibrated
+Tarre South Bahia Brachiaria,242,Balesdent Layers,30.0,40.0,35.0,1.004925042111506,2.767031496541951,calibrated
+Tarre South Bahia Brachiaria,243,Balesdent Layers,40.0,50.0,45.0,1.0275135720881614,2.8298587545214846,calibrated
+Tarre South Bahia Brachiaria,244,Balesdent Layers,50.0,60.0,55.0,0.731518318750928,2.8246879326723264,calibrated
+Tarre South Bahia Brachiaria,245,Balesdent Layers,60.0,80.0,70.0,0.4803812671588894,2.8351856759630403,calibrated
+Tarre South Bahia Brachiaria,246,Balesdent Layers,80.0,100.0,90.0,-0.3350578729754455,2.7251448060817216,calibrated
+Vitorello piracicaba cane 12 yr,253,Balesdent Layers,0.0,10.0,5.0,1.7801558303046583,2.4567578173820506,calibrated
+Vitorello piracicaba cane 12 yr,254,Balesdent Layers,10.0,20.0,15.0,-0.5085097605675348,2.2805279850428737,calibrated
+Vitorello piracicaba cane 12 yr,255,Balesdent Layers,20.0,30.0,25.0,1.1031882693348922,2.783647961318051,calibrated
+Vitorello piracicaba cane 12 yr,256,Balesdent Layers,30.0,40.0,35.0,0.4779740553996379,2.623916398226434,calibrated
+Vitorello piracicaba cane 12 yr,257,Balesdent Layers,40.0,50.0,45.0,0.346988250379397,2.6371466052861834,calibrated
+Vitorello piracicaba cane 12 yr,258,Balesdent Layers,50.0,60.0,55.0,1.0323847953982663,2.838308074548994,calibrated
+Vitorello piracicaba cane 12 yr,259,Balesdent Layers,60.0,70.0,65.0,0.2668483261762389,2.723773286589961,calibrated
+Guillet Cameroun Kandara forest 250 m,268,Balesdent Layers,0.0,10.0,5.0,1.0837424087607068,2.2025580595665586,calibrated
+Guillet Cameroun Kandara forest 250 m,269,Balesdent Layers,10.0,30.0,20.0,-0.573050354159436,2.109054425445464,calibrated
+Guillet Cameroun Kandara forest 250 m,270,Balesdent Layers,30.0,60.0,45.0,0.6578426895483115,2.686635138665839,calibrated
+Guillet Cameroun Kandara forest 250 m,271,Balesdent Layers,60.0,100.0,80.0,0.0985367167943557,2.7289815119332155,calibrated
+Gregorich maize,283,Balesdent Layers,0.0,5.0,2.5,1.4359312207367296,2.601020804239914,calibrated
+Gregorich maize,284,Balesdent Layers,5.0,10.0,7.5,1.4050540660712914,2.5918730355775113,calibrated
+Gregorich maize,285,Balesdent Layers,10.0,15.0,12.5,-1.6454408148712734,1.9913453984274343,calibrated
+Gregorich maize,286,Balesdent Layers,15.0,27.0,21.0,-1.3670461823361455,2.287438868289822,calibrated
+Gregorich maize,287,Balesdent Layers,27.0,30.0,28.5,-1.4057225030547025,2.327139676367751,calibrated
+Gregorich maize,288,Balesdent Layers,30.0,45.0,37.5,-0.2197968328329384,2.5800371777114717,calibrated
+Gregorich maize,289,Balesdent Layers,45.0,60.0,52.5,0.2049906505022708,2.81911369619446,calibrated
+Gregorich maize,290,Balesdent Layers,60.0,75.0,67.5,-0.0083054119746808,2.897118855838841,calibrated
+Gregorich fertilized maize,298,Balesdent Layers,0.0,10.0,5.0,0.1846075215840736,2.0617041180904394,calibrated
+Gregorich fertilized maize,299,Balesdent Layers,10.0,20.0,15.0,-1.961583115657348,1.9241769054494724,calibrated
+Gregorich fertilized maize,300,Balesdent Layers,20.0,40.0,30.0,-1.0334079085648564,2.3793528948413214,calibrated
+Gregorich fertilized maize,301,Balesdent Layers,40.0,70.0,55.0,-0.0765054723757704,2.750258242823836,calibrated
+Gregorich unfertilized maize,313,Balesdent Layers,0.0,10.0,5.0,0.4310333224826473,2.106866899969743,calibrated
+Gregorich unfertilized maize,314,Balesdent Layers,10.0,20.0,15.0,-1.936854970582779,1.9297259954152763,calibrated
+Gregorich unfertilized maize,315,Balesdent Layers,20.0,40.0,30.0,-0.6905593434949095,2.4443175391473644,calibrated
+Gregorich unfertilized maize,316,Balesdent Layers,40.0,70.0,55.0,-0.3781594877727059,2.6972177402781936,calibrated
+Wang mean chinese fir forest,328,Balesdent Layers,0.0,10.0,5.0,0.9841587424596604,2.246802629377287,calibrated
+Wang mean chinese fir forest,329,Balesdent Layers,10.0,20.0,15.0,-0.7479246336036087,2.1032052807271304,calibrated
+Wang mean chinese fir forest,330,Balesdent Layers,20.0,40.0,30.0,-0.1827481089062471,2.384370754971506,calibrated
+Wang mean chinese fir forest,331,Balesdent Layers,40.0,80.0,60.0,0.1715725265198911,2.7454055983838113,calibrated
+Wang mean Masson Pine,343,Balesdent Layers,0.0,10.0,5.0,1.321505942912719,2.304440323780674,calibrated
+Wang mean Masson Pine,344,Balesdent Layers,10.0,20.0,15.0,-0.1368803951511646,2.222245367132689,calibrated
+Wang mean Masson Pine,345,Balesdent Layers,20.0,40.0,30.0,0.1052528344488113,2.437047068713466,calibrated
+Wang mean Masson Pine,346,Balesdent Layers,40.0,80.0,60.0,0.784890200637977,2.8493472090229957,calibrated
+Wang mean Slashed pine,358,Balesdent Layers,0.0,10.0,5.0,1.2996768565332293,2.300757591793791,calibrated
+Wang mean Slashed pine,359,Balesdent Layers,10.0,20.0,15.0,0.1207191389711774,2.2704874677069817,calibrated
+Wang mean Slashed pine,360,Balesdent Layers,20.0,40.0,30.0,0.4489891676579292,2.498475863813888,calibrated
+Wang mean Slashed pine,361,Balesdent Layers,40.0,80.0,60.0,0.4469682531558184,2.7925455143097566,calibrated
+Deng cane SC35,373,Balesdent Layers,0.0,10.0,5.0,1.128416430872888,2.1734895417531837,calibrated
+Deng cane SC35,374,Balesdent Layers,10.0,20.0,15.0,-0.8723928896350005,2.0262853882143133,calibrated
+Deng cane SC35,375,Balesdent Layers,20.0,50.0,35.0,-0.652047540749181,2.3449410254438856,calibrated
+Deng cane SC35,376,Balesdent Layers,50.0,100.0,75.0,-1.0797832238702036,2.457577558103006,calibrated
+Deng cane SC56,388,Balesdent Layers,0.0,10.0,5.0,2.046629759484005,2.32108806875012,calibrated
+Deng cane SC56,389,Balesdent Layers,10.0,20.0,15.0,0.2656739517447303,2.24705363446472,calibrated
+Deng cane SC56,390,Balesdent Layers,20.0,50.0,35.0,0.2628838375801678,2.5130031293864743,calibrated
+Deng cane SC56,391,Balesdent Layers,50.0,100.0,75.0,1.013196510989263,2.827412799540865,calibrated
+Wei 200 yrs Forest,403,Balesdent Layers,0.0,10.0,5.0,-0.0717483737417575,2.1415321148935544,calibrated
+Wei 200 yrs Forest,404,Balesdent Layers,10.0,20.0,15.0,-1.2565559967491746,2.054727613564521,calibrated
+Wei 200 yrs Forest,405,Balesdent Layers,20.0,40.0,30.0,-0.7463283275371282,2.277955554495772,calibrated
+Wei 200 yrs Forest,406,Balesdent Layers,40.0,60.0,50.0,-0.8552655110634744,2.4555706206490298,calibrated
+Wei 200 yrs Forest,407,Balesdent Layers,60.0,80.0,70.0,-1.2883574946487353,2.581010988796599,calibrated
+Wei 100 yrs Forest,418,Balesdent Layers,0.0,10.0,5.0,0.3554861974020185,2.2212689531972973,calibrated
+Wei 100 yrs Forest,419,Balesdent Layers,10.0,20.0,15.0,-1.037453675940621,2.099948552144468,calibrated
+Wei 100 yrs Forest,420,Balesdent Layers,20.0,40.0,30.0,-0.2318148260226649,2.3754461404930876,calibrated
+Wei 100 yrs Forest,421,Balesdent Layers,40.0,60.0,50.0,-0.5605008534443454,2.510372168868489,calibrated
+Wei 100 yrs Forest,422,Balesdent Layers,60.0,80.0,70.0,-0.5026530840355073,2.724352460548915,calibrated
+Wei 48yrs Forest,433,Balesdent Layers,0.0,10.0,5.0,0.3839787772506136,2.2264790630004265,calibrated
+Wei 48yrs Forest,434,Balesdent Layers,10.0,20.0,15.0,-1.037453675940621,2.099948552144468,calibrated
+Wei 48yrs Forest,435,Balesdent Layers,20.0,40.0,30.0,-0.5578996847537001,2.3141343440926994,calibrated
+Wei 48yrs Forest,436,Balesdent Layers,40.0,60.0,50.0,-0.6227951577716418,2.498888051448146,calibrated
+Wei 48yrs Forest,437,Balesdent Layers,60.0,80.0,70.0,-0.4210384309374564,2.7388211340875146,calibrated
+Wei 24yrs Forest,448,Balesdent Layers,0.0,10.0,5.0,0.702627455084248,2.2838950947430665,calibrated
+Wei 24yrs Forest,449,Balesdent Layers,10.0,20.0,15.0,-0.787114225648441,2.1504095272660675,calibrated
+Wei 24yrs Forest,450,Balesdent Layers,20.0,40.0,30.0,-0.8761128064575491,2.252699255579175,calibrated
+Wei 24yrs Forest,451,Balesdent Layers,40.0,60.0,50.0,-1.2475078672033162,2.38074789678567,calibrated
+Wei 24yrs Forest,452,Balesdent Layers,60.0,80.0,70.0,-0.3339334819926777,2.7541809634454535,calibrated
+Wei 18yrs Forest,463,Balesdent Layers,0.0,10.0,5.0,1.0523965759395948,2.345227452332072,calibrated
+Wei 18yrs Forest,464,Balesdent Layers,10.0,20.0,15.0,-0.7192802653152205,2.163873300225976,calibrated
+Wei 18yrs Forest,465,Balesdent Layers,20.0,40.0,30.0,-0.044072819426561,2.4100422579533887,calibrated
+Wei 18yrs Forest,466,Balesdent Layers,40.0,60.0,50.0,0.0392178950502012,2.6184234789064647,calibrated
+Wei 18yrs Forest,467,Balesdent Layers,60.0,80.0,70.0,-0.9351702546467894,2.6463841540306996,calibrated
+Van Kessel FACE elevated Lolium,478,Balesdent Layers,0.0,10.0,5.0,0.5840411363690445,2.1501859358344237,calibrated
+Van Kessel FACE elevated Lolium,479,Balesdent Layers,10.0,25.0,17.5,-0.1908247229420441,2.3200147576817995,calibrated
+Van Kessel FACE elevated Lolium,480,Balesdent Layers,25.0,50.0,37.5,2.244309829414074,2.9031617536149614,calibrated
+Van Kessel FACE elevated Lolium,481,Balesdent Layers,50.0,75.0,62.5,3.0396262188404397,3.1628431776733508,calibrated
+Van Kessel  FACE Elevated Trifolium,493,Balesdent Layers,0.0,10.0,5.0,0.638704496752481,2.1599375479838683,calibrated
+Van Kessel  FACE Elevated Trifolium,494,Balesdent Layers,10.0,25.0,17.5,-0.0888037816014656,2.339015324925877,calibrated
+Van Kessel  FACE Elevated Trifolium,495,Balesdent Layers,25.0,50.0,37.5,2.1379961873672504,2.886467633433597,calibrated
+Van Kessel  FACE Elevated Trifolium,496,Balesdent Layers,50.0,75.0,62.5,3.4115045662425603,3.2177496908347294,calibrated
+Trouvé Pointe Noire Pin13 ans,508,Balesdent Layers,0.0,7.5,3.75,-0.5001369524828961,1.898303291772048,calibrated
+Trouvé Pointe Noire Pin13 ans,509,Balesdent Layers,7.5,17.5,12.5,-1.2968869720497342,1.8799731801485997,calibrated
+Trouvé Pointe Noire Pin13 ans,510,Balesdent Layers,17.5,27.5,22.5,-2.1145344996925446,1.842085813411104,calibrated
+Trouvé Pointe Noire Pin13 ans,511,Balesdent Layers,27.5,37.5,32.5,-2.306917555031539,1.873013061746172,calibrated
+Trouvé Pointe Noire Pin13 ans,512,Balesdent Layers,37.5,47.5,42.5,-2.4739550368302177,1.9108201832180691,calibrated
+Trouvé Pointe Noire Pin13 ans,513,Balesdent Layers,47.5,57.5,52.5,-2.5019449371334734,1.9888131909810352,calibrated
+Trouvé Pointe Noire Pin18 ans,523,Balesdent Layers,0.0,7.5,3.75,-0.6939642466844813,1.8591224647716145,calibrated
+Trouvé Pointe Noire Pin18 ans,524,Balesdent Layers,7.5,17.5,12.5,-1.26061039657185,1.887876805455456,calibrated
+Trouvé Pointe Noire Pin18 ans,525,Balesdent Layers,17.5,27.5,22.5,-2.166939420459093,1.82982987173608,calibrated
+Trouvé Pointe Noire Pin18 ans,526,Balesdent Layers,27.5,37.5,32.5,-2.5301332651607655,1.820362207223253,calibrated
+Trouvé Pointe Noire Pin18 ans,527,Balesdent Layers,37.5,47.5,42.5,-2.6659788331192336,1.8659807792924237,calibrated
+Trouvé Pointe Noire Pin18 ans,528,Balesdent Layers,47.5,57.5,52.5,-3.055951908235533,1.8601322017565207,calibrated
+Trouvé Pointe Noire Pin 21 ans,538,Balesdent Layers,0.0,7.5,3.75,-0.6243345023340525,1.87330933520584,calibrated
+Trouvé Pointe Noire Pin 21 ans,539,Balesdent Layers,7.5,17.5,12.5,-1.022916064182017,1.9387774794601156,calibrated
+Trouvé Pointe Noire Pin 21 ans,540,Balesdent Layers,17.5,27.5,22.5,-1.8860736684791028,1.8945240201276583,calibrated
+Trouvé Pointe Noire Pin 21 ans,541,Balesdent Layers,27.5,37.5,32.5,-1.9767243844314633,1.9481880980745427,calibrated
+Trouvé Pointe Noire Pin 21 ans,542,Balesdent Layers,37.5,47.5,42.5,-2.332278989270417,1.9432335297626424,calibrated
+Trouvé Pointe Noire Pin 21 ans,543,Balesdent Layers,47.5,57.5,52.5,-2.5821450973194375,1.9706950776528829,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,553,Balesdent Layers,0.0,7.5,3.75,-0.7603347287220961,1.8454790549472309,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,554,Balesdent Layers,7.5,17.5,12.5,-1.3323257757295457,1.872216031296037,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,555,Balesdent Layers,17.5,27.5,22.5,-2.1145344996925446,1.842085813411104,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,556,Balesdent Layers,27.5,37.5,32.5,-2.182705847293184,1.9016546191590864,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,557,Balesdent Layers,37.5,47.5,42.5,-2.4739550368302177,1.9108201832180691,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,558,Balesdent Layers,47.5,57.5,52.5,-2.7318456319346582,1.9364310883676643,calibrated
+Trouvé Pointe Noire Eucalyptus 19 ans,559,Balesdent Layers,57.5,75.0,66.25,-3.2123094966512076,1.9075392368728776,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,568,Balesdent Layers,0.0,5.0,2.5,2.2410566652246904,2.2560087323645615,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,569,Balesdent Layers,5.0,10.0,7.5,3.251021284750979,2.6434622257490306,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,570,Balesdent Layers,10.0,15.0,12.5,0.6290688436424512,2.261149695940882,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,571,Balesdent Layers,15.0,20.0,17.5,1.018429929608168,2.4143169694885307,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,572,Balesdent Layers,20.0,30.0,25.0,1.116088813589089,2.489557883034154,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,573,Balesdent Layers,30.0,40.0,35.0,0.9571731715650744,2.5353281980791915,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,574,Balesdent Layers,40.0,50.0,45.0,0.5971751533217101,2.543744691685514,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,575,Balesdent Layers,50.0,60.0,55.0,0.1073640936689142,2.5227902154803044,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,576,Balesdent Layers,60.0,80.0,70.0,-0.2153331294759602,2.5474331339358187,calibrated
+Hatte 2015 Pointe Noire Eucalyptus Kissoko planté 1992,577,Balesdent Layers,80.0,100.0,90.0,-0.4461595353143679,2.633305483702395,calibrated
+Van Dam pasture 5yr,583,Balesdent Layers,0.0,5.0,2.5,1.2616919333148604,2.352922697650574,calibrated
+Van Dam pasture 5yr,584,Balesdent Layers,5.0,10.0,7.5,2.4140189436561093,2.7021440002375217,calibrated
+Van Dam pasture 5yr,585,Balesdent Layers,10.0,15.0,12.5,0.4065105162495233,2.376412169748912,calibrated
+Van Dam pasture 5yr,586,Balesdent Layers,15.0,20.0,17.5,1.3914854403447408,2.695200055288603,calibrated
+Van Dam pasture 5yr,587,Balesdent Layers,20.0,25.0,22.5,1.9787525156218635,2.8554149187486315,calibrated
+Van Dam pasture 5yr,588,Balesdent Layers,25.0,32.5,28.75,2.0549067846610076,2.926565180162478,calibrated
+Van Dam pasture 5yr,589,Balesdent Layers,32.5,47.5,40.0,3.282092889884644,3.3407925342676776,calibrated
+Van Dam pasture 5yr,590,Balesdent Layers,47.5,70.0,58.75,1.5522645993706203,2.9546776842531703,calibrated
+Van Dam pasture 5yr,591,Balesdent Layers,70.0,100.0,85.0,2.5218410335807175,3.141183551171547,calibrated
+Van Dam pasture 10yr,598,Balesdent Layers,0.0,5.0,2.5,1.2171896257041117,2.345337511185575,calibrated
+Van Dam pasture 10yr,599,Balesdent Layers,5.0,10.0,7.5,2.930136291375687,2.782316527854523,calibrated
+Van Dam pasture 10yr,600,Balesdent Layers,10.0,15.0,12.5,0.7937414684076451,2.445038677141651,calibrated
+Van Dam pasture 10yr,601,Balesdent Layers,15.0,20.0,17.5,1.868406621919181,2.772972180149992,calibrated
+Van Dam pasture 10yr,602,Balesdent Layers,20.0,25.0,22.5,1.9218392148215755,2.8463571333814985,calibrated
+Van Dam pasture 10yr,603,Balesdent Layers,25.0,32.5,28.75,2.147495351266254,2.9411030210412643,calibrated
+Van Dam pasture 10yr,604,Balesdent Layers,32.5,47.5,40.0,2.9217915240243677,3.2878772334571926,calibrated
+Van Dam pasture 10yr,605,Balesdent Layers,47.5,70.0,58.75,1.1276560409294585,2.885992297685661,calibrated
+Van Dam pasture 10yr,606,Balesdent Layers,70.0,100.0,85.0,2.5218410335807175,3.141183551171547,calibrated
+Van Dam pasture 18yr,613,Balesdent Layers,0.0,5.0,2.5,1.2181445911338098,2.3455005488732095,calibrated
+Van Dam pasture 18yr,614,Balesdent Layers,5.0,10.0,7.5,2.324263356551391,2.687961741550755,calibrated
+Van Dam pasture 18yr,615,Balesdent Layers,10.0,15.0,12.5,-0.104171050387128,2.282714548869021,calibrated
+Van Dam pasture 18yr,616,Balesdent Layers,15.0,20.0,17.5,0.973138173142992,2.6251241412715474,calibrated
+Van Dam pasture 18yr,617,Balesdent Layers,20.0,25.0,22.5,1.033591908002044,2.701160852055293,calibrated
+Van Dam pasture 18yr,618,Balesdent Layers,25.0,32.5,28.75,1.3338399535721572,2.810843298457663,calibrated
+Van Dam pasture 18yr,619,Balesdent Layers,32.5,47.5,40.0,2.209396122249388,3.1806910346107906,calibrated
+Van Dam pasture 18yr,620,Balesdent Layers,47.5,70.0,58.75,0.8838577455362829,2.8458234522959276,calibrated
+Van Dam pasture 25yr,628,Balesdent Layers,0.0,5.0,2.5,1.3430521915300633,2.366724616259951,calibrated
+Van Dam pasture 25yr,629,Balesdent Layers,5.0,10.0,7.5,1.7617813758112015,2.59734353866965,calibrated
+Van Dam pasture 25yr,630,Balesdent Layers,10.0,15.0,12.5,-0.7358404434971032,2.161080585109053,calibrated
+Van Dam pasture 25yr,631,Balesdent Layers,15.0,20.0,17.5,-0.1542210875408602,2.426411839767506,calibrated
+Van Dam pasture 25yr,632,Balesdent Layers,20.0,25.0,22.5,-0.0506695460844295,2.5128574909646035,calibrated
+Van Dam pasture 25yr,633,Balesdent Layers,25.0,30.0,27.5,-0.0297612623762753,2.5244718426912467,calibrated
+Van Dam pasture 25yr,634,Balesdent Layers,30.0,35.0,32.5,0.5743222334976075,2.822680771277225,calibrated
+Van Dam pasture 25yr,635,Balesdent Layers,35.0,47.5,41.25,0.9720261418586732,2.9969552401576856,calibrated
+Van Dam pasture 25yr,636,Balesdent Layers,47.5,60.0,53.75,0.4275809725038166,2.7764043231269815,calibrated
+Veldcamp pasture 25yr,643,Balesdent Layers,0.0,5.0,2.5,0.1548368961005152,2.1559098906976573,calibrated
+Veldcamp pasture 25yr,644,Balesdent Layers,5.0,10.0,7.5,1.627959496449775,2.575318953100247,calibrated
+Veldcamp pasture 25yr,645,Balesdent Layers,10.0,15.0,12.5,-0.9213664503038108,2.123992767777163,calibrated
+Veldcamp pasture 25yr,646,Balesdent Layers,15.0,20.0,17.5,-0.3903668399579961,2.3827198167477004,calibrated
+Veldcamp pasture 25yr,647,Balesdent Layers,20.0,25.0,22.5,-0.2976432137793364,2.4680021120594335,calibrated
+Veldcamp pasture 25yr,648,Balesdent Layers,25.0,30.0,27.5,-0.4038359128031411,2.4564085806660416,calibrated
+Veldcamp pasture 25yr,649,Balesdent Layers,30.0,40.0,35.0,2.016754774807593,3.100885158806336,calibrated
+Veldcamp pasture 25yr,650,Balesdent Layers,40.0,50.0,45.0,1.9766946033034576,3.153672813201671,calibrated
+Veldcamp pasture 25yr,651,Balesdent Layers,50.0,70.0,60.0,1.888223056028256,2.996445853784544,calibrated
+Lamto fire protected WS3,658,Balesdent Layers,0.0,10.0,5.0,1.5418048381335112,2.1940825076241843,calibrated
+Lamto fire protected WS3,659,Balesdent Layers,10.0,25.0,17.5,0.5446896940748024,2.4161586395410364,calibrated
+Lamto fire protected WS3,660,Balesdent Layers,25.0,40.0,32.5,0.5424101024559695,2.572353819495729,calibrated
+Lamto fire protected WS3,661,Balesdent Layers,40.0,80.0,60.0,0.7701187797238666,2.883742062245201,calibrated
+Lamto fire protected WS4,673,Balesdent Layers,0.0,10.0,5.0,0.7598088968142688,2.066433884497229,calibrated
+Lamto fire protected WS4,674,Balesdent Layers,10.0,25.0,17.5,0.4770707853443569,2.4041180299622575,calibrated
+Lamto fire protected WS4,675,Balesdent Layers,25.0,40.0,32.5,0.5017416309222847,2.565266271542872,calibrated
+Lamto fire protected WS4,676,Balesdent Layers,40.0,80.0,60.0,0.8293950502529408,2.893559152763614,calibrated
+Hansen Miscanthus Hansen 9yr,688,Balesdent Layers,0.0,20.0,10.0,1.5513095655394986,2.5938952182629507,calibrated
+Hansen Miscanthus Hansen 9yr,689,Balesdent Layers,20.0,50.0,35.0,-0.687854346485471,2.3908872499578337,calibrated
+Hansen Miscanthus Hansen 9yr,690,Balesdent Layers,50.0,100.0,75.0,0.555380519613152,2.8399634491409875,calibrated
+Hansen Miscanthus Hansen 16yr,703,Balesdent Layers,0.0,20.0,10.0,1.0595253383205496,2.5110825293240757,calibrated
+Hansen Miscanthus Hansen 16yr,704,Balesdent Layers,20.0,50.0,35.0,-0.8237494600315938,2.3650896533649424,calibrated
+Hansen Miscanthus Hansen 16yr,705,Balesdent Layers,50.0,100.0,75.0,0.0147329915874492,2.747615282533393,calibrated
+Flessa Halle maize,718,Balesdent Layers,0.0,10.0,5.0,1.8210038270944628,2.5802433043747772,calibrated
+Flessa Halle maize,719,Balesdent Layers,10.0,15.0,12.5,-0.8346353577092047,2.192929284050029,calibrated
+Flessa Halle maize,720,Balesdent Layers,15.0,20.0,17.5,-0.7144484708331185,2.3080683957819037,calibrated
+Flessa Halle maize,721,Balesdent Layers,20.0,25.0,22.5,-0.7672736483902269,2.3653783766556145,calibrated
+Flessa Halle maize,722,Balesdent Layers,25.0,35.0,30.0,-0.3047251429342199,2.459271100075291,calibrated
+Flessa Halle maize,723,Balesdent Layers,35.0,45.0,40.0,-0.5012529013287619,2.514316822128873,calibrated
+Flessa Halle maize,724,Balesdent Layers,45.0,55.0,50.0,-0.9057259532784242,2.4959307910600983,calibrated
+Flessa Halle maize,725,Balesdent Layers,55.0,65.0,60.0,-0.8924992229429266,2.561211388574607,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,733,Balesdent Layers,0.0,10.0,5.0,0.9311035795011596,2.203280003577302,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,734,Balesdent Layers,10.0,20.0,15.0,-1.1426878738832944,2.05892374575199,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,735,Balesdent Layers,20.0,30.0,25.0,-0.8889042977190261,2.2488875319760275,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,736,Balesdent Layers,30.0,40.0,35.0,-0.4941335783655849,2.4214683920717133,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,737,Balesdent Layers,40.0,50.0,45.0,-0.3213041518849038,2.5577185327599397,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,738,Balesdent Layers,50.0,60.0,55.0,-0.1126869539356612,2.6895987359823623,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,739,Balesdent Layers,60.0,70.0,65.0,0.1337652051359585,2.8056298888819455,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,740,Balesdent Layers,70.0,80.0,75.0,0.0191102383060523,2.8198804654048524,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,741,Balesdent Layers,80.0,90.0,85.0,-1.2408593586349357,2.6345653300916925,calibrated
+Schneckenberger Hohhenhaim loamy Miscanthus,742,Balesdent Layers,90.0,100.0,95.0,-1.2425833825058952,2.7477987955055383,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,748,Balesdent Layers,0.0,10.0,5.0,1.8100834023338623,2.4931486169553816,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,749,Balesdent Layers,10.0,20.0,15.0,-0.5491005498331515,2.2535460805604237,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,750,Balesdent Layers,20.0,30.0,25.0,-1.035327807665693,2.2018230453784926,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,751,Balesdent Layers,30.0,40.0,35.0,-0.0958609283384866,2.5067118601638496,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,752,Balesdent Layers,40.0,50.0,45.0,2.094939188764086,2.9731672680610672,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,753,Balesdent Layers,50.0,60.0,55.0,2.7152987868722787,3.1606260736556218,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,754,Balesdent Layers,60.0,70.0,65.0,3.932736056684676,3.4301822394052692,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,755,Balesdent Layers,70.0,80.0,75.0,2.7450647268269166,3.277141531496744,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,756,Balesdent Layers,80.0,90.0,85.0,1.9920407859190583,3.1914508887411412,calibrated
+Schneckenberger Grossbeeren sandy miscanthus,757,Balesdent Layers,90.0,100.0,95.0,2.1692741652614647,3.3513660542118964,calibrated
+Felten MIS-5,763,Balesdent Layers,0.0,15.0,7.5,0.0278404564116436,2.110312263727044,calibrated
+Felten MIS-5,764,Balesdent Layers,15.0,30.0,22.5,-1.651765192191336,1.964264256065156,calibrated
+Felten MIS-5,765,Balesdent Layers,30.0,60.0,45.0,0.2116418394521724,2.624113720513243,calibrated
+Felten MIS-5,766,Balesdent Layers,60.0,90.0,75.0,0.0549537208789435,2.837695875860286,calibrated
+Felten MIS-16,778,Balesdent Layers,0.0,15.0,7.5,-0.1014177687015746,2.0857184485707636,calibrated
+Felten MIS-16,779,Balesdent Layers,15.0,30.0,22.5,-1.47774981183317,2.00191074282573,calibrated
+Felten MIS-16,780,Balesdent Layers,30.0,60.0,45.0,0.054270806773111,2.5964022874353576,calibrated
+Felten MIS-16,781,Balesdent Layers,60.0,90.0,75.0,-0.1422994470148729,2.80368878665108,calibrated
+Lemma Balete farmland,793,Balesdent Layers,0.0,5.0,2.5,2.631273929524067,2.525667903835406,calibrated
+Lemma Balete farmland,794,Balesdent Layers,5.0,10.0,7.5,2.6287071098070767,2.684733811717933,calibrated
+Lemma Balete farmland,795,Balesdent Layers,10.0,20.0,15.0,-0.4188868889958644,2.178048363216724,calibrated
+Lemma Balete farmland,796,Balesdent Layers,20.0,30.0,25.0,-0.0207371137870558,2.4406786008142403,calibrated
+Lemma Balete farmland,797,Balesdent Layers,30.0,50.0,40.0,0.0226377248594077,2.565348054730661,calibrated
+Lemma Balete C lusitanica plantation,808,Balesdent Layers,0.0,5.0,2.5,0.7462213649116853,2.2153783024956635,calibrated
+Lemma Balete C lusitanica plantation,809,Balesdent Layers,5.0,10.0,7.5,1.395008710704554,2.4850905904439258,calibrated
+Lemma Balete C lusitanica plantation,810,Balesdent Layers,10.0,20.0,15.0,-1.0818044187369953,2.045225788822437,calibrated
+Lemma Balete C lusitanica plantation,811,Balesdent Layers,20.0,30.0,25.0,-0.7190426287373654,2.3102268908223205,calibrated
+Lemma Balete C lusitanica plantation,812,Balesdent Layers,30.0,50.0,40.0,-0.7215546801472774,2.429323253187084,calibrated
+Lemma Balete P patula plantation,823,Balesdent Layers,0.0,5.0,2.5,1.71748874138485,2.3805911562958197,calibrated
+Lemma Balete P patula plantation,824,Balesdent Layers,5.0,10.0,7.5,2.07478336117321,2.5969895410174058,calibrated
+Lemma Balete P patula plantation,825,Balesdent Layers,10.0,20.0,15.0,0.0766532115665565,2.2720665294871236,calibrated
+Lemma Balete P patula plantation,826,Balesdent Layers,20.0,30.0,25.0,0.4288792767512417,2.5211401262750903,calibrated
+Lemma Balete P patula plantation,827,Balesdent Layers,30.0,50.0,40.0,-0.4314696523136318,2.4832103856465264,calibrated
+Balesdent Boigneville maize NT,838,Balesdent Layers,0.0,1.0,0.5,0.1552494627691563,2.09809732924545,calibrated
+Balesdent Boigneville maize NT,839,Balesdent Layers,1.0,3.0,2.0,0.8243347239019894,2.2880413899126735,calibrated
+Balesdent Boigneville maize NT,840,Balesdent Layers,3.0,5.0,4.0,1.5552550263018434,2.4716842149772384,calibrated
+Balesdent Boigneville maize NT,841,Balesdent Layers,5.0,10.0,7.5,2.5512231229443514,2.7400793629364366,calibrated
+Balesdent Boigneville maize NT,842,Balesdent Layers,10.0,15.0,12.5,-0.2407092508631997,2.3008059124183577,calibrated
+Balesdent Boigneville maize NT,843,Balesdent Layers,15.0,20.0,17.5,-0.0107350452941297,2.4489294768704517,calibrated
+Balesdent Boigneville maize NT,844,Balesdent Layers,20.0,24.0,22.0,0.2969522152234449,2.6150048353514106,calibrated
+Balesdent Boigneville maize NT,845,Balesdent Layers,24.0,30.0,27.0,0.6872020474601147,2.7001714346915704,calibrated
+Balesdent Boigneville maize NT,846,Balesdent Layers,30.0,50.0,40.0,0.9094572554374902,2.8400798822068687,calibrated
+Balesdent Boigneville maize NT,847,Balesdent Layers,50.0,70.0,60.0,0.8161589466516842,2.9380364725441894,calibrated
+Balesdent Boigneville maize NT,848,Balesdent Layers,70.0,90.0,80.0,-0.1601217483433692,2.890198200257791,calibrated
+Rasse Closeaux SSSAJ,853,Balesdent Layers,0.0,15.0,7.5,1.2797714074714337,2.418694223724354,calibrated
+Rasse Closeaux SSSAJ,854,Balesdent Layers,15.0,30.0,22.5,-0.8140273441891841,2.279728140140495,calibrated
+Rasse Closeaux SSSAJ,855,Balesdent Layers,30.0,45.0,37.5,-0.9698786573419504,2.3511672509270123,calibrated
+Rasse Closeaux SSSAJ,856,Balesdent Layers,45.0,60.0,52.5,-0.1753363031416659,2.6114823142341983,calibrated
+Rasse Closeaux SSSAJ,857,Balesdent Layers,60.0,75.0,67.5,-0.2695677202398932,2.689047510711829,calibrated
+Rasse Closeaux SSSAJ,858,Balesdent Layers,75.0,90.0,82.5,-0.9468882634856752,2.6156652719210225,calibrated
+Paul Pierroton maïs 2014,868,Balesdent Layers,0.0,10.0,5.0,1.0338312376074854,2.231155432445293,calibrated
+Paul Pierroton maïs 2014,869,Balesdent Layers,10.0,20.0,15.0,-1.3637280882507816,1.9374273421941095,calibrated
+Paul Pierroton maïs 2014,870,Balesdent Layers,20.0,30.0,25.0,-1.3125978581705575,2.1119486475944185,calibrated
+Paul Pierroton maïs 2014,871,Balesdent Layers,30.0,40.0,35.0,0.1508203011451955,2.503546939043092,calibrated
+Paul Pierroton maïs 2014,872,Balesdent Layers,40.0,50.0,45.0,1.2979129388663244,2.7148277744035747,calibrated
+Paul Pierroton maïs 2014,873,Balesdent Layers,50.0,60.0,55.0,-0.6301997155900885,2.407492610991138,calibrated
+Paul Pierroton maïs 2014,874,Balesdent Layers,60.0,70.0,65.0,-1.5933822920241012,2.236739368613911,calibrated
+Paul Pierroton maïs 2014,875,Balesdent Layers,70.0,80.0,75.0,-1.3953928317895967,2.304619070661855,calibrated
+Paul Pierroton maïs 2014,876,Balesdent Layers,80.0,90.0,85.0,-1.1090459395646883,2.3469990743109475,calibrated
+Paul Pierroton maïs 2014,877,Balesdent Layers,90.0,100.0,95.0,-0.9967464331384672,2.3723145339793668,calibrated
+Fujisaki Combi prairie,883,Balesdent Layers,0.0,5.0,2.5,0.8943169813271612,1.9349375076955428,calibrated
+Fujisaki Combi prairie,884,Balesdent Layers,5.0,10.0,7.5,2.6904149508401063,2.6731766347086334,calibrated
+Fujisaki Combi prairie,885,Balesdent Layers,10.0,20.0,15.0,0.293586755473299,2.360480335962572,calibrated
+Fujisaki Combi prairie,886,Balesdent Layers,20.0,30.0,25.0,0.8350235620844354,2.6023287111999354,calibrated
+Fujisaki Combi prairie,887,Balesdent Layers,30.0,50.0,40.0,1.8380122380305135,3.048291611964973,calibrated
+Fujisaki Combi prairie,888,Balesdent Layers,50.0,70.0,60.0,1.2482931901021732,2.9973133713063462,calibrated
+Fujisaki Combi prairie,889,Balesdent Layers,70.0,90.0,80.0,0.5185355695215791,2.9028196357068823,calibrated
+Fujisaki Combi prairie,890,Balesdent Layers,90.0,100.0,95.0,-0.1661669370635124,2.792365831202831,calibrated
+Basile-Doelsch Grand Hazier Orchard,898,Balesdent Layers,0.0,5.0,2.5,-0.1216935082430635,1.8723730861157184,calibrated
+Basile-Doelsch Grand Hazier Orchard,899,Balesdent Layers,5.0,12.5,8.75,1.100175608089745,2.4247525704804755,calibrated
+Basile-Doelsch Grand Hazier Orchard,900,Balesdent Layers,12.5,30.0,21.25,-0.1434895720657145,2.49407797298903,calibrated
+Basile-Doelsch Grand Hazier Orchard,901,Balesdent Layers,30.0,40.0,35.0,0.4424276060379112,2.6752276726463817,calibrated
+Basile-Doelsch Grand Hazier Orchard,902,Balesdent Layers,40.0,50.0,45.0,0.8897116897014945,2.8155411556650707,calibrated
+Basile-Doelsch Grand Hazier Orchard,903,Balesdent Layers,50.0,60.0,55.0,0.1433841086739669,2.755631826938354,calibrated
+Basile-Doelsch Grand Hazier Orchard,904,Balesdent Layers,60.0,70.0,65.0,0.2470608743877192,2.7960358580575355,calibrated
+Basile-Doelsch Grand Hazier Orchard,905,Balesdent Layers,70.0,85.0,77.5,-0.3839156102520606,2.7061653062474913,calibrated
+Basile-Doelsch Grand Hazier Orchard,906,Balesdent Layers,85.0,100.0,92.5,-0.9393939267897796,2.6395598302043237,calibrated
+Basile-Doelsch Grand Hazier cane,913,Balesdent Layers,0.0,5.0,2.5,1.0540806106134484,2.074200914282722,calibrated
+Basile-Doelsch Grand Hazier cane,914,Balesdent Layers,5.0,12.5,8.75,1.8349184879447895,2.547922393865483,calibrated
+Basile-Doelsch Grand Hazier cane,915,Balesdent Layers,12.5,30.0,21.25,0.4859142915732082,2.6057272825035978,calibrated
+Basile-Doelsch Grand Hazier cane,916,Balesdent Layers,30.0,40.0,35.0,0.0128789777714384,2.600164849955912,calibrated
+Basile-Doelsch Grand Hazier cane,917,Balesdent Layers,40.0,50.0,45.0,-0.3940949341410286,2.5933058596729963,calibrated
+Basile-Doelsch Grand Hazier cane,918,Balesdent Layers,50.0,60.0,55.0,-0.5653272380770638,2.630561786058274,calibrated
+Basile-Doelsch Grand Hazier cane,919,Balesdent Layers,60.0,70.0,65.0,-0.2112531169281763,2.7165603820891224,calibrated
+Basile-Doelsch Grand Hazier cane,920,Balesdent Layers,70.0,85.0,77.5,-0.7116111035571507,2.647428433212153,calibrated
+Basile-Doelsch Grand Hazier cane,921,Balesdent Layers,85.0,100.0,92.5,-1.6536881521672422,2.5054672025500704,calibrated
+Legros Ligne d'Equerre,928,Balesdent Layers,0.0,10.0,5.0,1.2563213077341877,2.3206365291420616,calibrated
+Legros Ligne d'Equerre,929,Balesdent Layers,10.0,23.0,16.5,-0.6473298938227557,2.3219675402679183,calibrated
+Legros Ligne d'Equerre,930,Balesdent Layers,23.0,35.0,29.0,-0.6790730106235805,2.440300242196982,calibrated
+Legros Ligne d'Equerre,931,Balesdent Layers,35.0,49.0,42.0,-1.1084968170467202,2.4480341262251426,calibrated
+Legros Ligne d'Equerre,932,Balesdent Layers,49.0,59.0,54.0,-0.985136208538204,2.5484984715300514,calibrated
+Legros Ligne d'Equerre,933,Balesdent Layers,59.0,69.0,64.0,-1.0245132094781308,2.5681864689722453,calibrated
+Legros Ligne d'Equerre,934,Balesdent Layers,69.0,80.0,74.5,-1.424187289024173,2.511481063650724,calibrated
+Legros Berive,943,Balesdent Layers,0.0,8.0,4.0,2.224878912333613,2.4639517417000154,calibrated
+Legros Berive,944,Balesdent Layers,8.0,20.0,14.0,2.0540048439543392,2.696073760341072,calibrated
+Legros Berive,945,Balesdent Layers,20.0,38.0,29.0,1.5023100386933037,2.8401318231301436,calibrated
+Legros Berive,946,Balesdent Layers,38.0,58.0,48.0,0.9417588204344044,2.84945089845267,calibrated
+Legros Berive,947,Balesdent Layers,58.0,78.0,68.0,0.417093315178739,2.8296085028223734,calibrated
+Legros Berive,948,Balesdent Layers,78.0,85.0,81.5,-0.0283415972353577,2.7742117309909093,calibrated
+Legros Berive,949,Balesdent Layers,85.0,100.0,92.5,-0.7591773493798285,2.67235430892521,calibrated
+Legros Saint Pierre,958,Balesdent Layers,0.0,20.0,10.0,1.4740459429118289,2.513510274045459,calibrated
+Legros Saint Pierre,959,Balesdent Layers,20.0,35.0,27.5,0.1017569808891853,2.5965490207275823,calibrated
+Legros Saint Pierre,960,Balesdent Layers,35.0,50.0,42.5,0.0334563607401183,2.6599168027091493,calibrated
+Legros Saint Pierre,961,Balesdent Layers,50.0,65.0,57.5,0.3043131767942936,2.789634006641488,calibrated
+Legros Saint Pierre,962,Balesdent Layers,65.0,80.0,72.5,0.1409411076359537,2.7903005241900707,calibrated
+Legros Saint Pierre,963,Balesdent Layers,80.0,100.0,90.0,-0.7614045374294035,2.665095203086229,calibrated
+Basile-Doelsch Ste Rose 44 yrs,973,Balesdent Layers,0.0,8.0,4.0,1.2867159410958406,2.3105407315839055,calibrated
+Basile-Doelsch Ste Rose 44 yrs,974,Balesdent Layers,8.0,18.0,13.0,0.7269364838022145,2.410371964665028,calibrated
+Basile-Doelsch Ste Rose 44 yrs,975,Balesdent Layers,18.0,24.0,21.0,0.499748256821165,2.7021105621326957,calibrated
+Basile-Doelsch Ste Rose 44 yrs,976,Balesdent Layers,24.0,30.0,27.0,0.4526599237220296,2.6439614412930297,calibrated
+Basile-Doelsch Ste Rose 44 yrs,977,Balesdent Layers,30.0,40.0,35.0,0.6670394932507412,2.713672130674763,calibrated
+Basile-Doelsch Ste Rose 44 yrs,978,Balesdent Layers,40.0,50.0,45.0,1.309408820485202,2.884571327579871,calibrated
+Basile-Doelsch Ste Rose 44 yrs,979,Balesdent Layers,50.0,60.0,55.0,0.7958903015956775,2.8660712314708303,calibrated
+Basile-Doelsch Ste Rose 44 yrs,980,Balesdent Layers,60.0,70.0,65.0,-1.0915570186318306,2.557166107916047,calibrated
+Basile-Doelsch Ste Rose 44 yrs,981,Balesdent Layers,70.0,80.0,75.0,-1.8897253840250687,2.421735324896539,calibrated
+Basile-Doelsch Ste Rose 170 yrs,988,Balesdent Layers,0.0,8.0,4.0,1.1081885744757427,2.280108579436953,calibrated
+Basile-Doelsch Ste Rose 170 yrs,989,Balesdent Layers,8.0,17.0,12.5,0.333748420982261,2.3092054724558784,calibrated
+Basile-Doelsch Ste Rose 170 yrs,990,Balesdent Layers,17.0,25.0,21.0,0.2784717067020629,2.646439842875248,calibrated
+Basile-Doelsch Ste Rose 170 yrs,991,Balesdent Layers,25.0,33.0,29.0,-0.2032236964103227,2.5210112740971855,calibrated
+Basile-Doelsch Ste Rose 170 yrs,992,Balesdent Layers,33.0,40.0,36.5,-0.2643868521725085,2.570469943163694,calibrated
+Basile-Doelsch Ste Rose 170 yrs,993,Balesdent Layers,40.0,50.0,45.0,-0.4096289651819593,2.590503234631375,calibrated
+Basile-Doelsch Ste Rose 170 yrs,994,Balesdent Layers,50.0,60.0,55.0,-0.7304494536834617,2.600580673974343,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1003,Balesdent Layers,0.0,10.0,5.0,1.9231422507262113,2.553536361147801,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1004,Balesdent Layers,10.0,20.0,15.0,-0.2588511939417444,2.306242247555197,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1005,Balesdent Layers,20.0,30.0,25.0,-0.1797381666680801,2.4448663474565113,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1006,Balesdent Layers,30.0,40.0,35.0,0.1160286822214686,2.6376763985675074,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1007,Balesdent Layers,40.0,50.0,45.0,0.5583319318678156,2.795414559875588,calibrated
+Chevallier C4 Digitaria decumbens 5yr,1008,Balesdent Layers,50.0,60.0,55.0,0.7200687992510477,2.882169159463999,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1018,Balesdent Layers,0.0,10.0,5.0,1.1736675014282725,2.428543766270042,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1019,Balesdent Layers,10.0,20.0,15.0,-0.7252904054166914,2.216756816167396,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1020,Balesdent Layers,20.0,30.0,25.0,-0.4000125780079321,2.4042192487942704,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1021,Balesdent Layers,30.0,40.0,35.0,0.1160286822214686,2.6376763985675074,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1022,Balesdent Layers,40.0,50.0,45.0,0.5583319318678156,2.795414559875588,calibrated
+Chevallier C4 Digitaria decumbens 17yr,1023,Balesdent Layers,50.0,60.0,55.0,0.7200687992510477,2.882169159463999,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1033,Balesdent Layers,0.0,5.0,2.5,1.420926358077383,2.5123351139713357,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1034,Balesdent Layers,5.0,10.0,7.5,2.0854551812048463,2.68113485678328,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1035,Balesdent Layers,10.0,20.0,15.0,0.0762924007454232,2.432227906647333,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1036,Balesdent Layers,20.0,30.0,25.0,0.751604498547162,2.659255922971049,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1037,Balesdent Layers,30.0,50.0,40.0,1.1333454689977185,2.8697065919923648,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1038,Balesdent Layers,50.0,70.0,60.0,0.4695601319990275,2.815044038675268,calibrated
+Yonekura Imperata cylindrica Pasture 1992,1039,Balesdent Layers,70.0,100.0,85.0,-0.7624075567729174,2.603289987179254,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1048,Balesdent Layers,0.0,5.0,2.5,1.541350496371391,2.532465046728522,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1049,Balesdent Layers,5.0,10.0,7.5,2.0478495454838637,2.675096202012519,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1050,Balesdent Layers,10.0,20.0,15.0,-0.1482383088391612,2.3911729092883487,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1051,Balesdent Layers,20.0,30.0,25.0,0.431988491141043,2.604181614363396,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1052,Balesdent Layers,30.0,50.0,40.0,0.8586335553508093,2.8243309316715943,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1053,Balesdent Layers,50.0,70.0,60.0,0.3599889988525651,2.796450197130834,calibrated
+Yonekura Imperata cylindrica Pasture 2004,1054,Balesdent Layers,70.0,100.0,85.0,-1.019559036483513,2.555875883991873,calibrated
+Dondini misc,1063,Balesdent Layers,0.0,15.0,7.5,0.2558795901480589,2.1744127682305923,calibrated
+Dondini misc,1064,Balesdent Layers,15.0,30.0,22.5,-1.5163296102780328,2.1367064954862833,calibrated
+Dondini misc,1065,Balesdent Layers,30.0,45.0,37.5,-0.2440505463302585,2.5631610763375203,calibrated
+Dondini misc,1066,Balesdent Layers,45.0,60.0,52.5,0.3206140686018779,2.7111940017425287,calibrated
+Romkens maize 1968,1078,Balesdent Layers,0.0,25.0,12.5,0.9797224905781688,2.520432547018612,calibrated
+Romkens maize 1968,1079,Balesdent Layers,25.0,55.0,40.0,-1.1197625185646007,2.3355541415241574,calibrated
+Romkens maize 1968,1080,Balesdent Layers,55.0,80.0,67.5,-2.1869668523431005,2.3007334614113617,calibrated
+Marin-Spiotta PuertoRico grassland,1093,Balesdent Layers,0.0,10.0,5.0,1.405712546180663,2.293181954073841,calibrated
+Marin-Spiotta PuertoRico grassland,1094,Balesdent Layers,10.0,20.0,15.0,-0.0071431987289779,2.185648577431521,calibrated
+Marin-Spiotta PuertoRico grassland,1095,Balesdent Layers,20.0,30.0,25.0,0.4716007536442242,2.4470538553439956,calibrated
+Marin-Spiotta PuertoRico grassland,1096,Balesdent Layers,30.0,40.0,35.0,0.3611036152953716,2.452064454091728,calibrated
+Marin-Spiotta PuertoRico grassland,1097,Balesdent Layers,40.0,50.0,45.0,0.6138535765045199,2.5861987185353272,calibrated
+Marin-Spiotta PuertoRico grassland,1098,Balesdent Layers,50.0,100.0,75.0,0.7537573883003454,2.7908203414054475,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1108,Balesdent Layers,0.0,10.0,5.0,1.0431031419273562,2.2318165906259733,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1109,Balesdent Layers,10.0,20.0,15.0,-0.7477184711593848,2.040870535817215,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1110,Balesdent Layers,20.0,30.0,25.0,-0.1940670816665758,2.325839963453911,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1111,Balesdent Layers,30.0,40.0,35.0,-0.3079624527680071,2.329652889629781,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1112,Balesdent Layers,40.0,50.0,45.0,0.0696335198248837,2.4901963848041837,calibrated
+Marin-Spiotta PuertoRico forest 10 yr,1113,Balesdent Layers,50.0,100.0,75.0,0.1887065388610011,2.6943776304781517,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1123,Balesdent Layers,0.0,10.0,5.0,1.4158962896807457,2.294879583698229,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1124,Balesdent Layers,10.0,20.0,15.0,-0.1332625221534056,2.161720842636026,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1125,Balesdent Layers,20.0,30.0,25.0,0.7877817143038084,2.5025732677330743,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1126,Balesdent Layers,30.0,40.0,35.0,0.6789302052934293,2.5081291304706386,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1127,Balesdent Layers,40.0,50.0,45.0,0.9717827543745636,2.6474758973047225,calibrated
+Marin-Spiotta PuertoRico forest 60 yr,1128,Balesdent Layers,50.0,100.0,75.0,1.1254474208159344,2.8525260213272707,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1138,Balesdent Layers,0.0,10.0,5.0,1.205352780445351,2.259499425562081,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1139,Balesdent Layers,10.0,20.0,15.0,-0.2594394178245822,2.13749834022207,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1140,Balesdent Layers,20.0,30.0,25.0,0.711549959938568,2.489300289735396,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1141,Balesdent Layers,30.0,40.0,35.0,0.6023001346756622,2.4947260520375547,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1142,Balesdent Layers,40.0,50.0,45.0,0.8200092832820973,2.621663870666,calibrated
+Marin-Spiotta PuertoRico forest 80 yr,1143,Balesdent Layers,50.0,100.0,75.0,0.9678344590205202,2.826520572168064,calibrated
+Silver Porto Rico reforested site,1153,Balesdent Layers,0.0,10.0,5.0,0.5155170397016613,2.2306295462186334,calibrated
+Silver Porto Rico reforested site,1154,Balesdent Layers,10.0,20.0,15.0,-0.8151417800160154,2.1247430206728666,calibrated
+Silver Porto Rico reforested site,1155,Balesdent Layers,20.0,30.0,25.0,0.253703715603115,2.5427635153605364,calibrated
+Silver Porto Rico reforested site,1156,Balesdent Layers,30.0,40.0,35.0,0.8055894016819588,2.734870005178441,calibrated
+Silver Porto Rico reforested site,1157,Balesdent Layers,40.0,50.0,45.0,0.7172104909499457,2.799341061399205,calibrated
+Silver Porto Rico reforested site,1158,Balesdent Layers,50.0,60.0,55.0,0.8636281771612712,2.913589602346586,calibrated
+Jaouadi Zaghouan Sorghum,1168,Balesdent Layers,0.0,10.0,5.0,0.5090821212745049,2.260994077265841,calibrated
+Jaouadi Zaghouan Sorghum,1169,Balesdent Layers,10.0,20.0,15.0,-1.3531882553547363,2.074819278791849,calibrated
+Jaouadi Zaghouan Sorghum,1170,Balesdent Layers,20.0,30.0,25.0,-1.1048388117114496,2.39586874935452,calibrated
+Jaouadi Zaghouan Sorghum,1171,Balesdent Layers,30.0,40.0,35.0,-1.250498549344634,2.430764275351681,calibrated
+Jaouadi Zaghouan Sorghum,1172,Balesdent Layers,40.0,60.0,50.0,-1.4324633383842238,2.5519590242621235,calibrated
+Jaouadi Zaghouan Sorghum,1173,Balesdent Layers,60.0,80.0,70.0,-2.3659958058473354,2.462572331798628,calibrated
+Jaouadi Zaghouan Sorghum,1174,Balesdent Layers,80.0,100.0,90.0,-3.272625416434938,2.3702301867989872,calibrated
+Haile Alachua SP-A + SP-T,1183,Balesdent Layers,0.0,5.0,2.5,-1.5617915559650544,1.692077880422694,calibrated
+Haile Alachua SP-A + SP-T,1184,Balesdent Layers,5.0,15.0,10.0,0.9477660999874268,2.36074907191207,calibrated
+Haile Alachua SP-A + SP-T,1185,Balesdent Layers,15.0,30.0,22.5,0.7090610904150639,2.5119549417675553,calibrated
+Haile Alachua SP-A + SP-T,1186,Balesdent Layers,30.0,50.0,40.0,3.0720015077678164,3.046272831109817,calibrated
+Haile Alachua SP-A + SP-T,1187,Balesdent Layers,50.0,75.0,62.5,3.0382862640902135,3.2250139020465625,calibrated
+Haile Osceola SP-A + SP-T,1198,Balesdent Layers,0.0,5.0,2.5,-2.29854168246367,1.5785452104947777,calibrated
+Haile Osceola SP-A + SP-T,1199,Balesdent Layers,5.0,15.0,10.0,0.6871216918778923,2.4172672811404587,calibrated
+Haile Osceola SP-A + SP-T,1200,Balesdent Layers,15.0,30.0,22.5,-0.6327315084299103,2.2294044100538124,calibrated
+Haile Osceola SP-A + SP-T,1201,Balesdent Layers,30.0,50.0,40.0,-0.0940860269454312,2.4824607954056654,calibrated
+Haile Osceola SP-A + SP-T,1202,Balesdent Layers,50.0,75.0,62.5,0.8048969963284026,2.6934006277258047,calibrated
+Haile Hardee SP-A + SP-T,1213,Balesdent Layers,0.0,5.0,2.5,-0.5724256797818206,1.9659011856967883,calibrated
+Haile Hardee SP-A + SP-T,1214,Balesdent Layers,5.0,15.0,10.0,-0.7410780617706979,2.124903148822242,calibrated
+Haile Hardee SP-A + SP-T,1215,Balesdent Layers,15.0,30.0,22.5,-1.7568608370734646,1.9211251013370096,calibrated
+Haile Hardee SP-A + SP-T,1216,Balesdent Layers,30.0,50.0,40.0,-1.3983410809365553,2.070017941082618,calibrated
+Haile Hardee SP-A + SP-T,1217,Balesdent Layers,50.0,75.0,62.5,-0.9606620214122188,2.3317735887689683,calibrated
+Haile Suwannee SP-A + SP-T,1228,Balesdent Layers,0.0,5.0,2.5,-0.9520221601131174,1.860821846934694,calibrated
+Haile Suwannee SP-A + SP-T,1229,Balesdent Layers,5.0,15.0,10.0,2.2967986902217263,2.627061811913238,calibrated
+Haile Suwannee SP-A + SP-T,1230,Balesdent Layers,15.0,30.0,22.5,0.7734169391951026,2.447953377155682,calibrated
+Haile Suwannee SP-A + SP-T,1231,Balesdent Layers,30.0,50.0,40.0,2.373725036560358,2.9788311610594773,calibrated
+Haile Suwannee SP-A + SP-T,1232,Balesdent Layers,50.0,75.0,62.5,1.4077004343768111,3.016341917730116,calibrated
+Collins Lamberton MN,1243,Balesdent Layers,0.0,20.0,10.0,0.6338427954814705,2.518398978866603,calibrated
+Collins Lamberton MN,1244,Balesdent Layers,20.0,25.0,22.5,-2.4051688994683635,2.0497537836119033,calibrated
+Collins Lamberton MN,1245,Balesdent Layers,25.0,50.0,37.5,-0.808446057028118,2.510938242225438,calibrated
+Collins Lamberton MN,1246,Balesdent Layers,50.0,100.0,75.0,-0.9451134089116908,2.667069748250886,calibrated
+Collins Arlington WI,1258,Balesdent Layers,0.0,20.0,10.0,0.3675611729419135,2.3668015675546874,calibrated
+Collins Arlington WI,1259,Balesdent Layers,20.0,25.0,22.5,-2.3534190346371138,1.9990806554594407,calibrated
+Collins Arlington WI,1260,Balesdent Layers,25.0,50.0,37.5,-0.6783784037305924,2.461667716318564,calibrated
+Collins Arlington WI,1261,Balesdent Layers,50.0,100.0,75.0,-0.0972392029405569,2.7553781275770173,calibrated
+Collins Saginaw MI,1273,Balesdent Layers,0.0,20.0,10.0,0.361536083135222,2.272549944010203,calibrated
+Collins Saginaw MI,1274,Balesdent Layers,20.0,25.0,22.5,-2.172533195993381,1.9723346930165024,calibrated
+Collins Saginaw MI,1275,Balesdent Layers,25.0,50.0,37.5,-0.3747389927527044,2.471038028284732,calibrated
+Collins Saginaw MI,1276,Balesdent Layers,50.0,100.0,75.0,-0.3309554641962861,2.706933580102592,calibrated
+Collins Kellogg Biol Stat MI,1288,Balesdent Layers,0.0,20.0,10.0,1.053153834344445,2.4203569319298297,calibrated
+Collins Kellogg Biol Stat MI,1289,Balesdent Layers,20.0,25.0,22.5,-1.089667435071085,2.2435725818820753,calibrated
+Collins Kellogg Biol Stat MI,1290,Balesdent Layers,25.0,50.0,37.5,1.3838196759309147,2.7485903459157948,calibrated
+Collins Kellogg Biol Stat MI,1291,Balesdent Layers,50.0,100.0,75.0,1.2584860082124,2.924582714561453,calibrated
+Collins Hoytville OH,1303,Balesdent Layers,0.0,20.0,10.0,0.2262260704773874,2.343274544444567,calibrated
+Collins Hoytville OH,1304,Balesdent Layers,20.0,25.0,22.5,-1.9472691320257924,2.248078828366825,calibrated
+Collins Hoytville OH,1305,Balesdent Layers,25.0,50.0,37.5,-0.906151200566801,2.4485849010429743,calibrated
+Collins Hoytville OH,1306,Balesdent Layers,50.0,100.0,75.0,-0.6339951795155062,2.7496053779094254,calibrated
+Collins Wooster OH,1318,Balesdent Layers,0.0,20.0,10.0,1.4083268486121494,2.4759334198756577,calibrated
+Collins Wooster OH,1319,Balesdent Layers,20.0,25.0,22.5,-1.280872735900635,2.2078225184817533,calibrated
+Collins Wooster OH,1320,Balesdent Layers,25.0,50.0,37.5,-0.2020296200877131,2.4979629580765588,calibrated
+Collins Wooster OH,1321,Balesdent Layers,50.0,80.0,65.0,1.1585031432950046,2.938483740369572,calibrated
+Collins South Charleston OH,1333,Balesdent Layers,0.0,20.0,10.0,0.6899996848007389,2.369433413356829,calibrated
+Collins South Charleston OH,1334,Balesdent Layers,20.0,25.0,22.5,-1.834904549678143,2.1150650038438332,calibrated
+Collins South Charleston OH,1335,Balesdent Layers,25.0,50.0,37.5,-0.3176335052508603,2.523087474244791,calibrated
+Collins South Charleston OH,1336,Balesdent Layers,50.0,100.0,75.0,-0.8649548336531976,2.6813785877951557,calibrated
+Collins Lexington KY,1348,Balesdent Layers,0.0,20.0,10.0,1.1281657234299962,2.4220321547559505,calibrated
+Collins Lexington KY,1349,Balesdent Layers,20.0,25.0,22.5,-0.9034688357176456,2.329270491179104,calibrated
+Collins Lexington KY,1350,Balesdent Layers,25.0,50.0,37.5,1.1796356538111366,2.786166213212381,calibrated
+Collins Lexington KY,1351,Balesdent Layers,50.0,80.0,65.0,1.1786595565878937,2.9965443400737204,calibrated
+Lichter FACE fumigated,1363,Balesdent Layers,0.0,25.0,12.5,-0.0223584344078141,2.077265088510018,calibrated
+Lichter FACE fumigated,1364,Balesdent Layers,25.0,50.0,37.5,0.3288242083431228,2.4759974105313955,calibrated
+Lichter FACE fumigated,1365,Balesdent Layers,50.0,75.0,62.5,0.318254166662577,2.6883533433657094,calibrated
+Lichter FACE fumigated,1366,Balesdent Layers,75.0,100.0,87.5,0.0596202055213327,2.7645250828000028,calibrated
+Iversen FACE Liquidambar fumigated,1378,Balesdent Layers,0.0,5.0,2.5,-0.2852510182102693,1.9118075001766104,calibrated
+Iversen FACE Liquidambar fumigated,1379,Balesdent Layers,5.0,15.0,10.0,0.4272209582295532,2.236627172656821,calibrated
+Iversen FACE Liquidambar fumigated,1380,Balesdent Layers,15.0,30.0,22.5,-0.5240623237989844,2.337002648912492,calibrated
+Iversen FACE Liquidambar fumigated,1381,Balesdent Layers,30.0,45.0,37.5,0.26074828177023,2.5741619646396985,calibrated
+Iversen FACE Liquidambar fumigated,1382,Balesdent Layers,45.0,60.0,52.5,0.8783916574927572,2.8067220502214623,calibrated
+Iversen FACE Liquidambar fumigated,1383,Balesdent Layers,60.0,90.0,75.0,0.6218045609460393,2.8828279278722304,calibrated
+Boutton La copita Grove,1393,Balesdent Layers,0.0,15.0,7.5,0.406434571489682,2.239867296555748,calibrated
+Boutton La copita Grove,1394,Balesdent Layers,15.0,30.0,22.5,-0.6268829183928956,2.3334263271067623,calibrated
+Boutton La copita Grove,1395,Balesdent Layers,30.0,60.0,45.0,-0.6119003485213176,2.5381385412151367,calibrated
+Boutton La copita Grove,1396,Balesdent Layers,60.0,90.0,75.0,-1.3767077970421309,2.579227159196667,calibrated
+Osher Pasture 2500 mm,1408,Balesdent Layers,0.0,10.0,5.0,1.558631204354031,2.4132073524467113,calibrated
+Osher Pasture 2500 mm,1409,Balesdent Layers,10.0,20.0,15.0,-0.655192246975544,2.261673935654276,calibrated
+Osher Pasture 2500 mm,1410,Balesdent Layers,20.0,30.0,25.0,-0.1275268200134019,2.523550410650213,calibrated
+Osher Pasture 2500 mm,1411,Balesdent Layers,30.0,40.0,35.0,0.5145214120596803,2.820685207808169,calibrated
+Osher Pasture 2500 mm,1412,Balesdent Layers,40.0,50.0,45.0,0.7687184886366637,3.0059283726973867,calibrated
+Osher Pasture 2500 mm,1413,Balesdent Layers,50.0,60.0,55.0,-0.2722453761097025,2.7650509123136966,calibrated
+Osher Pasture 2500 mm,1414,Balesdent Layers,60.0,70.0,65.0,-1.008347414167066,2.618948474539347,calibrated
+Osher Pasture 2500 mm,1415,Balesdent Layers,70.0,80.0,75.0,-1.6419410606197733,2.4900976322959307,calibrated
+Osher Pasture 2500 mm,1416,Balesdent Layers,80.0,90.0,85.0,-2.04439976596569,2.4454956025793493,calibrated
+Osher Pasture 2500 mm,1417,Balesdent Layers,90.0,100.0,95.0,-2.2482176780495995,2.4195279625139237,calibrated
+Osher Cane 2500 mm,1423,Balesdent Layers,0.0,10.0,5.0,2.1317200695056493,2.5067984920144464,calibrated
+Osher Cane 2500 mm,1424,Balesdent Layers,10.0,20.0,15.0,0.3383654297019556,2.4462207468867785,calibrated
+Osher Cane 2500 mm,1425,Balesdent Layers,20.0,30.0,25.0,1.1277399820940908,2.740762090292923,calibrated
+Osher Cane 2500 mm,1426,Balesdent Layers,30.0,40.0,35.0,1.6112959325595384,3.0001733070001237,calibrated
+Osher Cane 2500 mm,1427,Balesdent Layers,40.0,50.0,45.0,1.7807556805114817,3.167299837926988,calibrated
+Osher Cane 2500 mm,1428,Balesdent Layers,50.0,60.0,55.0,0.2919120432418449,2.86220491698513,calibrated
+Osher Cane 2500 mm,1429,Balesdent Layers,60.0,70.0,65.0,-0.3617243495939187,2.7354961628485617,calibrated
+Osher Cane 2500 mm,1430,Balesdent Layers,70.0,80.0,75.0,-0.7474877820754965,2.657287650610999,calibrated
+Osher Cane 2500 mm,1431,Balesdent Layers,80.0,90.0,85.0,-1.186671340131529,2.6098805132169254,calibrated
+Osher Cane 2500 mm,1432,Balesdent Layers,90.0,100.0,95.0,-2.0768623053931874,2.4536708686191497,calibrated
+Osher Pasture 4000 mm,1438,Balesdent Layers,0.0,10.0,5.0,0.5124357239600439,2.063399413482362,calibrated
+Osher Pasture 4000 mm,1439,Balesdent Layers,10.0,20.0,15.0,-1.5986629973084194,1.957208697468913,calibrated
+Osher Pasture 4000 mm,1440,Balesdent Layers,20.0,30.0,25.0,-1.1403976459422194,2.2254827300542335,calibrated
+Osher Pasture 4000 mm,1441,Balesdent Layers,30.0,40.0,35.0,-0.7665500068982272,2.446809050632273,calibrated
+Osher Pasture 4000 mm,1442,Balesdent Layers,40.0,50.0,45.0,-0.3097425055276642,2.662797772843467,calibrated
+Osher Pasture 4000 mm,1443,Balesdent Layers,50.0,60.0,55.0,0.084802898164381,2.79784265561078,calibrated
+Osher Pasture 4000 mm,1444,Balesdent Layers,60.0,70.0,65.0,-0.3658182634883579,2.7601648678370796,calibrated
+Osher Pasture 4000 mm,1445,Balesdent Layers,70.0,80.0,75.0,-0.8817522325008316,2.683988769375578,calibrated
+Osher Pasture 4000 mm,1446,Balesdent Layers,80.0,90.0,85.0,-1.227114099495587,2.684194641887414,calibrated
+Osher Pasture 4000 mm,1447,Balesdent Layers,90.0,100.0,95.0,-1.829656242849745,2.5717840955552345,calibrated
+Osher Cane 4000 mm,1453,Balesdent Layers,0.0,10.0,5.0,1.0366677669938995,2.1539326975891298,calibrated
+Osher Cane 4000 mm,1454,Balesdent Layers,10.0,20.0,15.0,-1.113473479145351,2.060284931905704,calibrated
+Osher Cane 4000 mm,1455,Balesdent Layers,20.0,30.0,25.0,-0.8260008925014387,2.2872579803677304,calibrated
+Osher Cane 4000 mm,1456,Balesdent Layers,30.0,40.0,35.0,-0.8025328280266227,2.4400518631424317,calibrated
+Osher Cane 4000 mm,1457,Balesdent Layers,40.0,50.0,45.0,-0.2039532470812114,2.681552626949646,calibrated
+Osher Cane 4000 mm,1458,Balesdent Layers,50.0,60.0,55.0,0.199172434958285,2.8174508770926514,calibrated
+Osher Cane 4000 mm,1459,Balesdent Layers,60.0,70.0,65.0,0.0402895800665501,2.830729440002547,calibrated
+Osher Cane 4000 mm,1460,Balesdent Layers,70.0,80.0,75.0,-0.1739018620538015,2.80957033506007,calibrated
+Osher Cane 4000 mm,1461,Balesdent Layers,80.0,90.0,85.0,-0.9631374495713,2.732360040356437,calibrated
+Osher Cane 4000 mm,1462,Balesdent Layers,90.0,100.0,95.0,-1.3662233005576467,2.659309064175505,calibrated
+Bashkin cane fields,1468,Balesdent Layers,0.0,5.0,2.5,1.846775043935404,2.304830710708671,calibrated
+Bashkin cane fields,1469,Balesdent Layers,5.0,10.0,7.5,3.463598132960758,2.8240178868693686,calibrated
+Bashkin cane fields,1470,Balesdent Layers,10.0,15.0,12.5,0.6436707508131926,2.407203063789632,calibrated
+Bashkin cane fields,1471,Balesdent Layers,15.0,20.0,17.5,1.0589903845846156,2.652689192348627,calibrated
+Bashkin cane fields,1472,Balesdent Layers,20.0,25.0,22.5,1.276065612154041,2.7624332318180738,calibrated
+Bashkin cane fields,1473,Balesdent Layers,25.0,40.0,32.5,1.458566141650879,2.9190955923633584,calibrated
+Bashkin cane fields,1474,Balesdent Layers,40.0,55.0,47.5,2.6838864174129107,3.291493527589502,calibrated
+Bashkin cane fields,1475,Balesdent Layers,55.0,70.0,62.5,2.349888056851043,3.1756014687390444,calibrated
+Bashkin cane fields,1476,Balesdent Layers,70.0,85.0,77.5,1.9278784558248927,3.11493253287937,calibrated
+Bashkin cane fields,1477,Balesdent Layers,85.0,100.0,92.5,1.896056378244514,3.141014749424423,calibrated
+Bashkin Eucalyptus,1483,Balesdent Layers,0.0,5.0,2.5,1.280400043585131,2.2130921077065775,calibrated
+Bashkin Eucalyptus,1484,Balesdent Layers,5.0,10.0,7.5,2.9020677941250033,2.7391351095840237,calibrated
+Bashkin Eucalyptus,1485,Balesdent Layers,10.0,15.0,12.5,0.6729376603389962,2.4123735558028807,calibrated
+Bashkin Eucalyptus,1486,Balesdent Layers,15.0,20.0,17.5,1.2430800895519034,2.6835375854490837,calibrated
+Bashkin Eucalyptus,1487,Balesdent Layers,20.0,25.0,22.5,1.5756466591052898,2.8114267195974265,calibrated
+Bashkin Eucalyptus,1488,Balesdent Layers,25.0,40.0,32.5,2.0688242340388636,3.0158218187400876,calibrated
+Bashkin Eucalyptus,1489,Balesdent Layers,40.0,55.0,47.5,2.5017729693059056,3.2642183661878548,calibrated
+Bashkin Eucalyptus,1490,Balesdent Layers,55.0,70.0,62.5,2.349888056851043,3.1756014687390444,calibrated
+Bashkin Eucalyptus,1491,Balesdent Layers,70.0,85.0,77.5,1.9278784558248927,3.11493253287937,calibrated
+Bashkin Eucalyptus,1492,Balesdent Layers,85.0,100.0,92.5,1.896056378244514,3.141014749424423,calibrated
+Skjemstad grassland 35 years sampled 1955,1498,SoilGrids backfill,0.0,7.5,3.75,0.782563764654814,2.229502870903543,calibrated
+Skjemstad grassland 35 years sampled 1955,1500,SoilGrids backfill,15.0,60.0,37.5,-0.134090614314615,2.462848525316479,calibrated
+Skjemstad grassland 35 years sampled 1955,1501,SoilGrids backfill,60.0,80.0,70.0,-0.428925439425187,2.602314036030785,calibrated
+Skjemstad grassland 83 years sampled 1988,1513,SoilGrids backfill,0.0,7.5,3.75,0.782563764654814,2.229502870903543,calibrated
+Skjemstad grassland 83 years sampled 1988,1514,SoilGrids backfill,7.5,15.0,11.25,0.1060677079059868,2.1898334804843773,calibrated
+Skjemstad grassland 83 years sampled 1988,1515,SoilGrids backfill,15.0,60.0,37.5,-0.134090614314615,2.462848525316479,calibrated
+Skjemstad grassland 83 years sampled 1988,1516,SoilGrids backfill,60.0,80.0,70.0,-0.428925439425187,2.602314036030785,calibrated
+Schwartz Okoume forest,1528,SoilGrids backfill,0.0,10.0,5.0,0.7501518670866724,2.235292539843202,calibrated
+Schwartz Okoume forest,1529,SoilGrids backfill,10.0,50.0,30.0,-0.7470486392905306,2.328226763226778,calibrated
+Freycon Artisanat,1543,SoilGrids backfill,0.0,10.0,5.0,0.0025553885265574,2.0598910875032845,calibrated
+Freycon Artisanat,1544,SoilGrids backfill,10.0,20.0,15.0,-1.4566435770095536,2.0177828022212343,calibrated
+Freycon Artisanat,1545,SoilGrids backfill,20.0,25.0,22.5,-1.031456326733977,2.2660908544840788,calibrated
+Freycon Artisanat,1546,SoilGrids backfill,25.0,35.0,30.0,-1.0020205836948055,2.3757844302934745,calibrated
+Freycon Artisanat,1547,SoilGrids backfill,35.0,45.0,40.0,-0.5663799989726277,2.672909793774405,calibrated
+Freycon Artisanat,1548,SoilGrids backfill,45.0,55.0,50.0,-1.200807352115389,2.5626979835247834,calibrated
+Freycon Artisanat,1549,SoilGrids backfill,55.0,75.0,65.0,-1.7865454008083643,2.4673076995235657,calibrated
+Freycon Artisanat,1550,SoilGrids backfill,75.0,85.0,80.0,-2.6067989561117137,2.323140970538556,calibrated
+Freycon Artisanat,1551,SoilGrids backfill,85.0,95.0,90.0,-3.242907785585323,2.1946742823116123,calibrated
+Schwartz C4 savanna,1558,SoilGrids backfill,0.0,10.0,5.0,0.7501518670866724,2.235292539843202,calibrated
+Schwartz C4 savanna,1559,SoilGrids backfill,10.0,85.0,47.5,-0.5189548546449859,2.4894630502551136,calibrated
+Schwartz BATEKE 4,1573,SoilGrids backfill,0.0,15.0,7.5,-1.0828897413712189,1.8353281256677152,calibrated
+Schwartz BATEKE 4,1574,SoilGrids backfill,15.0,35.0,25.0,-2.9680735867154735,1.6560334859165435,calibrated
+Schwartz BATEKE 4,1575,SoilGrids backfill,35.0,55.0,45.0,-4.123667755338991,1.5073070697466515,calibrated
+Schwartz BATEKE 4,1576,SoilGrids backfill,55.0,75.0,65.0,-5.002966049078728,1.485455827638429,calibrated
+Schwartz BATEKE 4,1577,SoilGrids backfill,75.0,95.0,85.0,-5.982686482738372,1.3130782624384196,calibrated
+Schwartz BATEKE 5,1588,SoilGrids backfill,0.0,15.0,7.5,-1.0801887209609415,1.8931876582505216,calibrated
+Schwartz BATEKE 5,1589,SoilGrids backfill,15.0,35.0,25.0,-2.69154425698094,1.771274279583628,calibrated
+Schwartz BATEKE 5,1590,SoilGrids backfill,35.0,55.0,45.0,-3.5723754361222544,1.770536293716204,calibrated
+Schwartz BATEKE 5,1591,SoilGrids backfill,55.0,75.0,65.0,-3.673390411323179,1.9406102461750512,calibrated
+Schwartz BATEKE 5,1592,SoilGrids backfill,75.0,95.0,85.0,-4.517601417357491,1.799437500971253,calibrated
+Schwartz POINTE NOIRE 6,1603,Balesdent Layers,0.0,10.0,5.0,2.0583332588797796,2.3660559629238476,calibrated
+Schwartz POINTE NOIRE 6,1604,Balesdent Layers,10.0,20.0,15.0,0.6344459605403082,2.306398735120968,calibrated
+Schwartz POINTE NOIRE 6,1605,Balesdent Layers,20.0,30.0,25.0,1.0831741441178075,2.483923646061976,calibrated
+Schwartz POINTE NOIRE 6,1606,Balesdent Layers,30.0,55.0,42.5,0.7476046584932512,2.55388371062455,calibrated
+Schwartz POINTE NOIRE 6,1607,Balesdent Layers,55.0,75.0,65.0,0.4542625725159546,2.6351032010784095,calibrated
+Schwartz POINTE NOIRE 6,1608,Balesdent Layers,75.0,95.0,85.0,0.3380055930687189,2.7465703535543105,calibrated
+Schwartz MAYOMBE 7,1618,SoilGrids backfill,0.0,15.0,7.5,0.4626563357441076,2.0972420597609376,calibrated
+Schwartz MAYOMBE 7,1619,SoilGrids backfill,15.0,35.0,25.0,-1.1454653845198284,2.138571184064918,calibrated
+Schwartz MAYOMBE 7,1620,SoilGrids backfill,35.0,55.0,45.0,-1.830119962578332,2.213292468637766,calibrated
+Schwartz MAYOMBE 7,1621,SoilGrids backfill,55.0,75.0,65.0,-1.4413340489426003,2.3955052039341167,calibrated
+Schwartz MAYOMBE 7,1622,SoilGrids backfill,75.0,95.0,85.0,-1.7035688515264311,2.418576618826393,calibrated
+Schwartz NIARI 8,1633,SoilGrids backfill,0.0,15.0,7.5,0.3220034948654406,2.11006773283731,calibrated
+Schwartz NIARI 8,1634,SoilGrids backfill,15.0,35.0,25.0,-0.6533863021293805,2.187405717044576,calibrated
+Schwartz NIARI 8,1635,SoilGrids backfill,35.0,55.0,45.0,-0.7684010551861126,2.3727237233729257,calibrated
+Schwartz NIARI 8,1636,SoilGrids backfill,55.0,75.0,65.0,-1.4176596909101742,2.326962121386112,calibrated
+Schwartz NIARI 8,1637,SoilGrids backfill,75.0,95.0,85.0,-2.3105157131870735,2.2139795955919936,calibrated
+Pessenda REBIO III Tabuleiro,1648,Balesdent Layers,0.0,15.0,7.5,3.7907787374366912,2.7474227380228355,calibrated
+Pessenda REBIO III Tabuleiro,1649,Balesdent Layers,15.0,35.0,25.0,2.571068076158604,2.8241144933248634,calibrated
+Pessenda REBIO III Tabuleiro,1650,Balesdent Layers,35.0,55.0,45.0,1.8169661580558456,2.8019772707834014,calibrated
+Pessenda REBIO III Tabuleiro,1651,Balesdent Layers,55.0,75.0,65.0,1.7330571240240895,3.0111320709507328,calibrated
+Pessenda REBIO III Tabuleiro,1652,Balesdent Layers,75.0,95.0,85.0,0.767137679076543,2.918687247650512,calibrated
+Sanaiotti Roraima C4 savanna,1663,SoilGrids backfill,0.0,8.75,4.375,0.9522965327035238,2.2016309377877494,calibrated
+Sanaiotti Roraima C4 savanna,1664,SoilGrids backfill,8.75,35.0,21.875,0.0327477634981985,2.341266140503205,calibrated
+Sanaiotti Roraima C4 savanna,1665,SoilGrids backfill,35.0,82.5,58.75,0.3533677018350468,2.766370656309264,calibrated
+Sanaiotti Humalta C4 savanna,1678,SoilGrids backfill,0.0,8.75,4.375,-0.2752905058441389,2.0017750280699143,calibrated
+Sanaiotti Humalta C4 savanna,1679,SoilGrids backfill,8.75,35.0,21.875,-1.4506078045680273,2.1096542575701456,calibrated
+Sanaiotti Humalta C4 savanna,1680,SoilGrids backfill,35.0,82.5,58.75,-1.800361216434811,2.3766407003294563,calibrated

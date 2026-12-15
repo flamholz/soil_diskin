@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" fill="none">
+  <title>Microcentrifuge tube icon</title>
+  <desc>Clean vector SVG of an open microcentrifuge tube, similar to a simple clipart reference.</desc>
+
+  <defs>
+    <linearGradient id="bodyGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#BCC8D2"/>
+      <stop offset="70%" stop-color="#DEE4E8"/>
+      <stop offset="100%" stop-color="#F2F4F6"/>
+    </linearGradient>
+    <linearGradient id="coneGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#B8BEC5"/>
+      <stop offset="65%" stop-color="#D1D5DA"/>
+      <stop offset="100%" stop-color="#E7EAED"/>
+    </linearGradient>
+    <linearGradient id="capGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E9EDF0"/>
+      <stop offset="100%" stop-color="#C8D2DA"/>
+    </linearGradient>
+    <style>
+      .outline { stroke:#201A17; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+      .mark { stroke:#A9B0B6; stroke-width:8; stroke-linecap:square; opacity:0.9; }
+    </style>
+  </defs>
+
+  <!-- Cap -->
+  <g transform="translate(0 0)">
+    <path class="outline" fill="url(#capGrad)"
+          d="M104 2 L270 44 L249 75 L83 24 Z"/>
+
+    <!-- Hinge -->
+    <path class="outline" fill="none"
+          d="M250 77 C266 92, 288 110, 323 111 C337 111, 347 110, 356 107"/>
+
+    <!-- Collar -->
+    <path class="outline" fill="#BDC8D1" d="M332 109 H529 V128 H332 Z"/>
+
+    <!-- Main body -->
+    <path class="outline" fill="url(#bodyGrad)"
+          d="M342 128 H502 V404
+             C502 459 491 515 480 559
+             L439 600 H386
+             C370 546 354 487 345 431
+             C343 420 342 412 342 404 Z"/>
+
+    <!-- Cone lower shading overlay -->
+    <path fill="url(#coneGrad)"
+          d="M353 426 H495
+             C491 468 483 513 472 559
+             L441 600 H387
+             C372 546 360 484 353 426 Z" opacity="0.9"/>
+
+    <!-- Tube opening lip -->
+    <path class="outline" fill="#D5DEE5" d="M332 109 H529 V128 H332 Z"/>
+
+    <!-- Graduation marks -->
+    <path class="mark" d="M355 208 H430"/>
+    <path class="mark" d="M355 331 H430"/>
+    <path class="mark" d="M355 426 H430"/>
+
+    <!-- Subtle inner highlight -->
+    <path d="M362 137 V398 C362 451 373 516 390 584" stroke="#E9EEF2" stroke-width="9" stroke-linecap="round" opacity="0.75"/>
+  </g>
+</svg>

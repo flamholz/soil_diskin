@@ -1,0 +1,52 @@
+{
+  "units": "Delta14C, per mil",
+  "sources": [
+    {
+      "path": "data/14C_atm.csv",
+      "url": null,
+      "sha256": "ce4e7e0d0eadd7a1363d80ace822e6717874feb502fd1dd55af3c677874c1146"
+    },
+    {
+      "path": "data/atmospheric_radiocarbon/hua_2022_monthly.xls",
+      "url": "https://static.cambridge.org/content/id/urn:cambridge.org:id:article:S0033822221000953/resource/name/S0033822221000953sup002.xls",
+      "sha256": "65c4da01a725376827dde38d2adcbacafa9fe6e15f1b50a61880cd5f5390d5c6"
+    },
+    {
+      "path": "data/atmospheric_radiocarbon/graven_2017_supplement.zip",
+      "url": "https://gmd.copernicus.org/articles/10/4405/2017/gmd-10-4405-2017-supplement.zip",
+      "sha256": "1865905faf3aac560243114bd697bda4406af9357fe432287cedbf5d82dfec60"
+    }
+  ],
+  "script_sha256": "c1981649a6b5f98601faff6886a0d09668f1a5c573b431b6aae8f1d3ac33103d",
+  "hua_aggregation": "Mean of available monthly Delta14C in each calendar year per zone; unweighted mean of 3 NH or 2 SH zones. No area or day weighting.",
+  "hua_partial_years": {
+    "hua_nh_zone_1_months": {
+      "1941": 10,
+      "2019": 5
+    },
+    "hua_nh_zone_2_months": {
+      "1941": 10,
+      "2019": 5
+    },
+    "hua_nh_zone_3_months": {
+      "1941": 10,
+      "2019": 5
+    },
+    "hua_sh_zone_3_months": {
+      "1941": 7,
+      "2019": 5
+    },
+    "hua_sh_zone_1_2_months": {
+      "1941": 7,
+      "2019": 5
+    }
+  },
+  "graven_alignment": "Original dates YYYY.5 relabeled YYYY for calendar-year comparison; original dates retained in CSV.",
+  "pipeline_display": "Raw CSV, calendar-year post steps; no model interpolator changes.",
+  "differences": "Pipeline minus Hua at matching integer calendar-year labels; no extrapolation.",
+  "versions": {
+    "numpy": "2.2.5",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.3"
+  }
+}
