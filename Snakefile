@@ -263,6 +263,19 @@ rule download_hua_2022_monthly:
         curl -fL --retry 3 -o {output:q} {params.url:q}
         """
 
+# Hua et al. (2022) summer records, Tables S1a-c; kept for verification only
+# (docs/notes/atmospheric_radiocarbon_comparison.md). No script reads it.
+rule download_hua_2022_summer:
+    output:
+        "data/atmospheric_radiocarbon/hua_2022_summer.xls"
+    params:
+        url="https://static.cambridge.org/content/id/urn:cambridge.org:id:article:S0033822221000953/resource/name/S0033822221000953sup003.xls",
+        sha256="555ef1ebf98db7e7bbf29af913fb166720597d2a01ceb5fb8ac51c248dd1d52d",
+    run:
+        os.makedirs("data/atmospheric_radiocarbon", exist_ok=True)
+        subprocess.run(["curl", "-fL", "--retry", "3", "-o", output[0], params.url], check=True)
+        verify_checksum(output[0], params.sha256, "sha256")
+
 rule download_graven_2017:
     output:
         "data/atmospheric_radiocarbon/graven_2017_supplement.zip"

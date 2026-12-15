@@ -38,7 +38,7 @@ Main merged: `d7fe8ab` (origin/main on 2026-12-15). Where the two sides differ o
    - Yinon's module becomes the experiment-only `soil_diskin/experimental/lognormal.py`. It changes only where the merge forces it (`mean_R` → `tail_fm`).
    - The five `LognormalDisKinFast` calls now use `LognormalDisKin`.
    - Decision: the about 40 experiment files that import the experimental module are not ported to Avi's API. The experiments keep their own module, and this is not a follow-up.
-   - On the same footing, the old script 03b fitter is frozen in that module as `fit_observation(atm, fm_evaluator, turnover, fm)` and `calibrate_table(...)`. This is the same algorithm, bounds, starts, tolerances and output columns. Ten experiments and `tests/test_lognormal_calibration.py` call it. The pipeline fits with `soil_diskin.calibration.fit_observation(lognormal_spec(), ...)`.
+   - On the same footing, and accepted by Lead, the old script 03b fitter is frozen in that module as `fit_observation(atm, fm_evaluator, turnover, fm)` and `calibrate_table(...)`. This is the same algorithm, bounds, starts, tolerances and output columns. Ten experiments and `tests/test_lognormal_calibration.py` call it. The pipeline fits with `soil_diskin.calibration.fit_observation(lognormal_spec(), ...)`.
 3. **Fujisaki et al. (2026) tables.** Yinon's `data/fujisaki_2026/` is byte-identical to the archive that rule `download_fujisaki2026` fetches. The archive MD5 is `10d0ce57…cbf`; the files were checked on oort, all 7 MD5s equal. So `c_inputs_crop.csv` and `crop_allom.csv` were added to `FUJISAKI_FILES`, and the three bare-fallow scripts read `data/fujisaki2026/`. Yinon's copy stays uncommitted.
 
 **Settled as form only (Avi's side taken)**
@@ -76,9 +76,37 @@ Main merged: `d7fe8ab` (origin/main on 2026-12-15). Where the two sides differ o
   - **The old `LognormalDisKinFast` without an evaluator** used adaptive quadrature at rtol 1e-4. `LognormalDisKin` is exact.
 - `tests/test_lognormal_calibration.py` now tests the frozen fitter. Its two pre-merge failures were in the old script 02's `prepare_turnover`, which main removed, so the layered test builds its table directly.
 
+## Data committed on Lead's word
+
+- `data/bare_fallow_literature/site_measurements.csv` (12.7 KB) is Yinon's hand compilation of site radiocarbon and stock measurements from the literature, with a source and link on each row. Five bare-fallow experiments read it.
+- `data/balesdent_2018/modis_npp_5km_bulk.csv` (4 KB) holds MODIS NPP at the 74 bulk Balesdent sites. `npp_scaling_sensitivity` and `plot_raw_fnew_ols` read it.
+  - No script in the repository writes it, and it has been untracked since it first appears in the work history (2026-12-10).
+  - Its columns (`NPP`, `n_valid_pixels`, `valid_share`) and the scripts' description ("5 km native-pixel mean, MODIS MOD17A3HGF, 2001–2025") are what `soil_diskin/npp.py::fetch_modis_npp` writes. Avi introduced that function in f25741e ("Average NPP over a 5 km disk at native MODIS resolution", 2026-10-29).
+  - So it most likely came from that query, run on the bulk sites before `02a_fetch_npp.py` wrote `results/02_npp/site_npp.csv`.
+
 ## Held back (not committed)
 
-Pending: listed with sizes once Lead has ruled.
+Third-party data that a Snakemake rule downloads stays uncommitted, as on main:
+
+| Path | Size | Rule |
+|---|---|---|
+| `data/worldclim/` (19 tifs) | 50 MB | `download_worldclim` |
+| `data/whittaker_biomes/biomes.csv` | 4.7 KB | `download_whittaker_biomes` |
+| `data/balesdent_2018/balesdent_2018_raw.xlsx` | 1.2 MB | `download_balesdent_data` |
+| `data/atmospheric_radiocarbon/hua_2022_monthly.xls` | 569 KB | `download_hua_2022_monthly` |
+| `data/atmospheric_radiocarbon/graven_2017_supplement.zip` | 108 KB | `download_graven_2017` |
+| `data/atmospheric_radiocarbon/hua_2022_summer.xls` | 78 KB | `download_hua_2022_summer`. This rule is new: the file is Hua et al. (2022) Tables S1a–c from the same publisher as the monthly file (supplement sup003). The URL serves the same bytes (SHA-256 `555ef1eb…2d`, checked on oort). No script reads it; `docs/notes/atmospheric_radiocarbon_comparison.md` uses it for verification. |
+| `data/CLM5_global_simulation/{global_demo_in.nc, gcb_matrix_supp_data.zip, soildepth.mat}` | 154 MB, 12.9 MB, 829 B | `download_CLM45_conf` |
+| `data/model_params/JSBACH/JSBACH_S3_{npp,pr,tas}.nc` | 286 MB each | `download_jsbach_data` |
+| `data/fujisaki2026/` (7 files) | 1.3 MB | `download_fujisaki2026`; a copy of Yinon's tables, byte-identical to the archive |
+
+Also held back, on Lead's word:
+
+| Path | Size | Why |
+|---|---|---|
+| `data/fujisaki_2026/` (7 files) | 1.3 MB | Yinon's own copy of the Fujisaki tables. It is the same bytes as the archive and is kept, not deleted. |
+| `output/pdf/powerlaw_radiocarbon_derivation.pdf` | 476 KB | Its links point to `file:///Users/yinonmb/...`. Its source, `docs/notes/modeling/powerlaw_radiocarbon_derivation.md`, is committed and has no machine paths. |
+| `notebooks/tracer_simulation_test copy.ipynb` | 287 KB | Its outputs carry `/Users/yinonmb/soil_diskin` paths. |
 
 ## Exit checks
 
