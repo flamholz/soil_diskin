@@ -196,7 +196,7 @@ Three members are untracked files in Yinon's `results/` and were not overwritten
 
 On oort, a checkout of `93192f7` was given main-format pipeline outputs (made by main's Snakemake rules with a constant stub NPP of 500 g C/m²/yr in place of Earth Engine) and every experiment was run (job `j_8mrfz6`). "Computing" means still running at the time limit: not proven to finish.
 
-- The 62 experiments that the round-1 baseline (`j_opsxwe` at `e0f5e86`) ran, at 60 s each (the first two, `03b_lognormal_age_scan` and `04b_lognormal_predictions_fast_python`, at six times that): 18 ok, 24 stop on a named missing input, 11 computing, 9 errors (baseline: 9 ok, 31 named, 22 errors). Of the 22 baseline errors, 4 now run, 9 compute past their reads, 4 stop on a named input, 5 remain. No experiment that ran at the baseline fails now.
+- The 62 experiments that the round-1 baseline (`j_opsxwe` at `e0f5e86`) ran, at 60 s each (the first two, `03b_lognormal_age_scan` and `04b_lognormal_predictions_fast_python`, at six times that): 18 ok, 24 stop for a named reason (23 a missing input, 1 a missing `julia` executable: `test_04b_python_port`), 11 computing, 9 errors (baseline: 9 ok, 31 named, 22 errors). Of the 22 baseline errors, 4 now run, 9 compute past their reads, 4 stop on a named input, 5 remain. No experiment that ran at the baseline fails now.
 - A run at `04c7c1b` that logs each read (job `j_xdpgjp`) covered 13 scripts. Ten of them read main's `all_sites_14C_turnover.csv` (101 rows, `fm_obs` with its then `fm` alias) directly. The two slow-tail experiments read the frozen fitter's table instead, and `depth_no_cutoff` read the 754 layers. Of the 11 computing above, 9 read the bulk table directly (all but the two slow-tail experiments). Eight then finish, in the 88-script run below as well. `03f_calibrate_generalized_powerlaw_model_shared_alpha`, `03g_calibrate_rate_distribution_models` (about 9 minutes per site for its Gaussian model) and `03h_calibrate_weibull_model` (78 of 101 sites after 20 minutes) were still running: unproven.
 - All 88 experiment scripts with a `__main__` guard (`03h` has none), at 900 s each: 41 ok, 39 named, 2 computing, 2 errors, 4 assertions; six fail loudly in all. Two of the named stops (`test_04b_python_port`, `test_python_ports`) are a missing `julia` executable, not a missing input. `bulk_powerlaw_alpha_rmse`, `depth_powerlaw_alpha_rmse`, `plot_powerlaw_exact_scaling_optima`, `powerlaw_full_match_range` and `plot_powerlaw_alpha_rmse`, run in that order, all exit 0.
 
@@ -233,7 +233,7 @@ Round 2 failed with eight findings. Each was fixed as a class, in commits from `
 
 Lead ruled on 2026-12-15 that the old-tail outputs are not remade in this round: Yinon is choosing between 99 and 101 sites, and either answer leads to a pipeline rerun that remakes the fits and these outputs. "Old" means made before the merge, under the mean-of-the-last-50,000-rows tail (1.359), or from fits made with it; "main" means made under main's last-value tail (1.5285). The fits in Yinon's `results/03_calibrate_models/` are from June to 29 October, before the merge, so old; the frozen fitter's `03b_lognormal_predictions_calcurve_python.csv` was remade under main's tail on 2026-12-15, after every old output below was made.
 
-How this was made: each output stem under `figures/experimental/` and `results/experimental/` was matched to the scripts that write it, the commit that last changed its content, whether the script reads the atmosphere, and which fits it reads (a static scan, then read by hand where unclear). The largest change is given where it was measured.
+How this was made: each output stem under `figures/experimental/` was matched to the scripts that write it, the commit that last changed its content, whether the script reads the atmosphere, and which fits it reads (a static scan, then read by hand where unclear). No file under `results/experimental/` is tracked. The scan matched names literally, so names a script builds at run time were then traced by hand (review round 3), and one figure embedded in a note was added. The largest change is given where it was measured. "Unknown" means the producer or the tail could not be established.
 
 **Main's tail, consistent:** the four kinetics tables and `fig4b_powerlaw_alpha1_5km` (`fcbff1a`; these fit themselves); `npp_scaling_sensitivity`, `ar_turnover_scaling`, `binned_kinetics_rmse`, `age_moment_scaling`, `depth_paired_permutation`, `powerlaw_alpha1_exact_scaling_depth_resolved`, `vegetation_lag_sensitivity` (`c62e803`); `lognormal_constraint_slopes` (`128c237`).
 
@@ -247,11 +247,38 @@ Every entry below is old, and each is **remade in the pipeline re-run that follo
 | `lognormal_age_collapse/` | lognormal, its predictions, power law and log-uniform fits and predictions | the same refit: up to 3.9e-6 in σ; the other models not measured |
 | `bare_fallow_*` (all but `bare_fallow_log_time`, which uses no radiocarbon) | fit themselves | rerun on the Mac: 1.8e-4 relative at most (`bare_fallow_pool_plus_inert_radiocarbon.csv`); headline RMSEs unchanged |
 | `rothamsted_*` | fit themselves | rerun on oort: fits move at most 0.00118 absolute, −2 log L at most 1.1e-4, no rank changes; 24 of 90 cells move over 10× the seed spread; four of 54 hold-out coverage calls change |
-| `fig4a_lognormal_fm_sensitivity` (+ `_01`), `lognormal_constraint_isolines`, `fig4_atmospheric_forcing`, `lognormal_recovery_*multiroot*` | fit themselves (the recovery runs start from the cached lognormal fits) | not measured |
+| `fig4a_lognormal_fm_sensitivity` (+ `_01`), `fig4_atmospheric_forcing`, `lognormal_recovery_*multiroot*` | fit themselves (the recovery runs start from the cached lognormal fits) | not measured |
+| `lognormal_constraint_isolines` | the shuffle run's own lognormal fits (`results/experimental/bulk_log_rate_shuffle_completed/original_refits.csv`) | not measured |
+| `rothamsted_site_calibration_turnover10` (`rothamsted_site_calibration.py --turnover 10`) | fits itself | not measured |
+| `{bulk,layered}_lognormal_parameters_climate` (`plot_lognormal_parameters_climate.py`, 8 files) and `{bulk,layered}_mu_worldclim_scatter` (`plot_mu_worldclim_correlations.py`, 6 files) | the frozen fitter's lognormal fits, `figS2_calcs` | not measured |
+| `lognormal_param_env_corr_*` (the notebook `plot_lognormal_param_env_corr.ipynb`) | `03b_lognormal_predictions_calcurve.csv` (the pre-merge 03b output), `site_env_covariates.csv` | not measured |
+| `docs/notes/modeling/figures/sigma_vs_powerlaw_ratio_single_panel.png` (in `powerlaw_radiocarbon_derivation.md`; producer unknown) | the 99 old-tail site fits: its regression, 0.4669 per decade and 0.5354, is what `sigma_vs_powerlaw_ratio_99_sites.csv` gives | not measured |
 | `median_mode`, `site_soft_cutoff_alpha_scan_rates_*`, `site_*rate_distributions_*`, `age_distributions_fnew_quintiles*`, `20261016_rothman_bulk_fnew`, `layered_lognormal_*`, `mu_worldclim_*`, `site_turnover_temperature_overlay`, `worldclim_prediction*` | the cached pipeline fits and predictions (lognormal, power law, log-uniform, Weibull, the alpha sweep, `figS2_calcs`) | not measured |
-| `fig3_sasu`, `fig3_weibull`, `fig3_clm45_normalization`, `fig_weibull_vs_others`, `rmse_by_land_use`, `fig4_bulk_layers*`, `fig_13C` | step 04 predictions, `fig2_calcs` | not measured |
+| `fig3_sasu`, `fig3_weibull`, `fig_weibull_vs_others`, `rmse_by_land_use`, `fig4_bulk_layers*`, `fig_13C` | step 04 predictions, `fig2_calcs` | not measured |
 | `generalized_powerlaw_alpha_rmse*`, `generalized_powerlaw_exact_scaling_optima` | the alpha-sweep scores in `results/experimental/generalized_powerlaw_alpha_sweep/` | not measured |
 | `depth_fnew_spearman` | the kinetics tables as they were before `fcbff1a` | not measured |
-| no producing script in the repository: `sigma_vs_powerlaw_{analytical_empirical,linearization,theory,tau_max}*`, `site_kpk_distributions_*`, `lognormal_param_env_corr_*`, `*_lognormal_parameters_climate`, `*_mu_worldclim_scatter`, `powerlaw_radiocarbon_log_age`, `rothamsted_site_calibration_turnover10` | fit-derived | not measured; no script here can remake them |
+| producer unknown (no code in the repository or its history names them): `sigma_vs_powerlaw_{analytical_empirical,linearization,theory,tau_max}*`, `site_kpk_distributions_*`, `powerlaw_radiocarbon_log_age` | unknown | unknown; tail unknown; no script here can remake them |
 
-No radiocarbon input, so the tail does not touch them: `bare_fallow_log_time`, `raw_fnew_ols*`, `matched_century_perturbation`.
+The tail does not touch these, because no atmospheric record enters them: `bare_fallow_log_time` and `raw_fnew_ols*` (no radiocarbon); `matched_century_perturbation` (a constant fraction modern with radioactive decay); `fig3_clm45_normalization` (observed new-carbon fractions and the two CLM4.5 predictions; its companion `fig3_sasu` does use fits, above).
+
+## Review round 3
+
+Round 3 was the tier's last review. What normal use meets, and what the round-2 fixes broke or left, was patched; the rest is put off below.
+
+| Finding | Fix | Proof |
+|---|---|---|
+| 2. The slopes fix broke the isolines plot, which imported the same path constant | the slopes plot reads its own `INPUTS`; the isolines plot reads the shuffle run's fits again (`7f71c7b`) | test: both plots drawn from a copy of the shuffle run; the isolines PNG matches the committed one byte for byte |
+| 3. The reader compared `model_T` with `modeled_tau` but not with `modeled_T`, which an earlier reader also wrote | every name of each calibration quantity, in each scenario, is compared; a disagreement is refused; one name is kept; 03e's own `modeled_T` is untouched (`861e8c9`) | test: the reviewer's saved-table fixture is refused |
+| 4. The README's archival layered commands failed at their first data handoff | the README describes that code as archived at `4996c4e` and not supported on this branch (`6279d81`) | reading |
+| 5. The documented direct atmospheric-variants plot stopped on the committed figure | the command passes `--overwrite-figures`, as the Snakefile does, and a second example writes to its own folder (`0048f5b`) | both run in a scratch archive |
+| 6. The provenance list missed a note figure and misnamed producers | corrected above: producers of the run-time names, the note's single-panel figure, the isolines plot's input, "unknown" where unknown | the reviewer's checks, rerun |
+| 7. The slopes subtitle said "same fits" | it says the same 99 inputs, refit under main's atmosphere; figure rebuilt (`b03f9e5`) | the slopes test compares the rebuilt figure |
+| 8. One of the 62-run's named stops is a missing `julia`, not an input | corrected above | `consumers_final2.tsv` |
+
+### Open items
+
+These go into the pipeline re-run deliverable.
+
+- **Figure folders across roots and at the same time** (round 3, finding 1). `figure_dir_for` maps a run under `results/experimental/X`, `results/X` and `X` to the same `figures/experimental/X`, and `claim_figure_files` checks existence without reserving the files, so two runs writing at once both pass the check. Preserve the source root in the folder name and reserve files atomically; test overlapping writers. `figure_paths.py` was not changed in round 3.
+- **Calibration tables read through a symlink.** The reader resolves a path before asking Snakemake for its producer, so a linked table outside the repository loses its rule and its calibration names (`plot_sigma_vs_powerlaw_ratio` then fails on `params_valid`).
+- **Input-variability plots.** The top-edge turnover labels of the two six-site plots touch the frame.
