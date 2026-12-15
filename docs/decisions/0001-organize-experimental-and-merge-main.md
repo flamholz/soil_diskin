@@ -214,7 +214,7 @@ The 99-site checks are Yinon's science and were left as they are.
 
 ## Review round 2
 
-Round 2 failed with eight findings. Each was fixed as a class, in commits from `04ec725` to this note's commit. "Test" means a test that fails before the fix and passes after; "comparison" means the proof is a comparison, not a test.
+Round 2 failed with eight findings. Each was fixed as a class, in commits from `04ec725` to `bcac3d5`. "Test" means a test that fails before the fix and passes after; "comparison" means the proof is a comparison, not a test.
 
 | Finding | Class | Fix | Check |
 |---|---|---|---|
@@ -223,9 +223,9 @@ Round 2 failed with eight findings. Each was fixed as a class, in commits from `
 | 3. A figure mixes the two atmosphere tails | A saved output made from fits under the old tail | the constraint-slopes figure refits its 99 pairs under main's tail and records the tail in its JSON (`128c237`); every other old-tail output is listed below and left as it is | comparison: under the old tail the refit reproduces the cached σ to 4.4e-16 and the old observed slope to 1.8e-15; under main's tail the observed slope moves from 3.979145 to 3.979141 (largest CSV change 5.3e-6) |
 | 4. A test imports a module that reads data at import | A check that runs module bodies to read their names | the attribute check reads names from the modules' source (`3763a50`) | test: the check leaves `rothamsted_model_selection` and `fig3_julia` unimported |
 | 5. A test assumes the pipeline has not run | A missing-file case read from the working tree | the case reads from a copy of the Snakefile in a temporary repository (`9b81e89`) | test: fails with a header-only file at the real path before, passes after |
-| 6. Matrix tests skip for an input they do not use | A test gated on an input it does not read | CLM's matrix tests use tracked inputs (a tracked `soildepth.mat`, same SHA-256); the RC test drops an unused input; every other gate was checked to use its input (`24a399c`) | test: in a fresh tree, 3 skipped before, 3 passed after |
+| 6. Matrix tests skip for an input they do not use | A test gated on an input it does not read | CLM's matrix tests use tracked inputs (a tracked `soildepth.mat`, same SHA-256); the RC test drops an unused input; every other gate was checked to use its input (`24a399c`); CLM4.5's F-new tests read the same tracked `soildepth.mat` and skip only for `global_demo_in.nc`, which they use (`bcac3d5`) | test: in a fresh tree, the 3 matrix tests skipped before and pass after; with only `global_demo_in.nc` present, the 4 F-new tests skipped before and pass after |
 | 7. The README's layered-recovery command fails | A command for code the branch removed | the README sends it to revision `4996c4e`, the last with the layered code, in its own worktree, and says the October soft-cutoff runs used 99 records while main's step 01 keeps 101 (`15e93f7`) | comparison: all three commands print `--help` at `4996c4e`; every other README command resolves at HEAD |
-| 8. Counts and claims overstated | A number or claim not checked against its source | the counts above corrected: the probe's direct bulk reads, the six loud failures, the four Rothamsted coverage changes, which round-1 fixes have tests, and the reads the reader does not cover (this commit) | comparison: each count recomputed from its source file |
+| 8. Counts and claims overstated | A number or claim not checked against its source | the counts above corrected: the probe's direct bulk reads, the six loud failures, the four Rothamsted coverage changes, which round-1 fixes have tests, and the reads the reader does not cover (`9af114f`) | comparison: each count recomputed from its source file |
 
 `e0f5e86..d51aa36` holds 15 commits, the note's own commit among them.
 
