@@ -115,6 +115,47 @@ Also held back, on Lead's word:
 | Backup | archive on chemfarm holds every uncommitted file; sha256 equal on both sides | 576 of 576 files; `50026f66…a4cf` on both |
 | Commit as is | `git status` shows only held-back files | done |
 | Sort | every moved script compiles; doc links to moved figures resolve | done |
-| Merge | pending | |
-| Tests | pending | |
-| Re-runs | pending | |
+| Merge | `969cec3` has parents `2ba0883` and main `d7fe8ab`; every `soil_diskin`/`notebooks` import in `notebooks/`, `tests/` and `soil_diskin/` resolves (static check), except two files of Avi's that are broken the same way on main (`04_collect_continuum_model_predictions_julia.py`, `04b_collect_experimental_model_predictions.py`) and `notebooks/archive/` | done |
+| Tests | `uv sync` (lock unchanged), then `uv run pytest tests/` on the Mac at `969cec3` | 310 passed, 4 failed, 7 skipped in 2 min 17 s. Before the merge (`2ba0883`): 172 passed, 3 failed, 5 skipped. The 4 failures: `test_wolfram_vs_python_lognormal` (no `wolframscript` on the Mac; failed before too). Also `test_processed_sites_link_to_the_layer_profiles` and both `test_warn_about_gap_filled_radiocarbon` cases. These three are Avi's tests, unchanged from main, and they read `results/` tables from October that lack `Identifier_1` and the step 02 radiocarbon-source columns. The step 01 test passes on a table made by main's step 01 from the raw workbook. |
+| Snakemake | `uv run snakemake -n`; `snakemake --cores 1 -f figures/atmospheric_radiocarbon_comparison.png` | dry run plans 67 jobs, exit 0; the forced rule took 2.7 s and gave a byte-identical PNG, CSV and JSON (SVG and PDF differ only in date stamp and marker ids) |
+| Re-runs | baseline copy of `results/experimental/` (193 files) outside the repo; six newest bare-fallow scripts re-run on the Mac; tolerance 1e-3 relative | largest change 1.8e-4 (`bare_fallow_pool_plus_inert_radiocarbon.csv`, an old pool's upper age bound); headline RMSEs unchanged at printed digits (FL collapse 0.037 fallow, 0.112 products; lognormal 0.036/0.028); figures differ by at most 426 pixels of one colour level. Shifts come from main's atmosphere tail (last value 1.5285 instead of mean 1.359). |
+| Rothamsted selection | `rothamsted_model_selection.py` on oort, Python 3.11, from git checkouts of `2ba0883` (job `j_iqxq1t`) and `5836347` (job `j_xputz3`), same seed | ML fits move at most 1.18e-3 relative, −2 log L at most 1.1e-4; AIC and BIC ranks identical in all 90 cells. Posteriors: median shift 7.5e-4 against a median seed spread of 0.0196 (seed 1 against seed 2, pre-merge); 24 of 90 cells have a quantity moving over 10× the seed spread. Cause: main's atmosphere tail alone (see below). |
+| Fresh-checkout imports | every script in `notebooks/experimental/` imported from a fresh clone on oort, module and file mode | at `f637061`: 95 ok, 13 data_missing, 2 import_error (removed APIs on main), 1 Earth Engine, the same in both modes; see "Imports" below |
+
+### Rothamsted findings
+
+- **The tail.** Main holds the atmosphere beyond the record at its last value, 1.5285; the branch's experiments used the mean of the last 50,000 rows, 1.359. The merged code with only that value set back (job `j_mmpx88`, a diagnostic patch, not committed) reproduced the pre-merge seed-1 output exactly, every fit and all 1,620 posterior quantities. The branch follows main; Lead will ask Yinon whether the experiments should keep main's tail.
+- **Two pools ("one pool + old pool").** As measured: AIC rank 3 of 9 (ΔAIC 0.62), BIC rank 3 (ΔBIC 0.14); best is power law + old pool. Coal-corrected: AIC rank 2 (ΔAIC 0.04, best lognormal + old pool), BIC rank 1. ML values unchanged by the merge (as measured τ 13.12 y, τ_old 7,361 y, share 0.567; coal-corrected 11.67 y, 1,531 y, 0.542). Hold-out checks unchanged; coal-corrected misses Fm 1884 and Fm 1999. Fourteen two-pool posterior quantities move over 3× the seed spread, e.g. as measured, all data, τ median 12.95 → 13.21 y.
+- **The seed alone.** Pre-merge, seed 1 against seed 2, a 95% bound changes severalfold in loosely fitted cells: generalized power law, coal-corrected, without turnover, turnover upper bound 10.2 y against 90.5 y. The sampler (32 walkers, 900 steps) was not changed.
+- **Yinon's 10 December output.** Not reproduced on oort; most likely a platform difference amplified by the sampler, the Mac not tried. Pre-merge fits come within 1.1e-5 of it, posteriors differ by up to 2.88. The same-platform 3.11 pair above is the before-and-after proof.
+- **How the runs were made.** `j_rrqpt5`, `j_t8nixu`, `j_qhl815` and `j_mmpx88` ran from hand-packed copies on Python 3.12; their output is identical to the 3.11 git-checkout runs. An earlier hand-packed run, `j_dggzll`, failed with `ModuleNotFoundError: notebooks.03b_lognormal_calibration` because the copy left that file out (and `.python-version`). From then on every oort run came from a git checkout (a clone plus a bundle).
+
+### Imports
+
+Every script in `notebooks/experimental/` was imported in a fresh clone on oort, in two modes. Module mode is `import notebooks.experimental.X` from the root. File mode is what `python notebooks/experimental/X.py` sees: its own folder on the path, not the root. The checker is `import_check.py`; its outputs sit beside the clone in `/home/yinonmb/projects/soil_diskin_freshclone_20261215/`.
+
+| Commit | Job | Module mode | File mode |
+|---|---|---|---|
+| `5836347` | `j_7jbp0i` | 93 ok, 11 data_missing, 6 import_error, 1 Earth Engine | not run |
+| `4370485` | `j_o3mafp` | 95 ok, 12 data_missing, 3 import_error, 1 Earth Engine | 69 ok, 11 data_missing, 30 import_error, 1 Earth Engine |
+| `f637061` | `j_v0awyx` | 95 ok, 13 data_missing, 2 import_error, 1 Earth Engine | identical to module mode (same TSV bytes) |
+
+**Bare-name imports.** A script that imports `viz` or a sibling by bare name, or `notebooks` without the root on the path, works from only one folder. These are fixed in one place, not script by script. `pyproject.toml` now installs the `notebooks` package with `soil_diskin` (editable, through `uv sync`), so `notebooks` imports however a script is run. The seven bare imports in `notebooks/experimental/` became package imports, and the path inserts they relied on were removed (`f637061`). That includes Avi's `fig4_new.py`; `fig3_sasu.py`, `fig3_weibull.py`, `fig_weibull_vs_others.py`, `03h_calibrate_weibull_model.py` and `04c_collect_weibull_predictions.py` were also changed. `4370485` had already fixed `fig_13C.py` and the two `predict_lognormal_worldclim` scripts with per-script inserts; `f637061` removes those inserts too. Other experiments still carry their own repo-root inserts from before. These are now redundant and were left alone.
+
+**Found and not fixed.** Two of Avi's scripts fail to import on main too, because main removed what they use: `04_collect_continuum_model_predictions_julia.py` (`GammaDisKin`) and `04b_collect_experimental_model_predictions.py` (`soil_diskin.continuum_models_experimental`).
+
+**Missing inputs in a fresh clone** (the first file each script misses, and where it comes from):
+
+| Script | Source |
+|---|---|
+| `rothamsted_model_selection`, `_report` | `data/fujisaki2026/soc.csv`: rule `download_fujisaki2026` |
+| `03h_calibrate_weibull_model` | `results/all_sites_14C_turnover.csv`: rule `turnover_14C`, which needs `fetch_npp` (Earth Engine) |
+| `fig4_new` | `lognormal_model_optimization_results.csv`: rule `run_lognormal_calibration_python` (Earth Engine upstream) |
+| `fig_weibull_vs_others` | `weibull_model_predictions.csv`: rule `continuum_model_predictions` (Earth Engine upstream) |
+| `04c_collect_weibull_predictions`, `fig4_stock_ratio` | `results/processed_balesdent_2018.csv`: rule `preprocess_balesdent`; after it, outputs that need Earth Engine |
+| `fig3_weibull`, `fig3_julia`, `fig3_sasu` | `processed_balesdent_2018.csv`: rule `preprocess_balesdent`. After it, `gamma_model_predictions.csv` (only the import-broken `04_collect_continuum_model_predictions_julia` makes it), and for `fig3_julia` `fig3_calcs.csv`, for `fig3_sasu` `CASACNP`/`CORPSE`/`MIMICS.csv`, which no script makes. These exist only on Yinon's Mac. |
+| `fig3_rate_models`, `fig3_rate_models_calcs` | as above, plus `gaussian_rate_model_predictions.csv` (only the import-broken `04b` makes it). This file is not on the Mac either. |
+| `fig_13C` | `results/fig2_calcs.npz`: only the archived `notebooks/archive/fig2_calcs_old.py` writes it (not tried); on the Mac |
+
+`fetch_site_env_data.py` stops at the Earth Engine login.
+
