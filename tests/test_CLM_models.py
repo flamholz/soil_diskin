@@ -19,8 +19,6 @@ from tqdm import tqdm
 
 from tests.conftest import require_inputs
 
-CLM_INPUTS = ('data/CLM5_global_simulation/soildepth.mat', 'data/CLM5_global_simulation/global_demo_in.nc')
-
 # Helper function to run the model for a single grid cell
 # Defined at module level to be picklable for joblib.Parallel
 def run_model_for_cell(lat, lon, config, global_data, empty_gridcell):
@@ -38,7 +36,7 @@ def run_model_for_cell(lat, lon, config, global_data, empty_gridcell):
 
 
 # The soil profile CLM's matrices use. This tracked copy has the same bytes as the downloaded
-# data/CLM5_global_simulation/soildepth.mat (rule download_CLM45_conf), so the matrix tests need no download.
+# data/CLM5_global_simulation/soildepth.mat (rule download_CLM45_conf), so no test here needs that download.
 SOILDEPTH = 'tests/test_data/CLM45/tridiag_positive_examples/soildepth.mat'
 GLOBAL_INPUT = 'data/CLM5_global_simulation/global_demo_in.nc'
 
@@ -247,12 +245,12 @@ def make_CLM_config_years():
     seconds. Mirrors notebooks/04_CLM45_model_predictions.py so the analytical
     F_new is tested against the same parameterization the predictions use.
     """
-    require_inputs(*CLM_INPUTS)
-    mat = loadmat('data/CLM5_global_simulation/soildepth.mat')
+    require_inputs(GLOBAL_INPUT)
+    mat = loadmat(SOILDEPTH)
     zisoi, zsoi = mat['zisoi'].squeeze(), mat['zsoi'].squeeze()
     dz, dz_node = mat['dz'].squeeze(), mat['dz_node'].squeeze()
 
-    global_da = xr.open_dataset('data/CLM5_global_simulation/global_demo_in.nc')
+    global_da = xr.open_dataset(GLOBAL_INPUT)
     global_da = global_da.rename({'LON': 'x', 'LAT': 'y'})
     global_da['x'] = xr.where(global_da['x'] >= 180, global_da['x'] - 360, global_da['x'])
     global_da = global_da.sortby('x')
