@@ -141,6 +141,44 @@ rule preprocess_14C_data:
     shell:
         "python notebooks/01_preprocess_14C_history.py -i {input} -o {output}"
 
+# Optional atmospheric-record comparison; no model fitting is required.
+rule download_hua_2022_monthly:
+    output:
+        "data/atmospheric_radiocarbon/hua_2022_monthly.xls"
+    params:
+        url="https://static.cambridge.org/content/id/urn:cambridge.org:id:article:S0033822221000953/resource/name/S0033822221000953sup002.xls"
+    shell:
+        """
+        mkdir -p data/atmospheric_radiocarbon
+        curl -fL --retry 3 -o {output:q} {params.url:q}
+        """
+
+rule download_graven_2017:
+    output:
+        "data/atmospheric_radiocarbon/graven_2017_supplement.zip"
+    params:
+        url="https://gmd.copernicus.org/articles/10/4405/2017/gmd-10-4405-2017-supplement.zip"
+    shell:
+        """
+        mkdir -p data/atmospheric_radiocarbon
+        curl -fL --retry 3 -o {output:q} {params.url:q}
+        """
+
+rule plot_atmospheric_radiocarbon_comparison:
+    input:
+        "data/14C_atm.csv",
+        "data/atmospheric_radiocarbon/hua_2022_monthly.xls",
+        "data/atmospheric_radiocarbon/graven_2017_supplement.zip",
+        "notebooks/plot_atmospheric_radiocarbon_comparison.py",
+    output:
+        "figures/atmospheric_radiocarbon_comparison.png",
+        "figures/atmospheric_radiocarbon_comparison.pdf",
+        "figures/atmospheric_radiocarbon_comparison.svg",
+        "figures/atmospheric_radiocarbon_comparison.csv",
+        "figures/atmospheric_radiocarbon_comparison.json",
+    shell:
+        "python -m notebooks.plot_atmospheric_radiocarbon_comparison"
+
 # Step 02: Get 14C turnover data for the Balesdent sites
 rule turnover_14C:
     input:
@@ -474,6 +512,58 @@ rule plot_fig4:
         "figures/fig4.csv",
     shell:
         "python -m notebooks.fig4"
+
+rule depth_resolved_powerlaw:
+    input:
+        "results/all_sites_14C_turnover_depth_resolved.csv",
+        "data/14C_atm_annot.csv",
+        "notebooks/depth_resolved_powerlaw.py",
+        "notebooks/04_collect_continuum_model_predictions.py",
+        "soil_diskin/powerlaw_calibration.py",
+        "soil_diskin/continuum_models.py",
+        "soil_diskin/constants.py",
+        "soil_diskin/radiocarbon_utils.py",
+    output:
+        "results/04_model_predictions/depth_resolved/power_law_model_predictions.csv",
+    shell:
+        "python -m notebooks.depth_resolved_powerlaw"
+
+rule plot_fig4b_powerlaw:
+    input:
+        "results/04_model_predictions/depth_resolved/power_law_model_predictions.csv",
+        "notebooks/fig4b_powerlaw.py",
+        "notebooks/fig4.py",
+        "notebooks/style.mpl",
+        "notebooks/viz.py",
+        "soil_diskin/utils.py",
+    output:
+        "figures/fig4b_powerlaw_alpha1.png",
+        "figures/fig4b_powerlaw_alpha1.pdf",
+        "figures/fig4b_powerlaw_alpha1.svg",
+        "figures/fig4b_powerlaw_alpha1.csv",
+        "figures/fig4b_powerlaw_alpha1_by_depth.csv",
+    shell:
+        "python -m notebooks.fig4b_powerlaw"
+
+rule fig4b_powerlaw_vegetation_age:
+    input:
+        "results/04_model_predictions/depth_resolved/power_law_model_predictions.csv",
+        "notebooks/fig4b_powerlaw_vegetation_age.py",
+        "notebooks/fig4b_powerlaw.py",
+        "notebooks/fig4.py",
+        "notebooks/style.mpl",
+        "notebooks/viz.py",
+        "soil_diskin/continuum_models.py",
+        "soil_diskin/utils.py",
+    output:
+        "results/06_sensitivity_analysis/depth_resolved/power_law_vegetation_age.csv",
+        "figures/fig4b_powerlaw_alpha1_vegetation_age.png",
+        "figures/fig4b_powerlaw_alpha1_vegetation_age.pdf",
+        "figures/fig4b_powerlaw_alpha1_vegetation_age.svg",
+        "figures/fig4b_powerlaw_alpha1_vegetation_age.csv",
+        "figures/fig4b_powerlaw_alpha1_vegetation_age_by_depth.csv",
+    shell:
+        "python -m notebooks.fig4b_powerlaw_vegetation_age"
 
 rule figS2_calcs:
     input:

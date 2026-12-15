@@ -9,11 +9,13 @@ from __future__ import annotations
 import numpy as np
 from math import sqrt, log, exp
 from scipy.integrate import quad
+from scipy.optimize import minimize_scalar
 
 from .radiocarbon_utils import AtmC14
 
 __all__ = [
     "inner_integral",
+    "single_pool_radiocarbon_peak",
     "lognormal_radiocarbon",
     "cached_radiocarbon",
     "scan_ages",
@@ -36,6 +38,46 @@ def inner_integral(atm: AtmC14, alpha: float) -> float:
     e = np.exp(-alpha * ages)
     body = fm[:-1] * (e[:-1] - e[1:])
     return (body.sum() + atm.mean_R * e[-1]) / alpha
+
+
+def single_pool_radiocarbon_peak(atmosphere: AtmC14) -> tuple[float, float]:
+    """Highest steady single-pool Fm and its turnover (years), for this forcing.
+
+    A resident exponential age distribution of rate k has Fm =
+    k * I(k + lambda). Both the FL and lognormal models mix such distributions
+    with positive stock weights, so their mixtures are bounded by this peak.
+    A turnover of zero denotes the instantaneous-pool, present-atmosphere limit.
+    """
+    ages = atmosphere.ages
+    if len(ages) == 1:
+        return atmosphere.mean_R, 0.
+
+    decay = 1 / C14_MEAN_LIFE
+
+    def fm_at(log_rate):
+        rate = np.exp(log_rate)
+        return rate * inner_integral(atmosphere, rate + decay)
+
+    # At low rates Fm <= max(F_atm) * k/(k+lambda). At high rates only
+    # exp(-k*ages[1]) of carbon predates the first atmospheric interval.
+    # Beyond the scan, either tail can exceed its limit by at most this
+    # fraction of the largest forcing value. The two limits are 0 and F_atm(0).
+    tol = 1e-14
+    lo = np.log(decay * tol)
+    hi = np.log(max(decay, -np.log(tol) / ages[1]))
+    log_rates = np.linspace(lo, hi, int(np.ceil((hi - lo) / .05)) + 1)
+    values = np.array([fm_at(x) for x in log_rates])
+    peaks = np.flatnonzero((values[1:-1] >= values[:-2]) &
+                           (values[1:-1] > values[2:])) + 1
+    best_fm, turnover = float(atmosphere.fm[0]), 0.
+    for j in peaks:
+        optimum = minimize_scalar(lambda x: -fm_at(x), method="bounded",
+                                  bounds=log_rates[[j - 1, j + 1]], options={"xatol": 1e-12})
+        if not optimum.success:
+            raise ArithmeticError("Unable to refine the single-pool radiocarbon peak")
+        if -optimum.fun > best_fm:
+            best_fm, turnover = -float(optimum.fun), float(np.exp(-optimum.x))
+    return best_fm, turnover
 
 
 def cached_radiocarbon(atm: AtmC14):
@@ -117,8 +159,10 @@ def diskin_C_of_t(
     sigma: float,
     input_: float = 1.0,
     rtol: float = 1e-10,
+    *,
+    decay_rate: float = 0.0,
 ) -> np.ndarray:
-    """Evaluate closed-form fixed-input C(t) for a lognormal Diskin pool.
+    """Accumulate a constant input into an initially empty lognormal system.
 
     Parameters
     ----------
@@ -132,7 +176,12 @@ def diskin_C_of_t(
         Constant input rate.
     rtol: float
         Relative tolerance passed to quadrature.
+    decay_rate: float
+        Additional first-order loss in every rate class (yr⁻¹). For radiocarbon
+        use 1/C14_MEAN_LIFE and supply the input in modern-equivalent C units.
     """
+    if not np.isfinite(decay_rate) or decay_rate < 0:
+        raise ValueError("decay_rate must be nonnegative and finite")
     u_lo = mu - sigma * sigma - 10.0 * sigma
     u_hi = mu + 10.0 * sigma
     out = np.empty(len(ts), dtype=np.float64)
@@ -142,7 +191,8 @@ def diskin_C_of_t(
         def integrand(u, t=t):
             z = (u - mu) * inv_sigma
             phi = _INV_SQRT_2PI * np.exp(-0.5 * z * z) * inv_sigma
-            return np.exp(-u) * phi * (-np.expm1(-np.exp(u) * t))
+            loss = np.exp(u) + decay_rate
+            return phi * (-np.expm1(-loss * t)) / loss
 
         val, _ = quad(integrand, u_lo, u_hi, epsrel=rtol, limit=200)
         out[i] = input_ * val

@@ -16,7 +16,7 @@ from soil_diskin.utils import file_digest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def plot_panel(ax, data, observed_column, source_column, title, color):
+def plot_panel(ax, data, observed_column, source_column, title, color, *, metric_digits=2):
     """Score finite observation/prediction pairs; propagate stock scenarios vertically."""
     pairs = data[np.isfinite(data[[observed_column, 'predicted_fnew']]).all(axis=1)]
     observed, predicted = pairs[[observed_column, 'predicted_fnew']].to_numpy().T
@@ -39,7 +39,8 @@ def plot_panel(ax, data, observed_column, source_column, title, color):
                'soilgrids_N': int(filled.sum()), 'soilgrids_errorbars_N': int(bars.sum()),
                'soilgrids_both_scenarios_N': int((filled & available.eq(2)).sum())}
     palette = color_palette()
-    ax.text(.05, .95, f'N = {metrics["N"]}\nRMSE = {metrics["RMSE"]:.2g}\nKGE = {metrics["KGE"]:.2g}',
+    ax.text(.05, .95, f'N = {metrics["N"]}\nRMSE = {metrics["RMSE"]:.{metric_digits}g}\n'
+            f'KGE = {metrics["KGE"]:.{metric_digits}g}',
             transform=ax.transAxes, va='top', fontsize=8,
             bbox={'boxstyle': 'round', 'facecolor': palette['light_yellow'],
                   'edgecolor': palette['dark_grey'], 'alpha': .9})

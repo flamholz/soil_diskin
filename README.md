@@ -133,6 +133,44 @@ Make sure you have an internet connection when you run the pipeline, as it will:
 
 Note: running the whole pipeline on a M2 MacBook Air takes about 2 days. 
 
+## Depth-resolved power law (α = 1)
+
+Fit the two timescales of `PowerLawDisKin` to turnover and Shi radiocarbon in
+each sampled interval from Figure 4B. The fit uses the panel's atmospheric
+history referenced to 2000, including its constant ancient tail. When multiple
+timescale pairs reproduce both targets, the fit selects the largest
+`t_max / t_min`. The model's resident-age CDF at the labeling duration predicts
+the layer's new-carbon fraction. Observed new-carbon fractions enter only the
+evaluation. SoilGrids q05 and q95 stocks each receive their own fit.
+
+With the Figure 4B layer inputs prepared, run from the repository root:
+
+```sh
+uv run python -m notebooks.depth_resolved_powerlaw
+uv run python -m notebooks.fig4b_powerlaw
+```
+
+The layer table at
+`results/04_model_predictions/depth_resolved/power_law_model_predictions.csv`
+retains the original depths, observations, fitted timescales (years), fit
+diagnostics, and predictions. `figures/fig4b_powerlaw_alpha1.png` shows the
+observed and predicted fractions, with each scored interval counted once.
+The adjacent CSV files give the pooled metrics and a breakdown by interval
+midpoint. The Snakemake target is `figures/fig4b_powerlaw_alpha1.png`.
+
+To apply the vegetation-age sensitivity from Figure S6 to those same fits, run
+`uv run python -m notebooks.fig4b_powerlaw_vegetation_age`. Incoming carbon
+spends an independent, exponentially distributed time in vegetation with a mean
+of nine years. At each labeling duration, the predicted new-carbon fraction is
+the probability that vegetation age plus soil age falls within that duration.
+This sensitivity holds the turnover and radiocarbon fits fixed and applies
+the delay separately to each stock scenario.
+
+`figures/fig4b_powerlaw_alpha1_vegetation_age.png` compares the two predictions
+on the same sampled intervals. Its adjacent CSVs give overall and depth-specific
+scores. The file `results/06_sensitivity_analysis/depth_resolved/power_law_vegetation_age.csv`
+includes the original and vegetation-adjusted layer predictions.
+
 ## Layered log-normal model
 
 Fit ten independent 10 cm soil layers with **no transport**, sharing only the
@@ -204,6 +242,130 @@ uv run python -m notebooks.compare_jackson_inputs --soil-npp-fraction 0.5 \
 ```
 
 See the [half-NPP results](docs/notes/modeling/layered_jackson_npp50.md).
+
+## Randomized turnover–Fm experiment
+
+Independently permute turnover and Fm without replacement, fit the existing
+lognormal model, and plot μ versus σ for both bulk and depth-resolved data.
+The original fits for the same observations are overlaid in orange on the blue
+randomized fits; crosses mark approximate fits in either group. Each group has
+an ordinary least-squares line with its equation and R², including all shown
+points. Coefficients are saved in `mu_vs_sigma_linear_fits.csv`:
+
+```sh
+uv run python notebooks/experimental/lognormal_randomization_experiment.py --n-jobs 4
+```
+
+The default seed is 42. Results, donor row indices, exclusions, fit diagnostics,
+and the two-panel `mu_vs_sigma.png` (also PDF/SVG) are saved in
+`results/experimental/lognormal_randomization/`. Original fit columns use an
+`original_` prefix in each fits CSV. Layers are pooled across sites
+and depths; only positive, finite turnover–Fm observations enter either pool.
+This is one randomization, not a significance test. To repeat with another
+seed, supply `--seed` and a new `--output-dir`; existing runs are preserved.
+
+## Synthetic lognormal parameter recovery
+
+Repeat the historical 100 independent draws (μ in [−4, 6], σ in [1, 4], seed 42)
+with the current direct fitter:
+
+```sh
+uv run python notebooks/experimental/lognormal_recovery_experiment_direct.py --n-jobs 4
+```
+
+Synthetic turnover and Fm contain no measurement noise. The fitter sees only
+those observations and retains its normal higher-σ solution preference.
+`results/experimental/lognormal_recovery_direct/` contains all true/fitted values,
+errors, a run summary, and `true_vs_fitted.png` (also PDF/SVG). The historical
+LOWESS and multiple-root experiments remain in their original scripts.
+
+## Power law with a smooth slow-rate cutoff
+
+`SoftCutoffPowerLawDisKin(beta, epsilon, alpha)` uses the normalized input-rate
+density `p(k) ∝ k^(alpha-1) exp(-beta*k - epsilon/k)`. Here `beta` is a time in
+years, `epsilon` is a rate in year⁻¹ (not a hard minimum), and `alpha` is the
+exponent called `beta` in the older `GeneralPowerLawDisKin` class. Survival,
+hazard, turnover, mean age, and steady-state new-carbon fraction use analytic
+scaled-Bessel expressions. Resident-carbon rates have density `p(k)/(k*T)`.
+
+Fit both existing exponents, `exp(-EulerGamma)` and half that value, to the
+99 bulk turnover/radiocarbon records and compare with Balesdent new-carbon data:
+
+```sh
+.venv/bin/python notebooks/experimental/soft_cutoff_powerlaw.py
+```
+
+Outputs in `results/experimental/soft_cutoff_powerlaw/` include fitted parameters
+and diagnostics, predictions, RMSE/KGE scores, and PNG/PDF/SVG figures. The
+Figure 4-style scatter plots compare saved shifted-cutoff predictions with the
+new fits, including the available SoilGrids stock q05/q95 scenarios. Observed
+new-carbon fractions do not enter calibration. The rate plots show input
+`p(k)` against a logarithmic rate axis and density per decade `ln(10)*k*p(k)`;
+`--site-row` selects an example (default 0), and another figure shows all records.
+Use `--output PATH` for a new run; existing output directories are preserved.
+
+The fitter uses three starts in log parameters and checks every selected fit
+against adaptive rate quadrature. The atmospheric history and its oldest-age
+constant tail match the original generalized power-law model. Parameter bounds,
+source hashes, convergence, residuals, and boundary flags are saved with each
+run. Run `pytest tests/test_soft_cutoff_powerlaw.py` for independent Laplace,
+normalization, moment, hazard, age-CDF, and synthetic recovery checks.
+
+To compare 19 equally spaced fixed exponents from 0.05 to 0.95 (step 0.05):
+
+```sh
+.venv/bin/python notebooks/experimental/soft_cutoff_alpha_sweep.py
+```
+
+This fits the 99 central-stock records for each alpha and saves
+`fits_and_predictions.csv`, `metrics.csv`, and `metrics_vs_alpha.png` (also PDF
+and SVG) in `results/experimental/soft_cutoff_alpha_sweep_interior/`. Use
+`--n-alphas`, `--alpha-min`, and `--alpha-max` to change the grid, or `--output`
+for another run. Near zero, the fitter expands the
+lower beta bound when necessary, recording the bound used and any remaining
+boundary fits. RMSE and KGE use the same record weighting as Figure 4; choosing
+alpha from these scores is model selection on the Balesdent observations.
+
+## Generalized lognormal shape scan
+
+`GeneralizedLognormalDisKin(mu, scale, beta)` in
+`soil_diskin/generalized_lognormal.py` uses a symmetric generalized normal
+distribution for natural log rates:
+
+```text
+p(k) = beta / [2 * scale * Gamma(1/beta) * k]
+       * exp(-abs((ln(k) - mu) / scale)**beta),  k > 0.
+```
+
+Here beta controls shape: beta=2 is the ordinary lognormal with
+sigma=scale/sqrt(2); lower beta gives heavier log-rate tails and higher beta
+gives lighter tails. This steady-state implementation requires beta>1, which
+ensures finite turnover for every scale. Without a cutoff, beta<1 gives infinite
+turnover; the beta=1 endpoint has finite turnover only for scale<1.
+
+Scan 20 fixed shapes from 1.2 to 5.0 in steps of 0.2:
+
+```sh
+.venv/bin/python notebooks/experimental/generalized_lognormal_scan.py
+```
+
+For each shape and bulk record, turnover determines mu at each candidate scale;
+the fitter finds radiocarbon roots over scale=0.01–32 and prefers the largest
+scale when it detects multiple roots, matching the existing lognormal policy.
+The atmosphere, including the constant ancient-tail convention, matches the
+saved lognormal fits. The beta=2 case can therefore be checked directly against
+those fits. Observed new-carbon fractions enter only the subsequent RMSE/KGE
+comparison, with the same record weighting and KGE definition as Figure 4.
+
+Results in `results/experimental/generalized_lognormal_scan/` include all fits
+and predictions, the score table, `metrics_vs_beta` and `best_shape_scatter`
+figures in PNG/PDF/SVG, and provenance. Use `--beta-min`, `--beta-max`,
+`--n-betas`, or a fresh `--output` directory for another scan. Quadrature is
+centered on the resident-rate distribution rather than truncating the input
+tail; every final fit is checked with adaptive integration and exact atmospheric
+rate responses. Diagnostics include calibration errors, numerical errors, root
+counts and boundary flags. `pytest tests/test_generalized_lognormal.py` checks
+normalization, lognormal equivalence and parameter recovery.
 
 ## Citation
 

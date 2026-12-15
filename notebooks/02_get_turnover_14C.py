@@ -87,7 +87,7 @@ def prepare_turnover(data, shi, distribution=DEFAULT_ALLOCATION):
     coords = ['latitude', 'longitude']
     names = {'Latitude': 'latitude', 'Longitude': 'longitude'}
     data = data.rename(columns=names)
-    sites = data.drop_duplicates(coords).reset_index(drop=True)
+    sites = data[coords].drop_duplicates().reset_index(drop=True)
     valid = sites.latitude.between(-90, 90) & sites.longitude.between(-180, 180)
     sites['NPP'] = np.nan
     sites.loc[valid, 'NPP'] = fetch_npp(sites.loc[valid, coords].rename(columns={v: k for k, v in names.items()}))
@@ -96,8 +96,9 @@ def prepare_turnover(data, shi, distribution=DEFAULT_ALLOCATION):
     rows = result.pop('site_index').to_numpy(int)
     result['npp_kg_m2_yr'] = pd.to_numeric(result.NPP, errors='coerce')/1000
     if distribution is None:
-        weights = sites.filter(regex=r'^weight_\d+').to_numpy()
-        result['14C'] = np.nansum(delta.reshape(-1, 10, 10).mean(axis=2)*weights, axis=1)[rows]
+        # Co-located profiles share the raster, but have their own carbon-depth weights.
+        weights = result.filter(regex=r'^weight_\d+').to_numpy()
+        result['14C'] = np.nansum(delta.reshape(-1, 10, 10).mean(axis=2)[rows]*weights, axis=1)
         result['fm'] = result['14C']/1000+1
         suffixes = ['', '_q05', '_q95']
         stocks = ['Ctotal_0-100estim'+suffix for suffix in suffixes]

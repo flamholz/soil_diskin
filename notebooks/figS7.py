@@ -84,7 +84,7 @@ def plot_comparison(tables, exclude_layered_soilgrids=False):
         common &= np.isfinite(table.predicted_fnew)
     if common.sum() < 2:
         raise ValueError('Need at least two common finite observation/prediction pairs')
-    print(f'Comparing {common.sum()} of {reference.sum()} Fig. 4B pairs in every panel.', flush=True)
+    print(f'Comparing {common.sum()} of {reference.sum()} Fig. 3B pairs in every panel.', flush=True)
     with plt.style.context(ROOT/'notebooks/style.mpl'):
         plt.rcParams.update({'axes.titlesize': 10, 'axes.labelsize': 9,
                              'xtick.labelsize': 8, 'ytick.labelsize': 8})
@@ -92,7 +92,7 @@ def plot_comparison(tables, exclude_layered_soilgrids=False):
         for row, fraction in enumerate([1., .5]):
             for col, (scheme, title) in enumerate(SCHEMES.items()):
                 if fraction == 1. and scheme == BASELINE_SCHEME:
-                    title += '\nFig. 4B baseline'
+                    title += '\nFig. 3B baseline'
                 ax = axes[row, col]
                 plot_panel(ax, tables[(fraction, scheme)].loc[common], 'fnew_obs', 'stock_source',
                            title, color_palette()['blue'])
@@ -124,7 +124,7 @@ def main(input=INPUT, output=OUTPUT, n_jobs=4, exclude_layered_soilgrids=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=INPUT, help='Saved Fig. 4B predictions, including their input data.')
+    parser.add_argument('--input', type=Path, default=INPUT, help='Saved Fig. 3B predictions, including their input data.')
     parser.add_argument('--output', type=Path, default=OUTPUT, help='Figure filename; its extension sets the format.')
     parser.add_argument('--n-jobs', type=int, default=4)
     parser.add_argument('--exclude-layered-soilgrids', action='store_true')
