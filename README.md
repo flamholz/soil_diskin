@@ -183,81 +183,20 @@ radiocarbon, then predicts its new-carbon fraction. The
 [pipeline guide](docs/notes/modeling/layered_lognormal_usage.md) walks through the
 three source files and the equations.
 
-Its code was removed in 32ebca6 and 0b37d11 (2026-09-28): `soil_diskin.layered_workflow`,
-`soil_diskin.layered_evaluation`, `notebooks/tune_layered_input_depth.py` and
-`notebooks/compare_jackson_inputs.py`, and step 02 has changed since. Revision 4996c4e
-is the last that holds all of it, so the commands below are that revision's and run in a
-worktree of it, with its own environment:
+This model is archived. Its scripts (`notebooks/tune_layered_input_depth.py`,
+`notebooks/compare_jackson_inputs.py`) were removed in 0b37d11, and the modules they
+ran (`soil_diskin.layered_workflow`, `soil_diskin.layered_evaluation`) in 32ebca6.
+Their complete code is at revision 4996c4e. Running them needs that revision's
+inputs and column names, so it is not a supported workflow on this branch.
 
-```sh
-git worktree add ../soil_diskin_layered 4996c4e
-cd ../soil_diskin_layered
-uv sync
-```
-
-```sh
-uv run python notebooks/01_preprocess_balesdent_data.py --depth-resolved
-uv run python notebooks/02_get_turnover_14C.py --depth-resolved
-uv run python -m soil_diskin.layered_workflow \
-  --output-dir results/layered_no_transport
-```
-
-This runs all complete profiles and writes `layers.csv`, the f_new scatter plot,
-and RMSE/KGE values. Add `--limit 2` for a small run. The supplied 30 cm input
-depth is not a fitted estimate; observed new-carbon fractions do not enter
-local mu/sigma fitting. They informed the choice to remove transport.
-
-To tune h with separate train/validation/test locations:
-
-```sh
-uv run python notebooks/tune_layered_input_depth.py --output-dir results/my_h_search
-```
-
-This selects h by validation RMSE and then evaluates it against the fixed 30 cm
-baseline on the test split. See the [experiment report](docs/notes/modeling/layered_h_tuning.md)
-for the protocol, results, and calibration trade-off.
-
-To include usable layers from profiles with missing depth observations at h = 10 cm:
-
-```sh
-uv run python notebooks/02_get_turnover_14C.py --depth-resolved --input-depth 10 \
-  --output results/all_sites_14C_turnover_depth_h10.csv
-uv run python -m soil_diskin.layered_workflow \
-  --input-table results/all_sites_14C_turnover_depth_h10.csv --allow-partial \
-  --max-nfev 1000 --output-dir results/my_partial_profiles
-```
-
-Each retained layer still needs stock, radiocarbon, and site NPP. Missing stocks
-and NPP are not filled, and the allocation of NPP to depth stays unchanged.
-Shi radiocarbon now uses the original analysis's nearest-neighbor spatial filling,
-supporting 101 profiles and 914 layers. See the
+The results stay documented: input-depth tuning
+([report](docs/notes/modeling/layered_h_tuning.md)), the
 [radiocarbon parity check](docs/notes/modeling/layered_radiocarbon_parity.md),
-[NPP recovery results](docs/notes/modeling/layered_npp_recovery.md), and earlier
-[partial-profile results](docs/notes/modeling/layered_partial_profiles.md).
-
-To compare h = 10 cm with published Jackson et al. (1996) global and
-vegetation-dependent root-depth allocations on the same available layers:
-
-```sh
-uv run python -m notebooks.compare_jackson_inputs --output-dir results/my_jackson_comparison
-```
-
-The [comparison report](docs/notes/modeling/layered_jackson_inputs.md) includes
-the input assumptions, observed-versus-predicted scores, and calibration diagnostics.
-Add `--surface-fraction 0.5` with a new output directory to also compare
-50% direct top-layer input plus 50% Jackson input across the full column; see the
-[surface-input results](docs/notes/modeling/layered_jackson_surface50.md).
-
-To rerun with only half of site NPP entering soil, use `--soil-npp-fraction 0.5`.
-This scales total soil input while retaining each depth allocation, including
-the optional surface mixture:
-
-```sh
-uv run python -m notebooks.compare_jackson_inputs --soil-npp-fraction 0.5 \
-  --surface-fraction 0.5 --output-dir results/my_jackson_npp50
-```
-
-See the [half-NPP results](docs/notes/modeling/layered_jackson_npp50.md).
+[NPP recovery](docs/notes/modeling/layered_npp_recovery.md),
+[partial profiles](docs/notes/modeling/layered_partial_profiles.md), and the Jackson
+et al. (1996) root-depth comparisons ([inputs](docs/notes/modeling/layered_jackson_inputs.md),
+[50% surface input](docs/notes/modeling/layered_jackson_surface50.md),
+[half NPP](docs/notes/modeling/layered_jackson_npp50.md)).
 
 ## Randomized turnover–Fm experiment
 
