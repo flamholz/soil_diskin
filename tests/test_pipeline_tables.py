@@ -63,3 +63,15 @@ def test_experiments_read_tables_only_through_the_reader():
     direct = {path.name: n for path in sorted((ROOT / 'notebooks/experimental').glob('*.py'))
               if (n := len(re.findall(r'\b(?:pd|pandas)\.read_csv\(', path.read_text())))}
     assert direct == {}
+
+
+def test_a_rule_table_that_is_not_a_calibration_table_gets_no_calibration_names():
+    """The depth power-law predictions carry calibration_status and objective (powerlaw_calibration's
+    names, unchanged by the merge); the reader must not add params_valid, fit_success or
+    objective_value, which experiments would then write into their own tables."""
+    path = ROOT / 'results/04_model_predictions/depth_resolved/power_law_model_predictions.csv'
+    assert producer(path) == 'depth_resolved_powerlaw'
+    table = pd.DataFrame({'fm_obs': [.9], 'turnover': [10.], 'fm_pred': [.9], 'objective': [0.],
+                          'calibration_status': ['calibrated'], 'predicted_fnew': [.3]})
+    translated = to_experiment_names(table, path)
+    assert sorted(set(translated) - set(table)) == ['fm']

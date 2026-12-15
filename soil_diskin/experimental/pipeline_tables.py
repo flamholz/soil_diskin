@@ -35,6 +35,9 @@ CALIBRATION_COLUMNS = {
     'model_A': ('modeled_age',),
     'relative_fm_error': ('relative_14C_error',),
 }
+# Columns only soil_diskin.calibration's tables have, before or after the merge.
+CALIBRATION_MARKERS = ('model_T', 'model_fm', 'model_A', 'objective_value', 'modeled_14C', 'modeled_tau',
+                       'modeled_T', 'params_valid')
 # The generalized power law's exponent was beta before main named it alpha.
 EXPONENT_FILES = re.compile(r'general_powerlaw_model_optimization_results')
 
@@ -89,7 +92,10 @@ def to_experiment_names(table, path):
     rule = producer(path)
     table = table.copy()
     renames = dict(SITE_COLUMNS)
-    if 'calibration_status' in table or any(f'calibration_status{s}' in table for s in SUFFIXES):
+    # Only soil_diskin.calibration's tables (or their pre-merge forms) get the calibration names;
+    # other rule tables with a calibration_status (the depth power law's) keep theirs unchanged.
+    is_calibration = any(column + s in table for column in CALIBRATION_MARKERS for s in SUFFIXES)
+    if is_calibration:
         for new, olds in CALIBRATION_COLUMNS.items():
             renames.update({new + s: tuple(o + s for o in olds) for s in SUFFIXES})
         if EXPONENT_FILES.search(path.name):
@@ -105,7 +111,7 @@ def to_experiment_names(table, path):
                     table[old] = table[new]
     for s in SUFFIXES:
         status = table.get(f'calibration_status{s}')
-        if status is not None:
+        if is_calibration and status is not None:
             ok = status.isin(OK_STATUSES)
             table[f'params_valid{s}'] = table.get(f'params_valid{s}', ok)
             table[f'fit_success{s}'] = table.get(f'fit_success{s}', ok)
