@@ -9,8 +9,9 @@ here and nowhere else:
 
 - a column main writes comes back under the experiments' old name only, so a
   table holds one value per quantity and a change to it cannot leave a stale
-  copy under the other name; a table that holds both names (saved by an
-  earlier reader) is read as one when they agree and refused when they do not;
+  copy under another name; a table that holds several names for one quantity
+  (saved by an earlier reader, which also wrote modeled_T beside modeled_tau)
+  is read as one when they all agree and refused when any two do not;
 - main's calibration names are translated only in tables a pipeline rule makes,
   so an experiment's own table keeps the names it was written with;
 - a table from a pipeline rule in the pre-merge format (it has the old name,
@@ -30,15 +31,16 @@ ROOT = Path(__file__).resolve().parents[2]
 SUFFIXES = ('', '_05', '_95')
 OK_STATUSES = ('calibrated', 'approximate_fit')
 
-# Main's column -> the experiments' name, in every table that has it.
-SITE_COLUMNS = {'fm_obs': 'fm'}
+# Main's column -> the experiments' name, then any other name an earlier reader wrote for the
+# same quantity; every name found is compared, and only the experiments' name is kept.
+SITE_COLUMNS = {'fm_obs': ('fm',)}
 # The same for the calibration tables of soil_diskin.calibration, per scenario suffix.
 CALIBRATION_COLUMNS = {
-    'objective': 'objective_value',
-    'model_T': 'modeled_tau',
-    'model_fm': 'modeled_14C',
-    'model_A': 'modeled_age',
-    'relative_fm_error': 'relative_14C_error',
+    'objective': ('objective_value',),
+    'model_T': ('modeled_tau', 'modeled_T'),
+    'model_fm': ('modeled_14C',),
+    'model_A': ('modeled_age',),
+    'relative_fm_error': ('relative_14C_error',),
 }
 # Columns only soil_diskin.calibration's tables have, before or after the merge.
 CALIBRATION_MARKERS = ('model_T', 'model_fm', 'model_A', 'objective_value', 'modeled_14C', 'modeled_tau',
@@ -96,37 +98,38 @@ def _source(path):
 def to_experiment_names(table, path):
     """Give main's columns the experiments' names, one name per quantity.
 
-    Raises ValueError when the table holds a quantity under both names with different values.
+    Raises ValueError when the table holds a quantity under two of its names with different values.
     """
     path = Path(path)
     rule = producer(path)
     table = table.copy()
-    renames = dict(SITE_COLUMNS)
+    groups = [(new, *names) for new, names in SITE_COLUMNS.items()]
     # Only soil_diskin.calibration's tables (or their pre-merge forms) get the calibration names;
     # other rule tables with a calibration_status (the depth power law's) keep theirs unchanged,
     # and so do the experiments' own tables (03e writes alpha into a general_powerlaw file).
     is_calibration = bool(rule) and any(column + s in table for column in CALIBRATION_MARKERS for s in SUFFIXES)
     if is_calibration:
-        for new, old in CALIBRATION_COLUMNS.items():
-            renames.update({new + s: old + s for s in SUFFIXES})
+        for new, names in CALIBRATION_COLUMNS.items():
+            groups += [(new + s, *(name + s for name in names)) for s in SUFFIXES]
         if EXPONENT_FILES.search(path.name):
-            renames.update({'alpha' + s: 'beta' + s for s in SUFFIXES})
-    for new, old in renames.items():
-        if old in table and new not in table and rule:
-            warnings.warn(f'{path} has {old} where main writes {new}: it is pre-merge output. '
-                          f'Rerun rule {rule} to refresh it.', stacklevel=3)
-        if new not in table:
+            groups += [('alpha' + s, 'beta' + s) for s in SUFFIXES]
+    for new, old, *others in groups:
+        present = [name for name in (new, old, *others) if name in table]
+        if not present:
             continue
-        if old in table:
-            differ = ~((table[new] == table[old]) | (table[new].isna() & table[old].isna()))
+        if new not in table and rule:
+            warnings.warn(f'{path} has {present[0]} where main writes {new}: it is pre-merge output. '
+                          f'Rerun rule {rule} to refresh it.', stacklevel=3)
+        first = present[0]
+        for name in present[1:]:
+            differ = ~((table[first] == table[name]) | (table[first].isna() & table[name].isna()))
             if differ.any():
-                raise ValueError(f'{path}: {new} and {old} disagree in {differ.sum()} row(s) '
+                raise ValueError(f'{path}: {first} and {name} disagree in {differ.sum()} row(s) '
                                  f'(first at row {differ.idxmax()}); one of them was changed after the '
                                  f'other was copied from it. Remake it: '
                                  + (f'rerun rule {rule}.' if rule else 'rerun the script that wrote it.'))
-        else:
-            table[old] = table[new]
-        table = table.drop(columns=new)
+        table[old] = table[first]
+        table = table.drop(columns=[name for name in present if name != old])
     for s in SUFFIXES:
         status = table.get(f'calibration_status{s}')
         if is_calibration and status is not None:

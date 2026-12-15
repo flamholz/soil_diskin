@@ -125,3 +125,45 @@ def test_a_changed_calibration_column_leaves_no_stale_second_name():
     table['beta'] = .28
     for names, value in [(('model_fm', 'modeled_14C'), .45), (('alpha', 'beta'), .28)]:
         assert [table[n].iloc[0] for n in names if n in table] == [value]
+
+
+def earlier_reader_table(**changes):
+    """A main-format calibration row as the reader before 04ec725 saved it: main's names, the
+    experiments' names and modeled_T beside modeled_tau, all for the same quantities."""
+    row = {'t_min': 1., 't_max': 9., 'calibration_status': 'calibrated'}
+    for s, tau in (('', 5.), ('_05', 3.), ('_95', 7.)):
+        row.update({f'alpha{s}': .56, f'beta{s}': .56, f'objective{s}': 0., f'objective_value{s}': 0.,
+                    f'model_T{s}': tau, f'modeled_tau{s}': tau, f'modeled_T{s}': tau,
+                    f'model_fm{s}': .9, f'modeled_14C{s}': .9, f'model_A{s}': 20., f'modeled_age{s}': 20.,
+                    f'relative_fm_error{s}': 0., f'relative_14C_error{s}': 0.})
+    row.update(changes)
+    return pd.DataFrame([row])
+
+
+def test_every_name_an_earlier_reader_wrote_for_turnover_is_compared():
+    """Review round 3's fixture: an experiment doubled the turnover it reads (model_T and
+    modeled_tau, both scenarios) in a table the earlier reader saved, leaving modeled_T at the old
+    value. The reader must refuse it, not return modeled_tau=10 beside modeled_T=5."""
+    doubled = earlier_reader_table(model_T=10., modeled_tau=10., model_T_95=14., modeled_tau_95=14.)
+    with pytest.raises(ValueError, match=r'model_T and modeled_T disagree in 1 row'):
+        to_experiment_names(doubled, GENERAL)
+    only_95 = earlier_reader_table(model_T_95=14., modeled_tau_95=14.)
+    with pytest.raises(ValueError, match=r'model_T_95 and modeled_T_95 disagree'):
+        to_experiment_names(only_95, GENERAL)
+    # Control: when every name agrees, each quantity comes back under the experiments' name alone.
+    table = to_experiment_names(earlier_reader_table(), GENERAL)
+    for s, tau in (('', 5.), ('_05', 3.), ('_95', 7.)):
+        assert table[f'modeled_tau{s}'].tolist() == [tau]
+        assert f'model_T{s}' not in table and f'modeled_T{s}' not in table
+        assert table[f'modeled_age{s}'].tolist() == [20.] and f'model_A{s}' not in table
+        assert table[f'beta{s}'].tolist() == [.56] and f'alpha{s}' not in table
+
+
+def test_an_experiment_table_keeps_its_own_modeled_T():
+    """03e writes its own modeled_T beside objective_value and modeled_14C into
+    results/03_calibrate_models/; no rule makes that file, so nothing is renamed or dropped."""
+    path = ROOT / 'results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_1.csv'
+    assert producer(path) is None
+    own = pd.DataFrame({'t_min': [1.], 't_max': [9.], 'alpha': [.5], 'objective_value': [0.], 'modeled_T': [5.],
+                        'modeled_14C': [.9], 'params_valid': [True], 'turnover': [5.], 'fm': [.9]})
+    pd.testing.assert_frame_equal(to_experiment_names(own, path), own)
