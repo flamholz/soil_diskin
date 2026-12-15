@@ -124,7 +124,7 @@ Also held back, on Lead's word:
 
 ### Rothamsted findings
 
-- **The tail.** Main holds the atmosphere beyond the record at its last value, 1.5285; the branch's experiments used the mean of the last 50,000 rows, 1.359. The merged code with only that value set back (job `j_mmpx88`, a diagnostic patch, not committed) reproduced the pre-merge seed-1 output exactly, every fit and all 1,620 posterior quantities. The branch follows main; Lead will ask Yinon whether the experiments should keep main's tail.
+- **The tail.** Main holds the atmosphere beyond the record at its last value, 1.5285; the branch's experiments used the mean of the last 50,000 rows, 1.359. The merged code with only that value set back (job `j_mmpx88`, a diagnostic patch, not committed) reproduced the pre-merge seed-1 output exactly, every fit and all 1,620 posterior quantities. The branch follows main. Asked whether the experiments should keep main's tail, Yinon answered on 2026-12-15: "Yes, Avi's atmosphere". The tail stays as main has it, and saved tables that a check compares against were remade with it (see "Review round 1" below). The Mathematica ports in `notebooks/experimental/lognormal_radiocarbon.py` and `.jl` still compute their own mean-of-the-last-50,000-rows tail, as the Mathematica script does; they were left as they are.
 - **Two pools ("one pool + old pool").** As measured: AIC rank 3 of 9 (ΔAIC 0.62), BIC rank 3 (ΔBIC 0.14); best is power law + old pool. Coal-corrected: AIC rank 2 (ΔAIC 0.04, best lognormal + old pool), BIC rank 1. ML values unchanged by the merge (as measured τ 13.12 y, τ_old 7,361 y, share 0.567; coal-corrected 11.67 y, 1,531 y, 0.542). Hold-out coverage unchanged, values move slightly (as measured, turnover held out: 23.12 [18.53, 30.25] → 23.19 [18.60, 30.73] y; coal-corrected identical); coal-corrected misses Fm 1884 and Fm 1999. Fourteen two-pool posterior quantities move over 3× the seed spread, e.g. as measured, all data, τ median 12.95 → 13.21 y.
 - **The seed alone.** Pre-merge, seed 1 against seed 2, a 95% bound changes severalfold in loosely fitted cells: generalized power law, coal-corrected, without turnover, turnover upper bound 10.2 y against 90.5 y. The sampler (32 walkers, 900 steps) was not changed.
 - **Yinon's 10 December output.** Not reproduced on oort; most likely a platform difference amplified by the sampler, the Mac not tried. Pre-merge fits come within 1.1e-5 of it, posteriors differ by up to 2.88. The same-platform 3.11 pair above is the before-and-after proof.
@@ -159,3 +159,54 @@ Every script in `notebooks/experimental/` was imported in a fresh clone on oort,
 
 `fetch_site_env_data.py` stops at the Earth Engine login.
 
+
+## Review round 1
+
+Round 1 failed with eleven findings. Each was fixed as a class, in new commits from `de56428` to `93192f7`, with a test that failed before its fix and passes after.
+
+| Finding | Class | Where the fix sits | Check |
+|---|---|---|---|
+| 1. Depth power-law fit loses every layer | A step reads a column main renamed and fills it with NaN instead of failing | `fit_layers` in `notebooks/depth_resolved_powerlaw.py` reads `fm_obs` and raises on a missing required column; stock scenarios stay optional (`eebcb8c`, `15b70c0`) | on oort, main-format layers: 754 invalid before, 662 calibrated after; `tests/test_depth_resolved_powerlaw.py` feeds step 02c's real output |
+| 2, 3. Experiments read old columns and file names | An experiment reads a pipeline output by main's old names | one reader, `soil_diskin/experimental/pipeline_tables.py`, through which every experiment reads every table (`62fb55d`, `a4a20ae`). It copies main's names to the old ones, names the rule to rerun for a pre-merge table, and names renamed or removed files. Only `soil_diskin.calibration`'s tables get calibration names (`591cdbb`); producers come from Snakemake's own rule table (`93192f7`) | `tests/test_pipeline_tables.py`, including a test that no experiment calls `read_csv` itself; the consumer check below |
+| 4. A baseline check fails under main's tail | A saved table that a check compares against, made with the old tail | the tables were remade with their own scripts (below) | each check passes under main's tail; with only the old tail patched back, each saved table is reproduced to 3e-14 |
+| 5. HTTPS verification switched off | Global TLS state changed by a helper | the line is removed from `soil_diskin/experimental/site_inputs.py` (`de56428`) | `tests/test_experimental_site_inputs.py` |
+| 6, 7. Runs overwrite each other's figures; figures land outside `figures/experimental` | A run's figure folder chosen apart from its table folder | `notebooks/experimental/figure_paths.py` derives it from the run folder and gives it the same emptiness check (`6f615db`) | `tests/test_experiment_figure_paths.py` |
+| 8. Rothamsted numbers mislabelled | A number reported without saying absolute or relative | the note now gives both, as measured (`fcbff1a`) | recomputed from the 90 matched fit rows |
+| 9. Tests need untracked inputs | A test reads an input that only a rule or a download makes | `tests/conftest.py`'s `require_inputs` skips and names the rule (`f56b46f`) | a fresh clone runs the suite with no failures from missing inputs |
+| 10. Repeated reads in the bare-fallow scripts | The same file or curve recomputed per series | cached once per file and per year (`f56b46f`) | outputs byte-identical; `tests/test_bare_fallow_caching.py` counts reads |
+| 11. Stale README paths, machine paths in this note | Text that names a path or API the merge changed | README and this note corrected (`f4568a4`) | paths checked against the tree |
+
+Two more members of class 2–3 turned up in the consumer check and were fixed: `powerlaw_full_match_range` read an attribute the merge removed (`04c7c1b`; a test now checks every `module.attribute` one project module reads from another), and `depth_powerlaw_alpha_rmse` read pipeline tables through path constants from another module (`a4a20ae`).
+
+### The atmosphere tail
+
+Yinon chose main's tail on 2026-12-15 ("Yes, Avi's atmosphere"). Every experiment was run on oort on the Mac's real inputs, and each saved-table check that failed was rerun with only the old tail patched back, to separate the tail from other causes. These saved tables are the class; the tracked ones were remade:
+
+| Saved table | Compared by | Remade |
+|---|---|---|
+| `figures/experimental/{lognormal,powerlaw_alpha1}_kinetics_{bulk,depth_resolved}.csv` | `npp_scaling_sensitivity.verify_baseline`, `vegetation_lag_sensitivity`, `depth_fnew_spearman`, `plot_powerlaw_exact_scaling` | `fcbff1a` |
+| `figures/experimental/npp_scaling_sensitivity/records.csv` | `ar_turnover_scaling` (2e-7), `depth_paired_permutation`, `binned_kinetics_rmse`, `age_moment_scaling_surface` | `c62e803` |
+| `figures/experimental/ar_turnover_scaling/surface.csv` | `ar_turnover_site_coverage` (1e-12) | `c62e803`, with its three variants |
+| the tables derived from these: `fig4b_powerlaw_alpha1_5km`, `powerlaw_alpha1_exact_scaling_depth_resolved`, `vegetation_lag_sensitivity`, `depth_paired_permutation`, `binned_kinetics_rmse`, `age_moment_scaling`, `lognormal_constraint_slopes` | later scripts | `fcbff1a`, `c62e803` |
+
+Three members are untracked files in Yinon's `results/` and were not overwritten: the frozen fitter's `03b_lognormal_predictions_calcurve_python.csv` (checked by both slow-tail experiments; remade with `python -m soil_diskin.experimental.lognormal`, after which both pass), the depth power-law predictions (checked by `depth_powerlaw_alpha_rmse`; remade by rule `depth_resolved_powerlaw`, which needs step 02c and so Earth Engine), and the alpha-sweep scores in `results/experimental/generalized_powerlaw_alpha_sweep/` (on main-format outputs, made afresh, `plot_powerlaw_exact_scaling_optima` passes). The tables of six other scripts (`plot_bulk_log_rate_moments`, `plot_lognormal_parameters_climate`, `plot_layered_lognormal_parameters`, `plot_mu_worldclim_correlations`, `plot_site_turnover_overlay`, `fig4_bulk_layers`) differ from a rerun on the Mac's current `results/` by the same amount under either tail; they were made from an earlier state of those inputs and were left as they are.
+
+### Experiments against main-format outputs
+
+On oort, a checkout of `93192f7` was given main-format pipeline outputs (made by main's Snakemake rules with a constant stub NPP of 500 g C/m²/yr in place of Earth Engine) and every experiment was run (job `j_8mrfz6`). "Computing" means still running at the time limit: not proven to finish.
+
+- The 62 experiments that the round-1 baseline (`j_opsxwe` at `e0f5e86`) ran, at 60 s each: 18 ok, 24 stop on a named missing input, 11 computing, 9 errors (baseline: 9 ok, 31 named, 22 errors). Of the 22 baseline errors, 4 now run, 9 compute past their reads, 4 stop on a named input, 5 remain. No experiment that ran at the baseline fails now.
+- Every one of the 11 computing reads main's renamed tables before its limit: a run at `04c7c1b` that logs each read (job `j_xdpgjp`) shows `all_sites_14C_turnover.csv` (101 rows, `fm_obs` with its `fm` alias) read by all of them. Eight then finish, in the 88-script run below as well. `03f_calibrate_generalized_powerlaw_model_shared_alpha`, `03g_calibrate_rate_distribution_models` (about 9 minutes per site for its Gaussian model) and `03h_calibrate_weibull_model` (78 of 101 sites after 20 minutes) were still running: unproven.
+- All 88 experiment scripts with a `__main__` guard (`03h` has none), at 900 s each: 41 ok, 39 named, 2 computing, 2 errors, 4 assertions. `bulk_powerlaw_alpha_rmse`, `depth_powerlaw_alpha_rmse`, `plot_powerlaw_exact_scaling_optima`, `powerlaw_full_match_range` and `plot_powerlaw_alpha_rmse`, run in that order, all exit 0.
+
+The remaining failures, each loud:
+
+| Experiment | Why | Since |
+|---|---|---|
+| `04_collect_continuum_model_predictions_julia`, `04b_collect_experimental_model_predictions` | use `GammaDisKin` and `soil_diskin.continuum_models_experimental`, which main removed | before the branch; fails on main too |
+| `fetch_site_env_data` | needs an Earth Engine login | before the branch |
+| `atmospheric_lognormal_variants` | `fit` needs `--source`; with `--source hua_2022` it stops on the held-back Hua 2022 file | before the branch (the check passes no source) |
+| `20261016_rothman_results`, `plot_age_vs_radiocarbon_age`, `plot_lognormal_age_collapse`, `plot_sigma_vs_powerlaw_ratio` | assert exactly 99 bulk sites; main's step 01 keeps 101 | the merge (before, a missing file stopped them earlier) |
+| `npp_scaling_sensitivity` | its baseline check compares 101 main-format sites with the 99-row kinetics tables | the merge; on the Mac's 99-site inputs it passes |
+
+The 99-site checks are Yinon's science and were left as they are.
