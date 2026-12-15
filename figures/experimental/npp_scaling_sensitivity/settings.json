@@ -30,8 +30,8 @@
     "results/processed_balesdent_2018.csv": "2441ed889890575d1117e511a51fdaceaea5dfc1122dcd1fa53724f06342a8ad",
     "results/all_sites_14C_turnover.csv": "e4c6b5f9ddc3f6239a452b9f73db086f9261f573d00d35a47afec3c77950ba0d",
     "results/all_sites_14C_turnover_depth_resolved.csv": "915d6e8bb60ad83d119e50a1797babd369d129c13d0e79ccd9315ef8bd823497",
-    "notebooks/npp_scaling_sensitivity.py": "f7528e0740e738e8474cb92a3f7627e83922c10bbc6929e55fb2882559776f22",
-    "notebooks/03b_lognormal_calibration.py": "a7a41e2daa6d3be2c992214469954ed1d03453093d67db4760ef3ef25e9e17ac",
-    "soil_diskin/powerlaw_calibration.py": "97728f6a966bb7649278593c254bc79389a946b08babe76ed78d5cf4bac1b81c"
+    "notebooks/experimental/npp_scaling_sensitivity.py": "01e60b90f3204a4ff6ae574eab4166a07cc4ec8207fbf3a767f101e6118b37bd",
+    "soil_diskin/experimental/lognormal.py": "a396db2ee415c0b04125e0d302d4e4969f3d5f4af5f0e8bb51670fd79f25d5e7",
+    "soil_diskin/powerlaw_calibration.py": "ac4acbfff246224610db0a23d48aec96b9fb5f07b1369058839ede14997a68e7"
   }
 }
