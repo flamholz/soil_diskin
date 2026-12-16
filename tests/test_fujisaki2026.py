@@ -10,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT/'notebooks/01_preprocess_fujisaki2026.py'
 module = runpy.run_path(str(SCRIPT))
+add_barre2010 = module['add_barre2010']
 bare_fallow_table, known_oddities = module['bare_fallow_table'], module['known_oddities']
 TABLE = ROOT/'results/fujisaki2026/bare_fallow_soc.csv'
 
@@ -71,6 +72,55 @@ def test_warns_about_known_oddities_without_dropping_data(caplog):
     assert '[2014]' in messages[0] and 'ends in 1985' in messages[1]
 
 
+def test_year_correction_moves_the_start_and_first_sample_only():
+    fix = {'A_fallow': {'year': 1951, 'dataset_year': 1950, 'reason': 'test'}}
+    plain = bare_fallow_table(*inputs(), expected=EXPECTED, excluded=EXCLUDED)
+    table = bare_fallow_table(*inputs(), expected=EXPECTED, excluded=EXCLUDED, corrections=fix)
+    assert table.t_years.tolist() == [0, 9, 39, 0, 20]
+    assert table.sampling_year.tolist() == [1951, 1960, 1990, 1980, 2000]
+    assert table.dataset_sampling_year.tolist() == plain.sampling_year.tolist()
+    assert table.dataset_start_year.tolist() == plain.start_year.tolist()
+    assert table.frac_remaining.equals(plain.frac_remaining)
+    fix['A_fallow']['dataset_year'] = 1949
+    with pytest.raises(ValueError, match='review YEAR_CORRECTIONS'):
+        bare_fallow_table(*inputs(), expected=EXPECTED, excluded=EXCLUDED, corrections=fix)
+
+
+def barre_inputs():
+    table = bare_fallow_table(*inputs(), expected=EXPECTED, excluded=EXCLUDED)
+    barre = pd.DataFrame({'site': ['A', 'Unused'], 'experiment_start_year': [1950, 1900],
+                          'first_sample_year': [1950, None], 'last_sampling_year': [1960, 2000],
+                          'history': ['Grassland', 'Arable'], 'initial_soc_stock_tC_ha': [60.5, 1.],
+                          'final_soc_stock_tC_ha': [40., 1.], 'clay_pct': [30, 5]})
+    return table, barre
+
+
+def test_adds_barre2010_to_the_series_it_covers_and_reports_stock_differences():
+    table, barre = barre_inputs()
+    added, messages = add_barre2010(table, barre, names={'A_fallow': 'A'})
+    pd.testing.assert_frame_equal(added[table.columns], table)
+    covered = added.treatment == 'A_fallow'
+    assert (added.barre2010_clay_pct[covered] == 30).all() and (added.barre2010_site[covered] == 'A').all()
+    assert added.filter(like='barre2010_')[~covered].isna().all(axis=None)
+    # 1950 agrees within the tolerance (60 and 60.5); 1960 does not (45 and 40).
+    assert len(messages) == 1 and '1960' in messages[0]
+
+
+@pytest.mark.parametrize('first_sample, reported', [(1950, False), (None, False), (1951, True)])
+def test_reports_a_different_first_sampling_year(first_sample, reported):
+    table, barre = barre_inputs()
+    added, messages = add_barre2010(table, barre.assign(first_sample_year=[first_sample, None]), names={'A_fallow': 'A'})
+    assert any('first sampled in 1951' in message for message in messages) == reported
+    assert added.t_years.tolist() == table.t_years.tolist()
+
+
+@pytest.mark.parametrize('change', [{'experiment_start_year': [1951, 1900]}, {'history': ['Arable', 'Arable']}, {'site': ['B', 'C']}])
+def test_barre2010_must_agree_with_the_dataset(change):
+    table, barre = barre_inputs()
+    with pytest.raises(ValueError, match='Barré'):
+        add_barre2010(table, barre.assign(**change), names={'A_fallow': 'A'})
+
+
 @pytest.mark.skipif(not TABLE.exists(), reason='run `snakemake fujisaki2026` first')
 def test_bare_fallow_table_matches_the_published_series():
     table = pd.read_csv(TABLE)
@@ -82,6 +132,9 @@ def test_bare_fallow_table_matches_the_published_series():
     assert series.size().to_dict() == {
         'S7_Versailles': 9, 'S5_Rothamsted': 9, 'S3_Grignon': 11, 'FAG_L06': 11, 'ULT_A': 24,
         'S1_Askov_B3': 30, 'S2_Askov_B4': 29, 'BL_MBF': 30, 'BL_CBF': 30, 'COL_SN_TEM': 9}
+    assert table[table.treatment == 'S7_Versailles'].t_years.tolist() == [0, 10, 20, 33, 43, 52, 62, 73, 79]
+    changed = table.start_year != table.dataset_start_year
+    assert set(table.treatment[changed]) == {'S7_Versailles'}
     last = series.tail(1).set_index('treatment')
     assert last.loc[['S7_Versailles', 'S5_Rothamsted', 'S3_Grignon', 'FAG_L06'], 'sampling_year'].tolist() == \
         [2008, 2023, 2007, 2021]

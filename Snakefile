@@ -365,6 +365,8 @@ rule preprocess_fujisaki2026:
         soc=f"{FUJISAKI_DIR}/soc.csv",
         sites=f"{FUJISAKI_DIR}/site_metadata.csv",
         treatments=f"{FUJISAKI_DIR}/treatments_info.csv",
+        # Transcribed by hand (data/barre2010/README.md); no rule makes it
+        barre2010="data/barre2010/table1.csv",
         code="notebooks/01_preprocess_fujisaki2026.py",
     output:
         csv="results/fujisaki2026/bare_fallow_soc.csv",
@@ -374,7 +376,7 @@ rule preprocess_fujisaki2026:
         version=config["fujisaki2026"]["version"],
     shell:
         "python notebooks/01_preprocess_fujisaki2026.py --soc {input.soc:q} --sites {input.sites:q} "
-        "--treatments {input.treatments:q} -o {output.csv:q} --doi {params.doi} --version {params.version}"
+        "--treatments {input.treatments:q} --barre2010 {input.barre2010:q} -o {output.csv:q} --doi {params.doi} --version {params.version}"
 
 # Log-time figure: A, Balesdent F_new (new carbon accumulates as ln t); B, the grassland-prior bare
 # fallows (old carbon is lost as ln t). Also writes the other bare-fallow figures.
