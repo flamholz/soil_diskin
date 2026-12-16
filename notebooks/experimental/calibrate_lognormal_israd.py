@@ -42,6 +42,7 @@ Outputs (tables in results/experimental/, the figure in figures/experimental/):
 
 Usage:
     python notebooks/experimental/calibrate_lognormal_israd.py --fetch-npp   # where the login is
+    python notebooks/experimental/calibrate_lognormal_israd.py --check-npp   # the cache, after a copy
     python notebooks/experimental/calibrate_lognormal_israd.py \
         [--overlap-km 5] [--max-stock 150] [--n-jobs -1]
 """
@@ -108,34 +109,59 @@ def cohort_locations(profiles):
     return profiles[COORDINATES].drop_duplicates().reset_index(drop=True)
 
 
+def npp_problems(profiles, npp):
+    """The cohort's locations without a usable measurement: [] when every one has a finite, positive NPP
+    and a finite, nonnegative SD (zero is a real SD: the same NPP every year).
+
+    The query returns a row with NaN for a disk without valid pixels (soil_diskin.npp), so a
+    location can be present and still unmeasured. Repeated profile-years at a location count once.
+    """
+    locations = cohort_locations(profiles)
+    if 'NPP_sd' not in npp:
+        return [f'the table has no NPP_sd column (the experiment uses the SD for turnover_q05 and _q95)']
+    table = locations.merge(npp[COORDINATES + ['NPP', 'NPP_sd']], on=COORDINATES, how='left')
+    unusable = ~(np.isfinite(table.NPP) & table.NPP.gt(0)) | ~(np.isfinite(table.NPP_sd) & table.NPP_sd.ge(0))
+    return [f'({row.latitude}, {row.longitude}): NPP {row.NPP}, NPP_sd {row.NPP_sd}'
+            for row in table[unusable].itertuples()]
+
+
 def fetch_npp_cache(profiles, cache):
-    """Query Earth Engine for the cohort's NPP and write the cache and its record (needs the login)."""
+    """Query Earth Engine for the cohort's NPP and write the cache and its record (needs the login).
+
+    The login is checked quietly: no sign-in starts and no browser opens. A location the query
+    leaves without a usable NPP or SD stops the stage after the cache is written, for inspection.
+    """
     from soil_diskin import npp as modis
-    modis.initialize()
+    modis.initialize(interactive=False)
     locations = cohort_locations(profiles)
     table = modis.fetch_modis_npp(locations, sd=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(cache, index=False)
+    problems = npp_problems(profiles, table)
     record = {'product': modis.PRODUCT, 'band': modis.BAND, 'years': list(modis.YEARS) if modis.YEARS else 'all',
               'radius_m': modis.RADIUS_M, 'sd': True, 'retrieved_utc': datetime.now(timezone.utc).isoformat(),
               'israd_layers': {'path': ISRAD.name, 'sha256': file_digest(ISRAD)},
               'n_locations': len(table), 'n_missing_npp': int(table.NPP.isna().sum()),
-              'table_sha256': file_digest(cache)}
+              'n_unusable': len(problems), 'table_sha256': file_digest(cache)}
     cache.with_suffix('.json').write_text(json.dumps(record, indent=2) + '\n')
     print(f'Saved NPP for {len(table)} locations ({record["n_missing_npp"]} without NPP) to {cache}')
+    if problems:
+        raise SystemExit(f'STOP: {len(problems)} of the cohort\'s {len(locations)} locations have no usable '
+                         'NPP measurement; report this before any fit:\n    ' + '\n    '.join(problems))
 
 
 def site_npp(profiles, cache):
     """NPP for each profile location, read from the cache only; never queries Earth Engine.
 
-    Refuses a missing cache, a table that is not the one its record describes, and a cache
-    without every location of the cohort, naming the command that makes it.
+    Refuses a missing cache, a table that is not the one its record describes, a cache
+    without every location of the cohort, and one with a location lacking a usable NPP or
+    SD (npp_problems), naming the command that makes it.
     """
     record = cache.with_suffix('.json')
     if not cache.exists() or not record.exists():
         raise FileNotFoundError(f'{cache} or its record {record.name} is missing; make both where the '
                                 f'Earth Engine login is, with\n    {FETCH}\nand copy them here.')
-    expected = json.loads(record.read_text())['table_sha256']
+    expected = json.loads(record.read_text()).get('table_sha256')
     if file_digest(cache) != expected:
         raise ValueError(f'{cache} is not the table {record.name} records (sha256 {expected}); copy both again')
     npp = read_output(cache, float_precision='round_trip')
@@ -144,7 +170,11 @@ def site_npp(profiles, cache):
     if len(missing):
         raise ValueError(f'{cache} lacks {len(missing)} of the cohort\'s {len(locations)} locations; '
                          f'remake it with\n    {FETCH}')
-    print(f'Using cached NPP from {cache} ({len(locations)} locations)')
+    problems = npp_problems(profiles, npp)
+    if problems:
+        raise ValueError(f'{cache}: {len(problems)} of the cohort\'s {len(locations)} locations have no usable '
+                         'NPP measurement:\n    ' + '\n    '.join(problems))
+    print(f'Using cached NPP from {cache} ({len(locations)} locations, each with NPP and SD)')
     return profiles.merge(npp, on=COORDINATES, how='left', validate='many_to_one')
 
 
@@ -266,10 +296,14 @@ def cohort(max_stock=150.):
     return profiles[~late].reset_index(drop=True)
 
 
-def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR, overwrite_figures=False, fetch_npp=False):
+def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR, overwrite_figures=False, fetch_npp=False,
+         check_npp=False):
     output_dir = Path(output_dir)
     if fetch_npp:
         fetch_npp_cache(cohort(max_stock), output_dir/'israd_npp.csv')
+        return
+    if check_npp:  # the cache after its transfer: the same checks as before a fit, and nothing else
+        site_npp(cohort(max_stock), output_dir/'israd_npp.csv')
         return
     figures = figure_dir_for(output_dir)  # figures/experimental/ itself for the default output_dir
     png, = claim_figure_files([figures/'israd_lognormal_calibration.png'], overwrite_figures)
@@ -307,5 +341,7 @@ if __name__ == '__main__':
     parser.add_argument('--output-dir', type=Path, default=OUT_DIR)
     parser.add_argument('--fetch-npp', action='store_true',
                         help='only query Earth Engine for the cohort\'s NPP and write the cache (needs the login)')
+    parser.add_argument('--check-npp', action='store_true',
+                        help='only check the cache: every cohort location present, with a usable NPP and SD')
     add_figure_arguments(parser, figure_dir=False)
     main(**vars(parser.parse_args()))

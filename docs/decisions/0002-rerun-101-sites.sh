@@ -47,9 +47,6 @@ INPUT_TABLES=(
 # Rules that must not run on oort: they query Earth Engine or remake what the NPP query read.
 UPSTREAM='^(preprocess_balesdent|preprocess_balesdent_layers|preprocess_israd|fetch_npp|fetch_npp_israd) '
 
-stage=${1:?usage: $0 STAGE [--here]}
-here=${2:-}
-
 submit() {  # submit STAGE CHECKOUT: run STAGE as an oort job in $OORT_DIR, with CHECKOUT's copy of this script
   $JOB submit --on oort --dir "$OORT_DIR" --name "rerun101-$1" --item 27 -- \
     "bash $2/docs/decisions/0002-rerun-101-sites.sh $1 --here"
@@ -75,18 +72,43 @@ login() {  # the Earth Engine login, checked quietly: stops at once, naming the 
   uv run --no-sync python -c "from soil_diskin.npp import initialize; initialize(interactive=False); print('Earth Engine login OK')"
 }
 
-plan_rules() {  # on oort, in repo/: the rules a dry run would run, one per line (nothing when nothing is left)
-  uv run --no-sync snakemake -n --rerun-triggers mtime "$@" | sed -n '/Job stats/,/^$/p' \
-    | awk 'NR > 3 && NF == 2 && $1 != "total" {print $1}'
+SNAKEMAKE=${SNAKEMAKE:-uv run --no-sync snakemake}  # a test points this at a scratch workflow's snakemake
+
+plan_rules() {  # a Snakemake dry run's output on stdin: each rule its job summaries list, once, in order
+  # Snakemake 9 prints the summary twice in a dry run (before and after the job list). Only its job
+  # rows count: a rule name and a whole-number count, between "Job stats:" and the "total" row.
+  awk '/^Job stats:/ {inside = 1; next}
+       inside && ($1 == "total" || NF == 0) {inside = 0; next}
+       inside && NF == 2 && $1 ~ /^[A-Za-z_][A-Za-z0-9_]*$/ && $2 ~ /^[0-9]+$/ && !seen[$1]++ {print $1}'
 }
 
-guard_plan() {  # on oort, in repo/: refuse a plan that reruns step 01 or queries Earth Engine
-  local plan
-  plan=$(plan_rules "$@" | sed 's/$/ /')
-  if grep -Eq "$UPSTREAM" <<< "$plan"; then
-    echo "STOP: the plan reruns step 01 or the NPP query:"; grep -E "$UPSTREAM" <<< "$plan"; exit 3
+dry_plan() {  # dry_plan SNAKEMAKE_ARGS...: one dry run; PLAN holds the rules it would run, one per line
+  local out
+  if ! out=$($SNAKEMAKE -n --rerun-triggers mtime "$@" 2>&1); then
+    echo "STOP: the dry run failed (snakemake -n $*):"; tail -n 30 <<< "$out"; exit 3
   fi
+  PLAN=$(plan_rules <<< "$out")
 }
+
+refuse_plan() {  # refuse_plan [RULE...]: stop if PLAN reruns step 01 or the NPP query, or holds a rule not named
+  local rule
+  while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    if grep -Eq "$UPSTREAM" <<< "$rule "; then echo "STOP: the plan reruns step 01 or the NPP query: $rule"; exit 3; fi
+    if [ $# -gt 0 ] && [[ " $* " != *" $rule "* ]]; then echo "STOP: the plan would also run $rule"; exit 3; fi
+  done <<< "$PLAN"
+}
+
+guard_plan() {  # guard_plan SNAKEMAKE_ARGS...: one dry run, refused if it reruns step 01 or the NPP query
+  dry_plan "$@"
+  refuse_plan
+}
+
+# Sourced (tests/test_rerun_script.py), the script only defines the settings and functions above.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
+
+stage=${1:?usage: $0 STAGE [--here]}
+here=${2:-}
 
 if [ "$here" != --here ]; then
 # ---------------------------------------------------------------- on the Mac
@@ -148,7 +170,9 @@ mac-israd-npp)
   # its NPP is queried here, where the login is; on oort the experiment reads only this cache.
   checkout
   login
+  # The fetch stops (nonzero) when a cohort location has no usable NPP or SD; report it before going on.
   uv run --no-sync python -m notebooks.experimental.calibrate_lognormal_israd --fetch-npp
+  uv run --no-sync python -m notebooks.experimental.calibrate_lognormal_israd --check-npp
   shasum -a 256 results/experimental/israd_npp.csv results/experimental/israd_npp.json | tee israd_npp_cache.sha256
   ;;
 
@@ -165,7 +189,7 @@ oort-experiments-setup)
   for f in results/experimental/israd_npp.csv results/experimental/israd_npp.json israd_npp_cache.sha256; do
     $ON oort "cat > $OORT_DIR/repo-exp/$f" < "$f"
   done
-  $ON oort "cd $OORT_DIR/repo-exp && sha256sum -c israd_npp_cache.sha256"
+  $ON oort "cd $OORT_DIR/repo-exp && sha256sum -c israd_npp_cache.sha256"  # its values: oort-experiments, --check-npp
   ;;
 
 oort-step02|oort-pipeline|oort-03g)
@@ -223,13 +247,13 @@ oort-experiments)
   # 1. In repo/, after the pipeline: nothing of the default graph is left to run, Avi's three data
   #    tests pass, and the two depth power-law targets outside that graph are made (rules
   #    depth_resolved_powerlaw and plot_fig4b_powerlaw; five experiments read the first).
-  left=$(plan_rules --omit-from figSX_calcs)
-  if [ -n "$left" ]; then echo "STOP: the pipeline has not finished; still to run:"; echo "$left"; exit 3; fi
+  dry_plan --omit-from figSX_calcs
+  if [ -n "$PLAN" ]; then echo "STOP: the pipeline has not finished; still to run:"; echo "$PLAN"; exit 3; fi
   uv run --no-sync pytest tests/test_01_preprocess_balesdent_data.py tests/test_radiocarbon_gap_filling.py -q -p no:cacheprovider
   EXTRA=(results/04_model_predictions/depth_resolved/power_law_model_predictions.csv figures/fig4b_powerlaw_alpha1.png)
-  guard_plan -- "${EXTRA[@]}"
-  extra=$(plan_rules -- "${EXTRA[@]}" | grep -Ev '^(depth_resolved_powerlaw|plot_fig4b_powerlaw)$' || true)
-  if [ -n "$extra" ]; then echo "STOP: making the depth power-law targets would also run:"; echo "$extra"; exit 3; fi
+  dry_plan -- "${EXTRA[@]}"  # one dry run for both checks: no step 01 or NPP query, and no rule but these two
+  refuse_plan depth_resolved_powerlaw plot_fig4b_powerlaw
+  echo "depth power-law plan: ${PLAN:-nothing left to make}"
   $SM -- "${EXTRA[@]}"
   # 2. In repo-exp/, on a copy of repo/'s results and downloads (dates kept, so this run's tables stay
   #    newer than its inputs), every experiment: the cohort and NPP checks, then each step in order.
@@ -237,6 +261,13 @@ oort-experiments)
   echo "experiments: commit $(git rev-parse HEAD)"
   rsync -a ../repo/results/ results/
   rsync -a ../repo/data/ data/
-  uv run --no-sync python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments
+  # The ISRaD cache, now beside the ISRaD layers: every cohort location with a usable NPP and SD.
+  uv run --no-sync python -m notebooks.experimental.calibrate_lognormal_israd --check-npp
+  status=0
+  uv run --no-sync python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments || status=$?
+  # 3. The closing inventory (logs/experiments/inventory.md), whatever the outcome: the deployed commit,
+  #    each step's files and times, tracked outputs not remade, named variants, figures to look at.
+  uv run --no-sync python -m soil_diskin.experimental.experiment_run inventory --logs ../logs/experiments
+  exit $status
   ;;
 esac

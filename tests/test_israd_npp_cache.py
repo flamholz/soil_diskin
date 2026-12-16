@@ -66,7 +66,7 @@ def test_fetch_writes_a_cache_the_run_accepts(tmp_path, monkeypatch):
     queried = []
     (tmp_path / 'layers.csv').write_text('a layer table\n')
     monkeypatch.setattr(israd, 'ISRAD', tmp_path / 'layers.csv')
-    monkeypatch.setattr(modis, 'initialize', lambda: None)
+    monkeypatch.setattr(modis, 'initialize', lambda interactive=None: None)
     monkeypatch.setattr(modis, 'fetch_modis_npp',
                         lambda locations, sd: queried.append(len(locations)) or locations.merge(NPP))
     israd.fetch_npp_cache(PROFILES, tmp_path / 'israd_npp.csv')
@@ -74,3 +74,50 @@ def test_fetch_writes_a_cache_the_run_accepts(tmp_path, monkeypatch):
     record = json.loads((tmp_path / 'israd_npp.json').read_text())
     assert record['n_locations'] == 3 and record['n_missing_npp'] == 0
     assert israd.site_npp(PROFILES, tmp_path / 'israd_npp.csv').NPP.notna().all()
+
+
+# Round 2: a location present in the cache but without a usable measurement. The query returns a
+# NaN row for a disk with no valid pixel (soil_diskin/npp.py), and the fit used to drop that
+# location's profile-years silently (turnover not finite), or their SD scenarios (SD NaN).
+
+@pytest.mark.parametrize('column', ['NPP', 'NPP_sd'])
+def test_a_present_location_without_a_measurement_is_refused_before_fitting(tmp_path, column):
+    table = NPP.copy()
+    table.loc[0, column] = float('nan')
+    with pytest.raises(ValueError, match=r'1 of the cohort\'s 3 locations have no usable NPP measurement'):
+        israd.site_npp(PROFILES, write_cache(tmp_path, table))
+
+
+def test_a_zero_npp_is_refused(tmp_path):
+    with pytest.raises(ValueError, match=r'\(-3.25, -60.1\): NPP 0.0'):
+        israd.site_npp(PROFILES, write_cache(tmp_path, NPP.assign(NPP=[310., 0., 640.])))
+
+
+def test_a_genuine_zero_sd_and_repeated_profile_years_are_kept(tmp_path):
+    """Controls: the same NPP every year is an SD of zero, and two profile-years at one place are two rows."""
+    merged = israd.site_npp(PROFILES, write_cache(tmp_path, NPP.assign(NPP_sd=[0., 60., 45.])))
+    assert len(merged) == len(PROFILES) == 4
+    assert merged.NPP_sd.tolist() == [0., 0., 60., 45.]
+
+
+def test_a_fetch_that_leaves_a_location_unmeasured_stops_and_names_it(tmp_path, monkeypatch, capsys):
+    (tmp_path / 'layers.csv').write_text('a layer table\n')
+    monkeypatch.setattr(israd, 'ISRAD', tmp_path / 'layers.csv')
+    monkeypatch.setattr(modis, 'initialize', lambda interactive=None: None)
+    monkeypatch.setattr(modis, 'fetch_modis_npp',
+                        lambda locations, sd: locations.merge(NPP.assign(NPP=[310., float('nan'), 640.])))
+    with pytest.raises(SystemExit, match=r'(?s)STOP: 1 of the cohort\'s 3 locations .*\(-3.25, -60.1\): NPP nan'):
+        israd.fetch_npp_cache(PROFILES, tmp_path / 'israd_npp.csv')
+    record = json.loads((tmp_path / 'israd_npp.json').read_text())  # kept for inspection
+    assert record['n_unusable'] == 1 and record['n_missing_npp'] == 1
+
+
+def test_the_fetch_never_starts_a_sign_in(tmp_path, monkeypatch):
+    """Quiet initialization: an expired login stops the fetch instead of opening a browser."""
+    calls = []
+    (tmp_path / 'layers.csv').write_text('a layer table\n')
+    monkeypatch.setattr(israd, 'ISRAD', tmp_path / 'layers.csv')
+    monkeypatch.setattr(modis, 'initialize', lambda **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(modis, 'fetch_modis_npp', lambda locations, sd: locations.merge(NPP))
+    israd.fetch_npp_cache(PROFILES, tmp_path / 'israd_npp.csv')
+    assert calls == [{'interactive': False}]

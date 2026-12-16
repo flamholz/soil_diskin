@@ -38,24 +38,13 @@ def position(label):
 
 # The schedule.
 
-def test_every_step_is_unique_runnable_and_comes_after_what_it_reads():
+def test_every_step_is_unique_runnable_and_reads_only_what_an_earlier_step_makes():
     assert len(set(LABELS)) == len(LABELS)
+    made = er.producers(er.STEPS)
     for step in er.STEPS:
         assert module_file(step) is None or module_file(step).is_file(), step.label
-        for name in step.after:
-            assert position(name) < position(step.label), f'{step.label} runs before {name}'
-
-
-@pytest.mark.parametrize('producer, reader', [
-    ('simulate_lognormal_input_variability', 'calibrate_lognormal_input_variability'),
-    ('rothamsted_site_calibration', 'rothamsted_calibration_diagnosis'),
-    ('03h_calibrate_weibull_model', '04c_collect_weibull_predictions'),
-    ('frozen_bulk', 'fig_age_distributions_fnew_quintiles'),
-    ('powerlaw_full_match_range', 'plot_powerlaw_alpha_rmse_full_match'),
-])
-def test_readers_name_their_producers(producer, reader):
-    """Round 1's reversed pairs (the first two) and their neighbours."""
-    assert producer in er.STEPS[position(reader)].after
+        for path in step.reads:
+            assert path in made and position(made[path]) < position(step.label), f'{step.label} reads {path}'
 
 
 def test_tracked_variants_are_made_and_producerless_figures_are_not_scheduled():
@@ -136,37 +125,154 @@ def test_the_decision_note_states_the_schedule_s_size():
 
 
 # The runner, with a mock command runner.
+#
+# What each command really reads and writes among the files steps make for each other,
+# written out here from the scripts (file:line in notebooks/experimental/ unless said), not
+# from the runner's declarations: round 2 found tests that took the reads from the schedule
+# they tested, and so could not see a wrong declaration. The mock reads and writes exactly
+# these files, so a missing declaration lets a reader start on a stale file and an excessive
+# one keeps an independent command from starting; both fail the tests below.
 
-def output(label):
-    return f'results/experimental/{label}.csv'
+FE, EX = 'figures/experimental', 'results/experimental'
+FB = 'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv'
+FL = 'results/03_calibrate_models/depth_resolved/03b_lognormal_predictions_calcurve_python.csv'
+KIN = {f'{FE}/{m}_kinetics_{c}.csv' for m in ('lognormal', 'powerlaw_alpha1') for c in ('bulk', 'depth_resolved')}
+NPP = f'{FE}/npp_scaling_sensitivity/records.csv'
+SW = f'{EX}/generalized_powerlaw_alpha_sweep'
+SOFT = {f'{EX}/soft_cutoff_alpha_sweep_interior/fits_and_predictions.csv',
+        f'{EX}/soft_cutoff_alpha_sweep_interior/metrics.csv'}
+GRASS, RATE, INERT = (f'{EX}/bare_fallow_{n}.csv' for n in ('grassland_inputs', 'rate_fits', 'lognormal_inert_fits'))
+SELECTION = {f'{EX}/rothamsted_model_selection_fits.csv', f'{EX}/rothamsted_model_selection_posteriors.csv'}
+
+TRUE_WRITES = {
+    'frozen_bulk': {FB},  # soil_diskin/experimental/lognormal.py
+    'frozen_layers': {FL},
+    'plot_lognormal_kinetics': {f'{FE}/lognormal_kinetics_bulk.csv', f'{FE}/lognormal_kinetics_depth_resolved.csv'},
+    'plot_powerlaw_kinetics': {f'{FE}/powerlaw_alpha1_kinetics_bulk.csv',
+                               f'{FE}/powerlaw_alpha1_kinetics_depth_resolved.csv'},
+    'npp_scaling_sensitivity': {NPP, f'{FE}/npp_scaling_sensitivity/metrics.csv'},  # :139-142
+    'vegetation_lag_sensitivity': {f'{FE}/vegetation_lag_sensitivity/records.csv',
+                                   f'{FE}/vegetation_lag_sensitivity/metrics.csv'},  # :180-183
+    'depth_paired_permutation': {f'{FE}/depth_paired_permutation/example_layers.csv'},  # :143
+    'ar_turnover_scaling': {f'{FE}/ar_turnover_scaling/surface.csv'},  # :238
+    'ar_turnover_site_coverage': {f'{FE}/ar_turnover_scaling/site_coverage_grid.csv'},  # :82
+    'plot_lognormal_parameters_climate': {f'{FE}/bulk_lognormal_parameters_climate.csv',
+                                          f'{FE}/layered_lognormal_parameters_climate.csv'},  # :144-148
+    'predict_lognormal_worldclim': {'results/worldclim_prediction/site_data.csv',
+                                    'results/worldclim_prediction/method.json',
+                                    'results/worldclim_prediction/summary.csv'},  # :127,164,192
+    'bulk_powerlaw_alpha_rmse': {f'{SW}/bulk.csv'},
+    'depth_powerlaw_alpha_rmse': {f'{SW}/depth.csv'},
+    'powerlaw_full_match_range': {f'{SW}/full_match.csv'},  # :92
+    'soft_cutoff_alpha_sweep': SOFT,  # :138-139
+    'bulk_log_rate_shuffle': {f'{EX}/bulk_log_rate_shuffle_completed/original_inputs.csv',
+                              f'{EX}/bulk_log_rate_shuffle_completed/original_refits.csv'},  # :197,299
+    'simulate_lognormal_input_variability': {f'{EX}/lognormal_input_variability.csv'},
+    '03h_calibrate_weibull_model': {f'{EX}/03h_weibull_model_optimization_results.csv'},
+    'bare_fallow_grassland_inputs': {GRASS},
+    'bare_fallow_rate_fits': {RATE},
+    'bare_fallow_lognormal_inert_fits': {INERT},
+    'rothamsted_model_selection': SELECTION,  # :340-344
+    'rothamsted_site_calibration': {f'{EX}/rothamsted_site_calibration_summary.csv'},  # :167, no suffix
+}
+SITE_RATES = ('plot_site_rate_distributions', 'plot_site_rate_distributions_log_density',
+              'plot_site_rate_distributions_log_y', 'plot_site_rate_distributions_log_density_log_y')
+LAYERED = ('plot_layered_lognormal_parameters', 'plot_layered_lognormal_parameters_binned',
+           'plot_layered_lognormal_parameters_correlation')
+TRUE_READS = {
+    'npp_scaling_sensitivity': KIN,  # :88-91, both models and cohorts
+    'vegetation_lag_sensitivity': KIN,  # :98-101,166-168
+    'plot_npp_scaling_sensitivity': {NPP, f'{FE}/npp_scaling_sensitivity/metrics.csv'},
+    'plot_vegetation_lag_sensitivity': {f'{FE}/vegetation_lag_sensitivity/records.csv',
+                                        f'{FE}/vegetation_lag_sensitivity/metrics.csv'},
+    'age_moment_scaling_surface': {NPP}, 'depth_paired_permutation': {NPP}, 'binned_kinetics_rmse': {NPP},
+    'binned_curve_rmse': {f'{FE}/depth_paired_permutation/example_layers.csv'},
+    'depth_fnew_spearman': {f'{FE}/lognormal_kinetics_depth_resolved.csv',
+                            f'{FE}/powerlaw_alpha1_kinetics_depth_resolved.csv'},
+    'ar_turnover_scaling': {NPP}, 'ar_turnover_scaling_positive': {NPP}, 'ar_turnover_scaling_soil': {NPP},
+    'ar_turnover_scaling_atmosphere': {NPP},
+    'ar_turnover_site_coverage': {NPP, f'{FE}/ar_turnover_scaling/surface.csv'},
+    'plot_ar_turnover_site_cutoff': {f'{FE}/ar_turnover_scaling/site_coverage_grid.csv'},
+    'plot_powerlaw_exact_scaling': {f'{FE}/powerlaw_alpha1_kinetics_depth_resolved.csv'},
+    '20261016_rothman_results': {FB, FL},  # :63-99, the bulk result is written before the layers are read
+    'plot_mu_worldclim_correlations': {FB, FL},  # :45,61-66
+    'plot_lognormal_parameters_climate': {FB, FL},
+    **{label: {FL} for label in LAYERED},
+    **{label: {FB} for label in SITE_RATES + (
+        'plot_sigma_vs_powerlaw_ratio', 'plot_median_mode_illustration', 'plot_lognormal_age_collapse',
+        'plot_age_vs_radiocarbon_age', 'fig_age_distributions_fnew_quintiles', 'plot_bulk_log_rate_moments',
+        'plot_rate_approximations', 'bulk_log_rate_shuffle', 'slow_tail_shape_experiment',
+        'slow_tail_removal_experiment', 'slow_tail_identifiability_experiment')},
+    'predict_lognormal_worldclim': TRUE_WRITES['plot_lognormal_parameters_climate'],
+    'predict_lognormal_worldclim_random': TRUE_WRITES['predict_lognormal_worldclim'],
+    'plot_powerlaw_exact_scaling_optima': {f'{SW}/bulk.csv', f'{SW}/depth.csv'},
+    'powerlaw_full_match_range': {f'{SW}/bulk.csv', f'{SW}/depth.csv'},
+    'plot_powerlaw_alpha_rmse': {f'{SW}/bulk.csv', f'{SW}/depth.csv'},  # :46, not full_match.csv
+    'plot_powerlaw_alpha_rmse_full_match': {f'{SW}/full_match.csv'},  # :27-28
+    'plot_soft_cutoff_scan_rates': SOFT | {FB},
+    'plot_lognormal_constraint_slopes': {f'{EX}/bulk_log_rate_shuffle_completed/original_inputs.csv'},
+    'plot_lognormal_constraint_isolines': {f'{EX}/bulk_log_rate_shuffle_completed/original_refits.csv'},
+    'calibrate_lognormal_input_variability': {f'{EX}/lognormal_input_variability.csv'},
+    '04c_collect_weibull_predictions': {f'{EX}/03h_weibull_model_optimization_results.csv'},
+    'bare_fallow_pool_plus_inert': {GRASS},  # :132, not the rate fits
+    'bare_fallow_fl_collapse': {RATE, GRASS},  # :99-100, estimates()
+    'bare_fallow_lognormal_collapse': {RATE, GRASS},  # sources_of_t_and_fm
+    'bare_fallow_age_turnover': {RATE, GRASS},  # :107-108
+    'bare_fallow_prediction_scatter': {RATE, GRASS},  # :141,159; the inert fits only with --inert
+    'bare_fallow_prediction_scatter_inert': {RATE, INERT, GRASS},  # :142-144
+    'bare_fallow_prediction_tests': {GRASS, RATE, INERT},  # :50,94-95
+    'rothamsted_model_selection': {GRASS},  # :84, on import
+    'rothamsted_model_selection_report': {GRASS} | SELECTION,  # imports the selection module; :132-133
+    'rothamsted_site_calibration': {GRASS}, 'rothamsted_site_calibration_turnover10': {GRASS},  # :76
+    'rothamsted_calibration_diagnosis': {RATE, f'{EX}/rothamsted_site_calibration_summary.csv'},  # :45-46
+}
 
 
-def mock(root, fail=(), extra_reads=None):
-    """A command runner that reads its producers' outputs and a pipeline table, then writes its own."""
-    extra_reads = extra_reads or {}
-    ran = []
+def own_output(label):
+    return f'results/experimental/{label}.out'
+
+
+def mock(root, fail=(), silent=()):
+    """A command runner that reads and writes what the scripts do (TRUE_READS, TRUE_WRITES) and a pipeline table.
+    A label in `fail` exits 1 after its reads; one in `silent` exits 0 without its TRUE_WRITES."""
+    started = []
 
     def execute(step, env, log, workdir):
-        ran.append(step.label)
-        reads = [output(name) for name in step.after] + ['results/pipeline_table.csv'] + extra_reads.get(step.label, [])
-        with open(Path(env['EXPERIMENT_TRACE_DIR']) / f'{len(ran)}.tsv', 'w') as trace:
-            trace.writelines(f'r\t{root / path}\n' for path in reads)
+        started.append(step.label)
+        with open(Path(env['EXPERIMENT_TRACE_DIR']) / f'{len(started)}.tsv', 'w') as trace:
+            for path in sorted(TRUE_READS.get(step.label, ())) + ['results/pipeline_table.csv']:
+                trace.write(f'r\t{root / path}\n')
             if step.label not in fail:
-                (root / output(step.label)).write_text('made\n')
-                trace.write(f'w\t{root / output(step.label)}\n')
+                made = [own_output(step.label)] + ([] if step.label in silent else sorted(TRUE_WRITES.get(step.label, ())))
+                for path in made:
+                    (root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / path).write_text('made\n')
+                    trace.write(f'w\t{root / path}\n')
         Path(log).write_text('')
         return 1 if step.label in fail else 0
-    return execute, ran
+    return execute, started
+
+
+def readers_of(label):
+    """Every command that reads, directly or through others, what `label` writes (from TRUE_READS and TRUE_WRITES)."""
+    files, found = set(TRUE_WRITES.get(label, ())), set()
+    while True:
+        new = {reader for reader, reads in TRUE_READS.items() if reads & files} - found
+        if not new:
+            return found
+        found |= new
+        files |= set().union(*(TRUE_WRITES.get(reader, set()) for reader in new))
 
 
 @pytest.fixture
 def run_root(tmp_path):
+    """A repository after an earlier run: every file the steps make is there, older than this run's inputs."""
     root = tmp_path / 'repo'
-    (root / 'results/experimental').mkdir(parents=True)
-    (root / 'figures/experimental').mkdir(parents=True)
-    old = root / 'figures/experimental/october.csv'  # a tracked October file
-    old.write_text('october\n')
-    os.utime(old, (1e9, 1e9))
+    for path in set().union(*TRUE_WRITES.values()) | {'figures/experimental/october.csv'}:
+        stale = root / path
+        stale.parent.mkdir(parents=True, exist_ok=True)
+        stale.write_text('stale\n')
+        os.utime(stale, (1e9, 1e9))
     (root / er.MARKER).write_text('marker\n')
     (root / 'results/pipeline_table.csv').write_text('made by the pipeline\n')
     return root
@@ -176,36 +282,96 @@ def summary(root):
     return pd.read_csv(root.parent / 'logs/summary.tsv', sep='\t', keep_default_na=False).set_index('label')
 
 
-def test_from_an_empty_output_folder_every_step_runs_and_the_stage_succeeds(run_root):
-    execute, ran = mock(run_root)
-    code = er.run(er.STEPS, run_root, run_root.parent / 'logs', execute, lambda path: path.name == 'pipeline_table.csv')
-    table = summary(run_root)
-    assert code == 0 and ran == LABELS
+def run_mock(root, **failures):
+    execute, started = mock(root, **failures)
+    code = er.run(er.STEPS, root, root.parent / 'logs', execute, lambda path: path.name == 'pipeline_table.csv')
+    return code, started, summary(root)
+
+
+def test_the_table_here_covers_every_scheduled_label():
+    assert set(TRUE_READS) | set(TRUE_WRITES) <= set(LABELS)
+
+
+def test_from_an_empty_output_folder_every_step_runs_and_the_stage_succeeds(tmp_path):
+    root = tmp_path / 'repo'
+    (root / 'results').mkdir(parents=True)
+    (root / er.MARKER).write_text('marker\n')
+    (root / 'results/pipeline_table.csv').write_text('made by the pipeline\n')
+    code, started, table = run_mock(root)
+    assert code == 0 and started == LABELS
     assert table.status.eq('ok').all() and len(table) == len(er.STEPS)
-    assert all((run_root / output(label)).exists() for label in LABELS)
+    assert not table.notes.str.contains('not declared').any()
 
 
-def test_a_failed_producer_skips_its_readers_and_stale_files_are_refused(run_root):
-    # Stale outputs of the earlier run, older than this run's inputs.
-    for label in ('simulate_lognormal_input_variability', 'npp_scaling_sensitivity'):
-        stale = run_root / output(label)
-        stale.write_text('stale\n')
-        os.utime(stale, (1e9, 1e9))
-    execute, ran = mock(run_root, fail={'simulate_lognormal_input_variability'},
-                        # age_moment_scaling_surface also reads a committed October table it never declared
-                        extra_reads={'age_moment_scaling_surface': ['figures/experimental/october.csv']})
-    code = er.run(er.STEPS, run_root, run_root.parent / 'logs', execute, lambda path: path.name == 'pipeline_table.csv')
-    table = summary(run_root)
+@pytest.mark.parametrize('producer', sorted(TRUE_WRITES))
+def test_a_failed_producer_stops_exactly_its_real_readers_before_they_start(run_root, producer):
+    """Stale copies of every made file are present; none may be read, and nothing else may be held back."""
+    readers = readers_of(producer)
+    code, started, table = run_mock(run_root, fail={producer})
     assert code == 1
-    assert table.loc['simulate_lognormal_input_variability', 'status'] == 'failed'
-    assert table.loc['calibrate_lognormal_input_variability', 'status'] == 'skipped'
-    assert 'simulate_lognormal_input_variability (failed)' in table.loc['calibrate_lognormal_input_variability', 'notes']
-    assert 'calibrate_lognormal_input_variability' not in ran  # the stale table was never read
-    assert table.loc['age_moment_scaling_surface', 'status'] == 'failed'
-    assert 'figures/experimental/october.csv' in table.loc['age_moment_scaling_surface', 'notes']
-    # Independent work ran on.
-    assert table.loc['fig4_new', 'status'] == 'ok' and table.loc['atmospheric_variants', 'status'] == 'ok'
-    assert table.status.value_counts().to_dict() == {'ok': len(er.STEPS) - 3, 'failed': 2, 'skipped': 1}
+    assert set(LABELS) - set(started) == readers, 'never started'
+    assert table.loc[producer, 'status'] == 'failed'
+    assert set(table.index[table.status.eq('skipped')]) == readers
+    assert set(table.index[table.status.eq('ok')]) == set(LABELS) - readers - {producer}
+
+
+# Round 2's cases, spelled out.
+@pytest.mark.parametrize('producer, never_started, still_run', [
+    # A stale layer table is never read: both readers of the bulk and layer tables wait for the layers.
+    ('frozen_layers', {'20261016_rothman_results', 'plot_mu_worldclim_correlations', 'plot_lognormal_parameters_climate',
+                       'predict_lognormal_worldclim', 'predict_lognormal_worldclim_random', *LAYERED},
+     {'plot_sigma_vs_powerlaw_ratio', 'fig_age_distributions_fnew_quintiles', *SITE_RATES}),
+    # The default alpha plot reads the two sweeps, not the full-match table.
+    ('powerlaw_full_match_range', {'plot_powerlaw_alpha_rmse_full_match'},
+     {'plot_powerlaw_alpha_rmse', 'plot_powerlaw_exact_scaling_optima'}),
+    # Only the inert scatter and the prediction tests read the inert fits.
+    ('bare_fallow_lognormal_inert_fits', {'bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_tests'},
+     {'bare_fallow_prediction_scatter', 'bare_fallow_fl_collapse', 'bare_fallow_lognormal_collapse',
+      'bare_fallow_age_turnover', 'bare_fallow_pool_plus_inert'}),
+    # Model selection reads the grassland inputs when imported.
+    ('bare_fallow_grassland_inputs', {'rothamsted_model_selection', 'rothamsted_model_selection_report',
+                                      'rothamsted_site_calibration', 'rothamsted_site_calibration_turnover10',
+                                      'rothamsted_calibration_diagnosis', 'bare_fallow_pool_plus_inert',
+                                      'bare_fallow_fl_collapse', 'bare_fallow_lognormal_collapse',
+                                      'bare_fallow_age_turnover', 'bare_fallow_prediction_scatter',
+                                      'bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_tests'},
+     {'bare_fallow_rate_fits', 'bare_fallow_log_time', 'bare_fallow_weighted_fits'}),
+    # Controls round 2 found right: the shuffle and the site calibration.
+    ('bulk_log_rate_shuffle', {'plot_lognormal_constraint_slopes', 'plot_lognormal_constraint_isolines'},
+     {'slow_tail_shape_experiment'}),
+    ('rothamsted_site_calibration', {'rothamsted_calibration_diagnosis'}, {'rothamsted_site_calibration_turnover10'}),
+])
+def test_round_two_s_cases(run_root, producer, never_started, still_run):
+    code, started, table = run_mock(run_root, fail={producer})
+    assert code == 1
+    assert never_started.isdisjoint(started) and still_run <= set(started)
+    assert all(table.loc[label, 'status'] == 'ok' for label in still_run)
+
+
+def test_a_producer_that_succeeds_without_its_file_holds_its_readers(run_root):
+    code, started, table = run_mock(run_root, silent={'frozen_layers'})
+    assert code == 1
+    assert table.loc['frozen_layers', 'status'] == 'ok'
+    assert '20261016_rothman_results' not in started
+    assert 'which frozen_layers did not write' in table.loc['20261016_rothman_results', 'notes']
+
+
+def test_an_undeclared_read_of_a_stale_file_fails_the_reader(run_root):
+    """The trace still backs the declarations: a read nobody declared, of a file older than the run, fails."""
+    execute, started = mock(run_root)
+    READS_EXTRA = {'fig4_new': 'figures/experimental/october.csv'}
+
+    def with_extra(step, env, log, workdir):
+        code = execute(step, env, log, workdir)
+        if step.label in READS_EXTRA:
+            with open(Path(env['EXPERIMENT_TRACE_DIR']) / 'extra.tsv', 'w') as trace:
+                trace.write(f"r\t{run_root / READS_EXTRA[step.label]}\n")
+        return code
+    assert er.run(er.STEPS, run_root, run_root.parent / 'logs', with_extra,
+                  lambda path: path.name == 'pipeline_table.csv') == 1
+    table = summary(run_root)
+    assert table.loc['fig4_new', 'status'] == 'failed' and 'october.csv' in table.loc['fig4_new', 'notes']
+    assert table.status.value_counts().to_dict() == {'ok': len(er.STEPS) - 1, 'failed': 1}
 
 
 def test_a_file_written_by_a_failed_step_is_refused_and_an_undeclared_reader_is_noted(run_root):
@@ -218,7 +384,7 @@ def test_a_file_written_by_a_failed_step_is_refused_and_an_undeclared_reader_is_
             path.write_text('half\n')
             trace.write_text(f'w\t{path}\n')
             return 1  # wrote, then failed
-        trace.write_text(f'r\t{path}\nw\t{run_root / output(step.label)}\n')
+        trace.write_text(f'r\t{path}\nw\t{run_root / own_output(step.label)}\n')
         return 0
     assert er.run(steps, run_root, run_root.parent / 'logs', execute, lambda path: False) == 1
     assert 'written by a, which failed' in summary(run_root).loc['b', 'notes']
@@ -296,3 +462,31 @@ def test_the_hook_records_reads_and_writes_under_results_and_figures(tmp_path):
     relative = [(kind, Path(path).relative_to(root).as_posix()) for kind, path in events]
     assert relative == [('r', 'results/in.csv'), ('w', 'results/out.csv'), ('w', 'results/tmp.csv'),
                         ('w', 'results/moved.csv'), ('r', 'results/out.csv')]
+
+
+# The closing inventory.
+
+def test_the_inventory_names_the_commit_the_times_and_what_was_not_remade(tmp_path):
+    root = tmp_path / 'repo'
+    for path in ('figures/experimental/old_figure.png', 'figures/experimental/new_figure.png',
+                 'figures/experimental/site_rate_distributions_0_three_models_loglog.png', er.MARKER):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text('x\n')
+    subprocess.run(['git', 'init', '-q', str(root)], check=True)
+    subprocess.run(['git', '-C', str(root), 'add', '.'], check=True)
+    subprocess.run(['git', '-C', str(root), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'c'], check=True)
+    for path in ('figures/experimental/old_figure.png', 'figures/experimental/site_rate_distributions_0_three_models_loglog.png'):
+        os.utime(root / path, (1e9, 1e9))  # October's
+    os.utime(root / er.MARKER, (1.5e9, 1.5e9))  # this run's inputs, older than what it made
+    logs = tmp_path / 'logs'
+    (logs / 'trace/a_step').mkdir(parents=True)
+    (logs / 'trace/a_step/1.tsv').write_text(f"w\t{root / 'figures/experimental/new_figure.png'}\n")
+    text = er.inventory(root, logs)
+    head = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    assert f'Commit: `{head}`' in text and (logs / 'inventory.md').read_text() == text
+    assert '| a_step | 1 |' in text
+    not_remade = text.split('## Tracked outputs not remade')[1].split('##')[0]
+    assert 'old_figure.png' in not_remade and 'new_figure.png' not in not_remade  # the control
+    assert '`figures/experimental/site_rate_distributions_0_three_models_loglog*`: 1 tracked, 0 remade' in text
+    assert 'unavailable, omitted' in text
+    assert '- [ ] `figures/experimental/rothamsted_calibration_diagnosis.png` (NOT made by this run)' in text

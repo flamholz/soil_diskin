@@ -1,24 +1,29 @@
 """Run Yinon's experiments on a pipeline run's outputs, one at a time (decision note 0002).
 
-STEPS is the schedule: each step is one command, with the steps whose outputs it reads
-(`after`). `run` executes them in order and, for each:
+STEPS is the schedule: each step is one command, with the files of other steps that the
+command, with its chosen arguments, reads (`reads`), and the files it makes that other
+steps read (`makes`). `run` executes the steps in order and, for each:
 
-- skips it, naming the reason, when a step it comes after did not succeed;
+- does not start it, naming the reason, when a file it reads was not made in this run: its
+  producer failed or was itself not started, or succeeded without writing that file (a file
+  left from an earlier run is never read in its place);
 - records every file its Python processes read and write under results/ and figures/
   (trace_hook/sitecustomize.py), and fails it when it read a file this run did not make:
   a file is current when an earlier step of this run wrote it (and succeeded), when a
   pipeline rule makes it and it is not older than the run's inputs (`marker`), or when
   it is one of the EXTERNAL inputs the run copied in and `check_inputs` checked; an
-  earlier step's file read without declaring that step in `after` is noted;
+  earlier step's file read without declaring it in `reads` is noted;
 - fails it when it exits nonzero or writes nothing.
 
 Independent steps run on after a failure. The run exits 1 when any step failed or was
 skipped, 0 when all succeeded. `check_inputs` refuses a cohort other than the agreed one
 (101 bulk records at 74 places, 754 layers, 101-row fits) and NPP tables other than the
-ones their records describe, before any step runs.
+ones their records describe, before any step runs. `inventory` writes the stage's closing
+checklist (inventory.md beside summary.tsv).
 
     python -m soil_diskin.experimental.experiment_run check-inputs [--after-pipeline]
     python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments [--only LABEL ...]
+    python -m soil_diskin.experimental.experiment_run inventory --logs ../logs/experiments
 """
 from __future__ import annotations
 
@@ -54,105 +59,129 @@ EXTERNAL = ('results/experimental/bare_fallow_site_inputs.csv', 'results/experim
 class Step:
     label: str
     command: tuple  # run as `uv run --no-sync *command` from the repository root
-    after: tuple = ()  # labels of the steps whose outputs this one reads
+    reads: tuple = ()  # files other steps make that this command, with these arguments, reads
+    makes: tuple = ()  # files this command makes that other steps read
 
 
-def py(label, module=None, *args, after=()):
+def py(label, module=None, *args, reads=(), makes=()):
     """A step that runs `python -m notebooks.experimental.<module> args` (module defaults to label)."""
-    return Step(label, ('python', '-m', f'notebooks.experimental.{module or label}', *map(str, args)), tuple(after))
+    return Step(label, ('python', '-m', f'notebooks.experimental.{module or label}', *map(str, args)),
+                tuple(reads), tuple(makes))
 
 
-KINETICS = ('plot_lognormal_kinetics', 'plot_powerlaw_kinetics')
-FROZEN, LAYERS = ('frozen_bulk',), ('frozen_layers',)
-SWEEPS = ('bulk_powerlaw_alpha_rmse', 'depth_powerlaw_alpha_rmse')
-FALLOW_FITS = ('bare_fallow_grassland_inputs', 'bare_fallow_rate_fits', 'bare_fallow_lognormal_inert_fits')
+# The files steps make for other steps, each read at the line named (notebooks/experimental/ unless said).
+FE, EX, CM = 'figures/experimental', 'results/experimental', 'results/03_calibrate_models'
+FROZEN_BULK = f'{CM}/03b_lognormal_predictions_calcurve_python.csv'  # soil_diskin/experimental/lognormal.py
+FROZEN_LAYERS = f'{CM}/depth_resolved/03b_lognormal_predictions_calcurve_python.csv'
+LN_KINETICS = tuple(f'{FE}/lognormal_kinetics_{c}.csv' for c in ('bulk', 'depth_resolved'))  # plot_lognormal_kinetics:83,93
+FL_KINETICS = tuple(f'{FE}/powerlaw_alpha1_kinetics_{c}.csv' for c in ('bulk', 'depth_resolved'))  # plot_powerlaw_kinetics:85,96
+NPP_RECORDS, NPP_METRICS = (f'{FE}/npp_scaling_sensitivity/{n}.csv' for n in ('records', 'metrics'))  # :139-142
+LAG_RECORDS, LAG_METRICS = (f'{FE}/vegetation_lag_sensitivity/{n}.csv' for n in ('records', 'metrics'))  # :180-183
+EXAMPLE_LAYERS = f'{FE}/depth_paired_permutation/example_layers.csv'  # depth_paired_permutation:143
+AR_SURFACE, AR_GRID = f'{FE}/ar_turnover_scaling/surface.csv', f'{FE}/ar_turnover_scaling/site_coverage_grid.csv'
+CLIMATE_FITS = tuple(f'{FE}/{k}_lognormal_parameters_climate.csv' for k in ('bulk', 'layered'))  # :144-148
+WORLDCLIM = tuple(f'results/worldclim_prediction/{n}' for n in ('site_data.csv', 'method.json', 'summary.csv'))
+SWEEP = f'{EX}/generalized_powerlaw_alpha_sweep'
+SWEEP_BULK, SWEEP_DEPTH, FULL_MATCH = f'{SWEEP}/bulk.csv', f'{SWEEP}/depth.csv', f'{SWEEP}/full_match.csv'
+SOFT = tuple(f'{EX}/soft_cutoff_alpha_sweep_interior/{n}.csv' for n in ('fits_and_predictions', 'metrics'))
+SHUFFLE = f'{EX}/bulk_log_rate_shuffle_completed'
+SHUFFLE_INPUTS, SHUFFLE_REFITS = f'{SHUFFLE}/original_inputs.csv', f'{SHUFFLE}/original_refits.csv'
+VARIABILITY = f'{EX}/lognormal_input_variability.csv'
+WEIBULL_03H = f'{EX}/03h_weibull_model_optimization_results.csv'
+GRASS, RATE_FITS, INERT_FITS = (f'{EX}/bare_fallow_{n}.csv' for n in ('grassland_inputs', 'rate_fits',
+                                                                        'lognormal_inert_fits'))
+SELECTION = tuple(f'{EX}/rothamsted_model_selection_{n}.csv' for n in ('fits', 'posteriors'))
+SITE_SUMMARY = f'{EX}/rothamsted_site_calibration_summary.csv'  # the default (no --turnover) run's
 
 STEPS = [
     # The frozen lognormal fitter (bulk, layers): most experiments read its tables.
-    Step('frozen_bulk', ('python', '-m', 'soil_diskin.experimental.lognormal', '--n-jobs', str(CORES))),
+    Step('frozen_bulk', ('python', '-m', 'soil_diskin.experimental.lognormal', '--n-jobs', str(CORES)),
+         makes=(FROZEN_BULK,)),
     Step('frozen_layers', ('python', '-m', 'soil_diskin.experimental.lognormal', '--sites',
                            'results/all_sites_14C_turnover_depth_resolved.csv', '--out-dir',
-                           'results/03_calibrate_models/depth_resolved', '--n-jobs', str(CORES))),
+                           'results/03_calibrate_models/depth_resolved', '--n-jobs', str(CORES)),
+         makes=(FROZEN_LAYERS,)),
     # Kinetics tables, then what reads them.
-    py('plot_lognormal_kinetics'),
-    py('plot_powerlaw_kinetics'),
-    py('npp_scaling_sensitivity', after=KINETICS),
-    py('plot_npp_scaling_sensitivity', after=['npp_scaling_sensitivity']),
-    py('age_moment_scaling_surface', after=['npp_scaling_sensitivity']),
-    py('depth_paired_permutation', after=['npp_scaling_sensitivity']),
-    py('vegetation_lag_sensitivity', after=KINETICS),
-    py('plot_vegetation_lag_sensitivity', after=['vegetation_lag_sensitivity']),
-    py('binned_kinetics_rmse', after=['npp_scaling_sensitivity']),
-    py('binned_curve_rmse', after=['depth_paired_permutation']),
-    py('depth_fnew_spearman', after=KINETICS),
-    py('ar_turnover_scaling', after=['npp_scaling_sensitivity']),
-    py('ar_turnover_scaling_positive', 'ar_turnover_scaling', '--positive-ages-only', after=['npp_scaling_sensitivity']),
-    py('ar_turnover_scaling_soil', 'ar_turnover_scaling', '--bomb-reference', 'soil', after=['npp_scaling_sensitivity']),
+    py('plot_lognormal_kinetics', makes=LN_KINETICS),
+    py('plot_powerlaw_kinetics', makes=FL_KINETICS),
+    py('npp_scaling_sensitivity', reads=LN_KINETICS + FL_KINETICS, makes=(NPP_RECORDS, NPP_METRICS)),  # :88-91
+    py('plot_npp_scaling_sensitivity', reads=(NPP_RECORDS, NPP_METRICS)),  # :134-135
+    py('age_moment_scaling_surface', reads=(NPP_RECORDS,)),  # :163, SOURCE from depth_paired_permutation
+    py('depth_paired_permutation', reads=(NPP_RECORDS,), makes=(EXAMPLE_LAYERS,)),  # :33,153
+    py('vegetation_lag_sensitivity', reads=LN_KINETICS + FL_KINETICS, makes=(LAG_RECORDS, LAG_METRICS)),  # :98-101
+    py('plot_vegetation_lag_sensitivity', reads=(LAG_RECORDS, LAG_METRICS)),  # :175-176
+    py('binned_kinetics_rmse', reads=(NPP_RECORDS,)),  # :127
+    py('binned_curve_rmse', reads=(EXAMPLE_LAYERS,)),  # :112
+    py('depth_fnew_spearman', reads=(LN_KINETICS[1], FL_KINETICS[1])),  # :24-26
+    py('ar_turnover_scaling', reads=(NPP_RECORDS,), makes=(AR_SURFACE,)),  # :226,238
+    # The variants write to their own subfolders (ar_turnover_scaling:217-220).
+    py('ar_turnover_scaling_positive', 'ar_turnover_scaling', '--positive-ages-only', reads=(NPP_RECORDS,)),
+    py('ar_turnover_scaling_soil', 'ar_turnover_scaling', '--bomb-reference', 'soil', reads=(NPP_RECORDS,)),
     py('ar_turnover_scaling_atmosphere', 'ar_turnover_scaling', '--bomb-reference', 'atmosphere',
-       after=['npp_scaling_sensitivity']),
-    py('ar_turnover_site_coverage', after=['npp_scaling_sensitivity', 'ar_turnover_scaling']),
-    py('plot_ar_turnover_site_cutoff', after=['ar_turnover_site_coverage']),
-    py('plot_powerlaw_exact_scaling', after=['plot_powerlaw_kinetics']),
+       reads=(NPP_RECORDS,)),
+    py('ar_turnover_site_coverage', reads=(NPP_RECORDS, AR_SURFACE), makes=(AR_GRID,)),  # :55,74,82
+    py('plot_ar_turnover_site_cutoff', reads=(AR_GRID,)),  # :18
+    py('plot_powerlaw_exact_scaling', reads=(FL_KINETICS[1],)),  # :22,82
     py('matched_century_perturbation'),
     py('depth_no_cutoff', None, O),
     # Figures from the bulk and layer fits.
-    py('20261016_rothman_results', after=FROZEN),
-    py('plot_sigma_vs_powerlaw_ratio', after=FROZEN),
-    py('plot_median_mode_illustration', after=FROZEN),
-    py('plot_lognormal_age_collapse', after=FROZEN),
-    py('plot_age_vs_radiocarbon_age', after=FROZEN),
-    py('plot_site_rate_distributions', None, '--site-row', 0, after=FROZEN),
+    py('20261016_rothman_results', reads=(FROZEN_BULK, FROZEN_LAYERS)),  # :64-66, both analyses
+    py('plot_sigma_vs_powerlaw_ratio', reads=(FROZEN_BULK,)),
+    py('plot_median_mode_illustration', reads=(FROZEN_BULK,)),
+    py('plot_lognormal_age_collapse', reads=(FROZEN_BULK,)),
+    py('plot_age_vs_radiocarbon_age', reads=(FROZEN_BULK,)),  # load_moments, plot_bulk_log_rate_moments:25
+    py('plot_site_rate_distributions', None, '--site-row', 0, reads=(FROZEN_BULK,)),
     py('plot_site_rate_distributions_log_density', 'plot_site_rate_distributions', '--site-row', 0, '--log-density',
-       after=FROZEN),
-    py('plot_site_rate_distributions_log_y', 'plot_site_rate_distributions', '--site-row', 0, '--log-y', after=FROZEN),
+       reads=(FROZEN_BULK,)),
+    py('plot_site_rate_distributions_log_y', 'plot_site_rate_distributions', '--site-row', 0, '--log-y',
+       reads=(FROZEN_BULK,)),
     py('plot_site_rate_distributions_log_density_log_y', 'plot_site_rate_distributions', '--site-row', 0,
-       '--log-density', '--log-y', after=FROZEN),
-    py('fig_age_distributions_fnew_quintiles', after=FROZEN),
-    py('plot_bulk_log_rate_moments', after=FROZEN),
-    py('plot_lognormal_parameters_climate', after=FROZEN + LAYERS),
-    py('plot_mu_worldclim_correlations', after=FROZEN),
-    py('plot_layered_lognormal_parameters', after=LAYERS),
-    py('plot_layered_lognormal_parameters_binned', 'plot_layered_lognormal_parameters', '--binned', after=LAYERS),
+       '--log-density', '--log-y', reads=(FROZEN_BULK,)),
+    py('fig_age_distributions_fnew_quintiles', reads=(FROZEN_BULK,)),
+    py('plot_bulk_log_rate_moments', reads=(FROZEN_BULK,)),
+    py('plot_lognormal_parameters_climate', reads=(FROZEN_BULK, FROZEN_LAYERS), makes=CLIMATE_FITS),  # :33-35
+    py('plot_mu_worldclim_correlations', reads=(FROZEN_BULK, FROZEN_LAYERS)),  # :45,61-66, bulk and layered
+    py('plot_layered_lognormal_parameters', reads=(FROZEN_LAYERS,)),
+    py('plot_layered_lognormal_parameters_binned', 'plot_layered_lognormal_parameters', '--binned',
+       reads=(FROZEN_LAYERS,)),
     py('plot_layered_lognormal_parameters_correlation', 'plot_layered_lognormal_parameters', '--correlation-only',
-       after=LAYERS),
+       reads=(FROZEN_LAYERS,)),
     py('plot_site_turnover_overlay'),
-    py('predict_lognormal_worldclim', after=['plot_lognormal_parameters_climate']),
-    py('predict_lognormal_worldclim_random', after=['predict_lognormal_worldclim']),
+    py('predict_lognormal_worldclim', reads=CLIMATE_FITS, makes=WORLDCLIM),  # :111
+    py('predict_lognormal_worldclim_random', reads=WORLDCLIM),  # :31,56,113 (PREVIOUS)
     py('rmse_by_land_use'),
     py('fig4_bulk_layers'),
     py('fig4_bulk_layers_no_soilgrids', 'fig4_bulk_layers', '--exclude-layered-soilgrids'),
     py('fig4_stock_ratio'),
     py('fig4_new'),
     py('plot_raw_fnew_ols'),
-    py('plot_rate_approximations', after=FROZEN),
+    py('plot_rate_approximations', reads=(FROZEN_BULK,)),
     py('fig_weibull_vs_others'),
     # The power-law exponent sweeps, in the order their tables feed each other.
-    py('bulk_powerlaw_alpha_rmse', None, '--workers', CORES),
-    py('depth_powerlaw_alpha_rmse'),
-    py('plot_powerlaw_exact_scaling_optima', after=SWEEPS),
-    py('powerlaw_full_match_range', after=SWEEPS),
-    py('plot_powerlaw_alpha_rmse', after=SWEEPS + ('powerlaw_full_match_range',)),
-    py('plot_powerlaw_alpha_rmse_full_match', 'plot_powerlaw_alpha_rmse', '--full-match',
-       after=SWEEPS + ('powerlaw_full_match_range',)),
-    py('soft_cutoff_alpha_sweep', None, O),
-    py('plot_soft_cutoff_scan_rates', after=('soft_cutoff_alpha_sweep',) + FROZEN),
+    py('bulk_powerlaw_alpha_rmse', None, '--workers', CORES, makes=(SWEEP_BULK,)),
+    py('depth_powerlaw_alpha_rmse', makes=(SWEEP_DEPTH,)),
+    py('plot_powerlaw_exact_scaling_optima', reads=(SWEEP_BULK, SWEEP_DEPTH)),  # :123-124
+    py('powerlaw_full_match_range', reads=(SWEEP_BULK, SWEEP_DEPTH), makes=(FULL_MATCH,)),  # :38-39,92
+    py('plot_powerlaw_alpha_rmse', reads=(SWEEP_BULK, SWEEP_DEPTH)),  # :46, the default reads the sweeps only
+    py('plot_powerlaw_alpha_rmse_full_match', 'plot_powerlaw_alpha_rmse', '--full-match', reads=(FULL_MATCH,)),  # :28
+    py('soft_cutoff_alpha_sweep', None, O, makes=SOFT),
+    py('plot_soft_cutoff_scan_rates', reads=SOFT + (FROZEN_BULK,)),  # :35-40
     py('soft_cutoff_powerlaw', None, O),
     # The log-rate shuffle and the constraint plots that read its fits.
-    py('bulk_log_rate_shuffle', None, '--output-dir', 'results/experimental/bulk_log_rate_shuffle_completed',
-       '--n-jobs', CORES, O, after=FROZEN),
-    py('plot_lognormal_constraint_slopes', after=['bulk_log_rate_shuffle']),
-    py('plot_lognormal_constraint_isolines', after=['bulk_log_rate_shuffle']),
+    py('bulk_log_rate_shuffle', None, '--output-dir', SHUFFLE, '--n-jobs', CORES, O,
+       reads=(FROZEN_BULK,), makes=(SHUFFLE_INPUTS, SHUFFLE_REFITS)),  # :263, :197,299
+    py('plot_lognormal_constraint_slopes', reads=(SHUFFLE_INPUTS,)),  # :37,49
+    py('plot_lognormal_constraint_isolines', reads=(SHUFFLE_REFITS,)),  # :21,45
     # Lognormal experiments that fit or simulate.
-    py('slow_tail_shape_experiment', None, O, after=FROZEN),
-    py('slow_tail_removal_experiment', None, O, after=FROZEN),
-    py('slow_tail_identifiability_experiment', None, O, after=FROZEN),
+    py('slow_tail_shape_experiment', None, O, reads=(FROZEN_BULK,)),
+    py('slow_tail_removal_experiment', None, O, reads=(FROZEN_BULK,)),
+    py('slow_tail_identifiability_experiment', None, O, reads=(FROZEN_BULK,)),
     py('lognormal_randomization_experiment', None, O),
     py('lognormal_recovery_experiment'),
     py('lognormal_recovery_experiment_direct', None, O),
     py('lognormal_recovery_experiment_multiroot'),
-    py('simulate_lognormal_input_variability'),
-    py('calibrate_lognormal_input_variability', None, '--n-jobs', CORES, O,
-       after=['simulate_lognormal_input_variability']),
+    py('simulate_lognormal_input_variability', makes=(VARIABILITY,)),
+    py('calibrate_lognormal_input_variability', None, '--n-jobs', CORES, O, reads=(VARIABILITY,)),  # :46,184
     py('calibrate_lognormal_israd', None, '--n-jobs', CORES, O),
     py('generalized_lognormal_scan', None, O),
     py('fig4a_lognormal_fm_sensitivity'),
@@ -161,30 +190,33 @@ STEPS = [
     # same age grid, so only it runs.
     py('03b_lognormal_calibration'),
     # Weibull and generalized power law (03h writes its own files; the pipeline owns weibull_*).
-    py('03h_calibrate_weibull_model'),
-    py('04c_collect_weibull_predictions', after=['03h_calibrate_weibull_model']),
+    py('03h_calibrate_weibull_model', makes=(WEIBULL_03H,)),
+    py('04c_collect_weibull_predictions', reads=(WEIBULL_03H,)),  # :56
     py('03f_calibrate_generalized_powerlaw_model_shared_alpha'),
     py('03e_calibrate_generalized_powerlaw_model_fixed_tmin'),
-    # Bare fallow (the site products were copied from October's run).
-    py('bare_fallow_grassland_inputs'),
-    py('bare_fallow_rate_fits'),
+    # Bare fallow (the site products and inputs were copied from October's run).
+    py('bare_fallow_grassland_inputs', makes=(GRASS,)),
+    py('bare_fallow_rate_fits', makes=(RATE_FITS,)),
     py('bare_fallow_weighted_fits'),
-    py('bare_fallow_lognormal_inert_fits'),
-    py('bare_fallow_pool_plus_inert', after=['bare_fallow_grassland_inputs', 'bare_fallow_rate_fits']),
-    py('bare_fallow_fl_collapse', after=FALLOW_FITS),
-    py('bare_fallow_lognormal_collapse', after=FALLOW_FITS),
-    py('bare_fallow_age_turnover', after=FALLOW_FITS),
+    py('bare_fallow_lognormal_inert_fits', makes=(INERT_FITS,)),
+    py('bare_fallow_pool_plus_inert', reads=(GRASS,)),  # :132
+    # sources_of_t_and_fm (bare_fallow_fl_collapse:97-100) reads the rate fits and, through
+    # estimates (bare_fallow_prediction_tests:46-51), the grassland inputs.
+    py('bare_fallow_fl_collapse', reads=(RATE_FITS, GRASS)),
+    py('bare_fallow_lognormal_collapse', reads=(RATE_FITS, GRASS)),
+    py('bare_fallow_age_turnover', reads=(RATE_FITS, GRASS)),  # :107-108
     py('bare_fallow_log_time'),
-    py('bare_fallow_prediction_scatter', after=FALLOW_FITS),
-    py('bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_scatter', '--inert', after=FALLOW_FITS),
-    py('bare_fallow_prediction_tests', after=FALLOW_FITS),
-    # Rothamsted (model selection takes about 15 minutes).
-    py('rothamsted_model_selection'),
-    py('rothamsted_model_selection_report', after=['rothamsted_model_selection']),
-    py('rothamsted_site_calibration', after=['bare_fallow_grassland_inputs']),
-    py('rothamsted_site_calibration_turnover10', 'rothamsted_site_calibration', '--turnover', 10,
-       after=['bare_fallow_grassland_inputs']),
-    py('rothamsted_calibration_diagnosis', after=['rothamsted_site_calibration', 'bare_fallow_rate_fits']),
+    py('bare_fallow_prediction_scatter', reads=(RATE_FITS, GRASS)),  # :141,159
+    py('bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_scatter', '--inert',
+       reads=(RATE_FITS, INERT_FITS, GRASS)),  # :142-144
+    py('bare_fallow_prediction_tests', reads=(GRASS, RATE_FITS, INERT_FITS)),  # :50,94-95
+    # Rothamsted (model selection takes about 15 minutes). Model selection reads the grassland
+    # inputs when imported (rothamsted_model_selection:84, site_observations), and so does its report.
+    py('rothamsted_model_selection', reads=(GRASS,), makes=SELECTION),
+    py('rothamsted_model_selection_report', reads=(GRASS,) + SELECTION),  # :132-133
+    py('rothamsted_site_calibration', reads=(GRASS,), makes=(SITE_SUMMARY,)),  # :76,167
+    py('rothamsted_site_calibration_turnover10', 'rothamsted_site_calibration', '--turnover', 10, reads=(GRASS,)),
+    py('rothamsted_calibration_diagnosis', reads=(RATE_FITS, SITE_SUMMARY)),  # :45-46
     # Atmospheric variants, through their own Snakefile.
     Step('atmospheric_variants', ('snakemake', '-s', 'notebooks/experimental/Snakefile.atmospheric',
                                   '--cores', str(CORES))),
@@ -225,16 +257,15 @@ def is_pipeline_output(path):
     return producer(path) is not None
 
 
-def closure(label, steps):
-    """The steps `label` comes after, directly or through others."""
-    after = {s.label: s.after for s in steps}
-    seen, todo = set(), list(after[label])
-    while todo:
-        name = todo.pop()
-        if name not in seen:
-            seen.add(name)
-            todo += after.get(name, ())
-    return seen
+def producers(steps):
+    """{path: label} of the step that makes each file a later step reads."""
+    made = {}
+    for step in steps:
+        for path in step.makes:
+            if path in made:
+                raise ValueError(f'{path} is made by both {made[path]} and {step.label}')
+            made[path] = step.label
+    return made
 
 
 def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_pipeline_output, external=EXTERNAL):
@@ -242,15 +273,25 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
     root, logs = Path(root), Path(logs or root.parent / 'logs/experiments')
     logs.mkdir(parents=True, exist_ok=True)
     marker = (root / MARKER).stat().st_mtime
-    writers, status = {}, {}
+    made = producers(steps)
+    writers, wrote, status = {}, {}, {}
     summary = logs / 'summary.tsv'
     summary.write_text('label\tstatus\texit\tseconds\tnotes\n')
     for step in steps:
         start, code, notes = time.time(), '', []
-        waiting = [name for name in step.after if name in status and status[name] != 'ok']
-        if waiting:
+        # Every file the command reads from another step must have been written in this run.
+        missing = []
+        for path in step.reads:
+            maker = made.get(path)
+            if maker is None or maker not in status:
+                missing.append(f'{path} (no earlier step of this run makes it)')
+            elif status[maker] != 'ok':
+                missing.append(f'{path} from {maker} ({status[maker]})')
+            elif root / path not in wrote[maker]:
+                missing.append(f'{path}, which {maker} did not write')
+        if missing:
             status[step.label] = 'skipped'
-            notes.append('needs ' + ', '.join(f'{name} ({status[name]})' for name in waiting))
+            notes.append('not started: needs ' + ', '.join(missing))
         else:
             trace = logs / 'trace' / step.label
             trace.mkdir(parents=True, exist_ok=True)
@@ -258,7 +299,7 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
                 old.unlink()
             code = execute(step, environment(trace, root), logs / f'{step.label}.log', root)
             problems, own = [], set()
-            before = closure(step.label, steps)
+            declared = {root / path for path in step.reads}
             for events in read_trace(trace):
                 for kind, path in events:
                     path = Path(path)
@@ -272,8 +313,8 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
                         writer = writers[path]
                         if status[writer] != 'ok':
                             problems.append(f'read {relative}, written by {writer}, which failed')
-                        elif writer != step.label and writer not in before:
-                            notes.append(f'reads {relative} from {writer}, not declared in after')
+                        elif path not in declared:
+                            notes.append(f'reads {relative} from {writer}, not declared in reads')
                     elif relative.startswith(external):
                         pass
                     elif not (path.exists() and path.stat().st_mtime >= marker and pipeline_output(path)):
@@ -284,6 +325,7 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
                 problems.append('wrote nothing under results/ or figures/')
             status[step.label] = 'failed' if problems else 'ok'
             notes = problems + sorted(set(notes))
+            wrote[step.label] = own
             for path in own:
                 writers[path] = step.label
         line = f'{step.label}\t{status[step.label]}\t{code}\t{time.time() - start:.0f}\t{"; ".join(notes)}'
@@ -294,6 +336,65 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
     print(f"SUMMARY: {counts['ok']} ok, {counts['failed']} failed, {counts['skipped']} skipped; see {summary}",
           flush=True)
     return 0 if counts['ok'] == len(steps) else 1
+
+
+# The inventory's named items (decision note 0002, round 2's follow-ups).
+NAMED_VARIANTS = {
+    'figures/experimental/site_rate_distributions_0_three_models_loglog':
+        'tracked, but none of the four scheduled plot_site_rate_distributions variants writes it',
+    'figures/experimental/powerlaw_radiocarbon_log_age': 'tracked (decision 0001); no scheduled producer',
+    'figures/experimental/site_soft_cutoff_alpha_scan_rates_0': 'plot_soft_cutoff_scan_rates writes only the _kge stem; '
+                                             'the unsuffixed and RMSE variants stay October\'s',
+}
+UNAVAILABLE = {'fig3_rate_models (PNG, SVG) and its table fig3_rate_models_calcs.csv':
+               'no October output exists and main has no producer of its predictions: unavailable, omitted'}
+LOOK_AT = [
+    ('figures/experimental/lognormal_recovery_experiment_multiroot_musigma_corr.png',
+     'with the full draws: a correlation bin above five, and a nonempty legend '
+     '(lognormal_recovery_experiment_multiroot.py:160-163,200-205)'),
+    ('figures/experimental/rothamsted_calibration_diagnosis.png',
+     'with the full grid: the dashed curve clear of the third legend line (rothamsted_calibration_diagnosis.py:89-98)'),
+]
+
+
+def inventory(root=ROOT, logs=None):
+    """The stage's closing checklist, as Markdown: the deployed commit, what each step wrote and when,
+    the tracked outputs this run did not remake, and the figures to look at by eye."""
+    root, logs = Path(root), Path(logs or root.parent / 'logs/experiments')
+    marker = (root / MARKER).stat().st_mtime
+    git = lambda *args: subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True,
+                                       check=True).stdout
+    stamp = lambda t: time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t))
+    lines = ['# Experiment stage inventory', '', f'Commit: `{git("rev-parse", "HEAD").strip()}`. '
+             f'Inputs dated {stamp(marker)} ({MARKER}).', '', '## Written by each step', '',
+             '| Step | Files | Earliest | Latest | Older than the inputs |', '|---|---|---|---|---|']
+    written = set()
+    for folder in sorted((logs / 'trace').glob('*')):
+        paths = {Path(path) for events in read_trace(folder) for kind, path in events if kind == 'w'}
+        paths = {path for path in paths if path.exists()}
+        written |= paths
+        if paths:
+            times = [path.stat().st_mtime for path in paths]
+            old = sum(t < marker for t in times)
+            lines.append(f'| {folder.name} | {len(paths)} | {stamp(min(times))} | {stamp(max(times))} | {old or ""} |')
+    tracked = [line for line in git('ls-files', '--', 'figures/experimental', 'results/experimental').splitlines()]
+    stale = sorted(path for path in tracked if (root / path).exists() and (root / path).stat().st_mtime < marker)
+    lines += ['', f'## Tracked outputs not remade by this run ({len(stale)}): still October\'s', '']
+    lines += [f'- {path}' for path in stale] or ['- none']
+    lines += ['', '## Named variants', '']
+    for stem, why in NAMED_VARIANTS.items():
+        matches = sorted(path for path in tracked if path.startswith(stem))
+        remade = [path for path in matches if (root / path).exists() and (root / path).stat().st_mtime >= marker]
+        lines.append(f'- `{stem}*`: {len(matches)} tracked, {len(remade)} remade by this run; {why}')
+    lines += [f'- {name}: {why}' for name, why in UNAVAILABLE.items()]
+    lines += ['', '## To look at, with the full data', '']
+    for path, what in LOOK_AT:
+        state = ('made by this run' if (root / path).exists() and (root / path).stat().st_mtime >= marker
+                 else 'NOT made by this run')
+        lines.append(f'- [ ] `{path}` ({state}): {what}')
+    text = '\n'.join(lines) + '\n'
+    (logs / 'inventory.md').write_text(text)
+    return text
 
 
 def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
@@ -352,11 +453,14 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('action', choices=['check-inputs', 'run', 'list'])
+    parser.add_argument('action', choices=['check-inputs', 'run', 'list', 'inventory'])
     parser.add_argument('--after-pipeline', action='store_true', help='also check the turnover and fit tables')
     parser.add_argument('--logs', type=Path)
     parser.add_argument('--only', nargs='+', help='run only these steps (a code-path check)')
     args = parser.parse_args()
+    if args.action == 'inventory':
+        print(inventory(ROOT, args.logs))
+        return 0
     if args.action == 'list':
         for step in STEPS:
             print(step.label, ' '.join(step.command), sep='\t')
