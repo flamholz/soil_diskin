@@ -23,10 +23,10 @@ Each draw gives the turnover time (model T) and the steady-state fraction modern
 data/14C_atm_annot.csv (lognormal: LognormalQuadrature, which agrees with describe()'s
 calc_radiocarbon_ratio_ss; power law: PowerLawAtmosphere.exact, as describe() does). The
 radiocarbon age is the conventional (Libby) age, -8033 ln(fm); fm above 1 gives a negative age.
-Each model's shaded area is the region holding 95% of its draws, in the plotted coordinates
-(log10 turnover, radiocarbon age): a Gaussian kernel density estimate of the draws (scipy's
-gaussian_kde, Scott's bandwidth) cut at the density that 95% of the draws exceed. Unlike a normal
-ellipse it follows a skewed cloud, such as a dense core with a long tail.
+Each model's shaded area is the 95% normal ellipse of its draws in the plotted coordinates
+(log10 turnover, radiocarbon age): centred on the draws' mean, shaped by their variances and
+covariance, scaled by the chi-square(2) 95% quantile. The share of draws inside it (printed per site
+and model) shows how well a Gaussian describes each cloud.
 """
 
 import argparse
@@ -38,7 +38,7 @@ from matplotlib import ticker
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from scipy.stats import gaussian_kde
+from scipy.stats import chi2
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -55,7 +55,7 @@ FIGURE = ROOT / 'figures/experimental/bare_fallow_grassland'
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
 DRAWS, ZOOM_LOG_DENSITY, ROUNDS = 2000, 9., 3
 LIBBY_MEAN_LIFE = 8033.  # years; defines the conventional radiocarbon age
-LEVEL = .95  # share of the draws inside each model's shaded region
+LEVEL = .95  # probability content of each model's ellipse
 # mu = (mu - sigma^2) + sigma^2 reaches 2 + 25 at the lognormal search bounds.
 QUADRATURE = dict(mu_bounds=(-16., 27.), sigma_bounds=(.05, 5.))
 
@@ -116,15 +116,19 @@ def radiocarbon_age(fm):
     return -LIBBY_MEAN_LIFE * np.log(fm)
 
 
-def density_region(x, y, level=LEVEL, points=200):
-    """Grid, kernel density of the points on it, and the density that `level` of the points exceed."""
-    kde = gaussian_kde(np.vstack([x, y]))
-    threshold = np.quantile(kde(np.vstack([x, y])), 1 - level)
-    pad = [.15 * np.ptp(v) for v in (x, y)]
-    grid = np.meshgrid(np.linspace(x.min() - pad[0], x.max() + pad[0], points),
-                       np.linspace(y.min() - pad[1], y.max() + pad[1], points))
-    density = kde(np.vstack([g.ravel() for g in grid])).reshape(grid[0].shape)
-    return grid, density, threshold
+def ellipse(x, y, level=LEVEL, points=200):
+    """Outline of the normal ellipse holding `level` of a 2-D Gaussian with the points' mean and covariance."""
+    values, vectors = np.linalg.eigh(np.cov(x, y))
+    angle = np.linspace(0, 2 * np.pi, points)
+    circle = np.sqrt(chi2.ppf(level, 2) * values)[:, None] * np.stack([np.cos(angle), np.sin(angle)])
+    return (vectors @ circle).T + [x.mean(), y.mean()]
+
+
+def share_inside(x, y, level=LEVEL):
+    """Share of the points inside their own normal ellipse of content `level`."""
+    centred = np.column_stack([x - x.mean(), y - y.mean()])
+    distance = np.einsum('ij,jk,ik->i', centred, np.linalg.inv(np.cov(x, y)), centred)
+    return np.mean(distance <= chi2.ppf(level, 2))
 
 
 def site_radiocarbon(site_name):
@@ -150,7 +154,7 @@ def plot(all_series, draws, fits, bands):
     fig, axes = plt.subplots(2, len(all_series), figsize=(3.4 * len(all_series), 7.6),
                              layout='constrained', squeeze=False)
     for (top, bottom), series in zip(axes.T, all_series):
-        extent = []  # the shaded regions' corners and the measured ages, to set the limits
+        extent = []  # the ellipses' and draws' corners and the measured ages, to set the limits
         name, first = series['name'], series['stocks'][0]
         start = int(starts[series['site_name']])
         top.set_title(f"{name}, {start}–{start + int(series['years'][-1])}\n{series['description']}",
@@ -168,16 +172,16 @@ def plot(all_series, draws, fits, bands):
 
             site = draws[(draws['name'] == name) & (draws['model'] == model_name)]
             x, y = np.log10(site['turnover_years'].to_numpy()), radiocarbon_age(site['fm'].to_numpy())
-            (grid_x, grid_y), density, threshold = density_region(x, y)
-            inside = density >= threshold
-            extent += [(grid_x[inside].min(), grid_y[inside].min()), (grid_x[inside].max(), grid_y[inside].max())]
+            outline = ellipse(x, y)  # in (log10 T, age), drawn on the log T axis
+            # Limits hold the ellipse and 99% of the draws, so the draws it misses stay in view.
+            extent += [outline.min(axis=0), outline.max(axis=0),
+                       *np.quantile(np.column_stack([x, y]), [.005, .995], axis=0)]
             bottom.scatter(10**x, y, s=2, color=style['color'], alpha=.12, linewidth=0, rasterized=True)
-            # The region is found in (log10 T, age) and drawn on the log T axis.
-            bottom.contourf(10**grid_x, grid_y, density, levels=[threshold, np.inf], colors=[style['color']],
-                            alpha=.3)
-            bottom.contour(10**grid_x, grid_y, density, levels=[threshold], colors=[style['color']],
-                           linewidths=1.2, linestyles=style['linestyle'])
-            bottom.fill([], [], color=style['color'], alpha=.3, label=f"{style['label']}: {LEVEL:.0%} of draws")
+            bottom.fill(10**outline[:, 0], outline[:, 1], color=style['color'], alpha=.3, linewidth=0,
+                        label=f"{style['label']}: {LEVEL:.0%} ellipse")
+            bottom.plot(10**outline[:, 0], outline[:, 1], color=style['color'], linewidth=1.2,
+                        linestyle=style['linestyle'])
+            print(f"{name} {model_name}: {share_inside(x, y):.1%} of draws inside the {LEVEL:.0%} ellipse")
             best = fits.loc[(model_name, name)]
             bottom.plot(best['turnover_years'], radiocarbon_age(best['fm']), style['marker'],
                         color=style['color'], markersize=8, markeredgecolor='white',
@@ -209,7 +213,7 @@ def plot(all_series, draws, fits, bands):
                frameon=False)
     fig.suptitle('Lognormal and power-law fits to the grassland-prior bare fallows\n'
                  'Top: best fits with 95% bands.  Bottom: turnover against radiocarbon age, '
-                 f'the region holding {LEVEL:.0%} of {DRAWS} posterior draws per fit',
+                 f'the {LEVEL:.0%} ellipse of {DRAWS} posterior draws per fit (mean and covariance)',
                  fontsize=11, color=INK)
     save(fig, FIGURE)
 
