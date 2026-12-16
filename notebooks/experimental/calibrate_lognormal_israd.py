@@ -14,9 +14,14 @@ Steps:
      with stocks above --max-stock are dropped with a warning; e.g. Finstad_2020
      reports lyr_soc ~100x what its C % implies, likely Mg C/ha.
   3. Warn about profiles within --overlap-km of a Balesdent et al. 2018 site.
-  4. Fetch NPP from MODIS MOD17A3HGF via Earth Engine at 10 km (soil_diskin.npp, as
-     script 02a does), plus the SD across annual images, used as its uncertainty.
-     Results are cached.
+  4. Read NPP (MODIS MOD17A3HGF, soil_diskin.npp's query, as script 02a does, plus the
+     SD across annual images, used as its uncertainty) from the cache israd_npp.csv.
+     The run never queries Earth Engine: it refuses a missing cache, one whose table
+     does not match its recorded checksum, and one that lacks any location of the
+     cohort, naming the command that makes it. `--fetch-npp` makes the cache: it
+     builds the same cohort, queries Earth Engine with the saved login, and writes
+     the table and israd_npp.json (its checksum and the query's settings). Run it
+     where the login is (Yinon's Mac), then copy both files with the table.
   5. Turnover = stock / NPP; turnover_q05/q95 use NPP +/- 1.645 SD.
   6. Fit mu, sigma with soil_diskin.calibration.fit_observation and
      lognormal_spec(), as script 03b does, with the atmosphere referenced to
@@ -30,17 +35,21 @@ is reported. The atmospheric record ends in 2013, so later profiles are dropped.
 As elsewhere in the pipeline, one atmospheric curve is used for both hemispheres.
 
 Outputs (tables in results/experimental/, the figure in figures/experimental/):
-    israd_npp.csv: cached NPP mean and SD per location (g C/m²/yr).
+    israd_npp.csv, israd_npp.json: cached NPP mean and SD per location (g C/m²/yr), and its
+        checksum and query settings (made by --fetch-npp).
     israd_lognormal_calibration.csv: pseudo-bulk profiles with NPP, turnover and fits.
     israd_lognormal_calibration.png: calibrated sigma vs. mu.
 
 Usage:
+    python notebooks/experimental/calibrate_lognormal_israd.py --fetch-npp   # where the login is
     python notebooks/experimental/calibrate_lognormal_israd.py \
         [--overlap-km 5] [--max-stock 150] [--n-jobs -1]
 """
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
+import json
 from pathlib import Path
 import sys
 
@@ -58,8 +67,8 @@ sys.path.insert(0, str(ROOT))  # Support direct execution.
 
 from soil_diskin.calibration import fit_observation, lognormal_spec
 from soil_diskin.israd import DEPTH, load_layers, pseudo_bulk
-from soil_diskin.npp import fetch_modis_npp, initialize
 from soil_diskin.radiocarbon_utils import load_atm14c
+from soil_diskin.utils import file_digest
 from notebooks.experimental.figure_paths import add_figure_arguments, claim_figure_files, figure_dir_for
 
 ISRAD = ROOT/'data/ISRaD/ISRaD_data_flat_layer_v 2.9.9.2025-08-14.csv'
@@ -91,24 +100,52 @@ def warn_balesdent_overlap(profiles, max_km, path=BALESDENT):
     return near
 
 
-def fetch_npp(locations):
-    """MODIS NPP mean and SD across annual images at 10 km, in g C/m²/yr, fill values masked."""
-    initialize()
-    return fetch_modis_npp(locations, sd=True)
+FETCH = 'uv run --no-sync python -m notebooks.experimental.calibrate_lognormal_israd --fetch-npp'
+COORDINATES = ['latitude', 'longitude']
+
+
+def cohort_locations(profiles):
+    return profiles[COORDINATES].drop_duplicates().reset_index(drop=True)
+
+
+def fetch_npp_cache(profiles, cache):
+    """Query Earth Engine for the cohort's NPP and write the cache and its record (needs the login)."""
+    from soil_diskin import npp as modis
+    modis.initialize()
+    locations = cohort_locations(profiles)
+    table = modis.fetch_modis_npp(locations, sd=True)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(cache, index=False)
+    record = {'product': modis.PRODUCT, 'band': modis.BAND, 'years': list(modis.YEARS) if modis.YEARS else 'all',
+              'radius_m': modis.RADIUS_M, 'sd': True, 'retrieved_utc': datetime.now(timezone.utc).isoformat(),
+              'israd_layers': {'path': ISRAD.name, 'sha256': file_digest(ISRAD)},
+              'n_locations': len(table), 'n_missing_npp': int(table.NPP.isna().sum()),
+              'table_sha256': file_digest(cache)}
+    cache.with_suffix('.json').write_text(json.dumps(record, indent=2) + '\n')
+    print(f'Saved NPP for {len(table)} locations ({record["n_missing_npp"]} without NPP) to {cache}')
 
 
 def site_npp(profiles, cache):
-    """NPP for each profile location, fetched once and cached by location."""
-    locations = profiles[['latitude', 'longitude']].drop_duplicates().reset_index(drop=True)
-    if cache.exists():
-        npp = read_output(cache)
-        if len(locations.merge(npp, on=['latitude', 'longitude'])) == len(locations):
-            print(f'Using cached NPP from {cache}')
-            return profiles.merge(npp, on=['latitude', 'longitude'], how='left')
-    npp = fetch_npp(locations)
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    npp.to_csv(cache, index=False)
-    return profiles.merge(npp, on=['latitude', 'longitude'], how='left')
+    """NPP for each profile location, read from the cache only; never queries Earth Engine.
+
+    Refuses a missing cache, a table that is not the one its record describes, and a cache
+    without every location of the cohort, naming the command that makes it.
+    """
+    record = cache.with_suffix('.json')
+    if not cache.exists() or not record.exists():
+        raise FileNotFoundError(f'{cache} or its record {record.name} is missing; make both where the '
+                                f'Earth Engine login is, with\n    {FETCH}\nand copy them here.')
+    expected = json.loads(record.read_text())['table_sha256']
+    if file_digest(cache) != expected:
+        raise ValueError(f'{cache} is not the table {record.name} records (sha256 {expected}); copy both again')
+    npp = read_output(cache, float_precision='round_trip')
+    locations = cohort_locations(profiles)
+    missing = locations.merge(npp[COORDINATES], how='left', indicator=True).query("_merge == 'left_only'")
+    if len(missing):
+        raise ValueError(f'{cache} lacks {len(missing)} of the cohort\'s {len(locations)} locations; '
+                         f'remake it with\n    {FETCH}')
+    print(f'Using cached NPP from {cache} ({len(locations)} locations)')
+    return profiles.merge(npp, on=COORDINATES, how='left', validate='many_to_one')
 
 
 def atmosphere_for_year(year, path=ATM):
@@ -212,10 +249,8 @@ def plot(result, reference):
     return fig
 
 
-def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR, overwrite_figures=False):
-    output_dir = Path(output_dir)
-    figures = figure_dir_for(output_dir)  # figures/experimental/ itself for the default output_dir
-    png, = claim_figure_files([figures/'israd_lognormal_calibration.png'], overwrite_figures)
+def cohort(max_stock=150.):
+    """Pseudo-bulk profile-years of the experiment: stocks up to max_stock, within the atmospheric record."""
     profiles = pseudo_bulk(load_layers(ISRAD)).rename(columns={'stock_kg_m2': 'stock'})
     implausible = profiles.stock > max_stock
     for entry, n in profiles[implausible].entry_name.value_counts().items():
@@ -224,13 +259,23 @@ def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR, overwrite
               'check lyr_soc units')
     profiles = profiles[~implausible]
     print(f'{len(profiles)} profile-years completely covered over 0-{DEPTH:g} cm, '
-          f'{len(profiles[["latitude", "longitude"]].drop_duplicates())} locations')
-    warn_balesdent_overlap(profiles, overlap_km)
-
+          f'{len(cohort_locations(profiles))} locations')
     last_year = read_output(ATM).year.max()
     late = profiles.lyr_obs_date_y > last_year
     print(f'Dropping {late.sum()} profile-years sampled after {last_year}, the end of the atmospheric record')
-    profiles = site_npp(profiles[~late].reset_index(drop=True), output_dir/'israd_npp.csv')
+    return profiles[~late].reset_index(drop=True)
+
+
+def main(overlap_km=5., max_stock=150., n_jobs=-1, output_dir=OUT_DIR, overwrite_figures=False, fetch_npp=False):
+    output_dir = Path(output_dir)
+    if fetch_npp:
+        fetch_npp_cache(cohort(max_stock), output_dir/'israd_npp.csv')
+        return
+    figures = figure_dir_for(output_dir)  # figures/experimental/ itself for the default output_dir
+    png, = claim_figure_files([figures/'israd_lognormal_calibration.png'], overwrite_figures)
+    profiles = cohort(max_stock)
+    warn_balesdent_overlap(profiles, overlap_km)
+    profiles = site_npp(profiles, output_dir/'israd_npp.csv')
 
     npp = profiles.NPP/1000  # g C/m²/yr -> kg C/m²/yr
     profiles['turnover'] = profiles.stock/npp
@@ -260,5 +305,7 @@ if __name__ == '__main__':
                         help='drop profiles whose 0-100 cm stock exceeds this (kg C/m²)')
     parser.add_argument('--n-jobs', type=int, default=-1, help='parallel jobs for joblib (-1 uses all cores)')
     parser.add_argument('--output-dir', type=Path, default=OUT_DIR)
+    parser.add_argument('--fetch-npp', action='store_true',
+                        help='only query Earth Engine for the cohort\'s NPP and write the cache (needs the login)')
     add_figure_arguments(parser, figure_dir=False)
     main(**vars(parser.parse_args()))

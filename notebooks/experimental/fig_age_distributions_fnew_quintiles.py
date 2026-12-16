@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import OK_STATUSES, read_output
 import xarray as xr
 from numpy.polynomial.hermite import hermgauss
 from scipy.integrate import cumulative_trapezoid
@@ -35,6 +35,9 @@ from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin
 REPO = Path(__file__).resolve().parents[2]
 QUANTILES = np.arange(0.1, 1.0, 0.2)
 NORMALIZED_AGES = np.logspace(-7, 6, 700)
+# The frozen lognormal fitter's bulk fits (python -m soil_diskin.experimental.lognormal), one row
+# per row of the turnover table and so of the processed table; `pred` is the fitted mean age.
+LOGNORMAL = REPO / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv"
 OUTPUT = REPO / "figures/experimental/age_distributions_fnew_quintiles.png"
 OUTPUT_LINEAR = REPO / "figures/experimental/age_distributions_fnew_quintiles_linear_y.png"
 OUTPUT_CDF = REPO / "figures/experimental/age_distributions_fnew_quintiles_cdf.png"
@@ -53,6 +56,17 @@ def representative_sites(site_data: pd.DataFrame) -> pd.DataFrame:
     sites["quantile"] = QUANTILES
     sites["target_fnew"] = targets
     return sites
+
+
+def lognormal_fits(site_data: pd.DataFrame) -> pd.DataFrame:
+    """The frozen fitter's bulk fits, checked to follow `site_data` (the processed table) row for row."""
+    fits = read_output(LOGNORMAL)
+    if len(fits) != len(site_data) or not np.allclose(fits[["Latitude", "Longitude"]],
+                                                      site_data[["Latitude", "Longitude"]], rtol=0, atol=1e-9):
+        raise ValueError(f"{LOGNORMAL} does not follow the processed table row for row "
+                         f"({len(fits)} fits, {len(site_data)} records); remake it with "
+                         "python -m soil_diskin.experimental.lognormal")
+    return fits
 
 
 def lognormal_pdf(mean_age: float, transit_time: float) -> np.ndarray:
@@ -154,8 +168,12 @@ def rcm_pdf(row: pd.Series, model_name: str, parameters: xr.DataArray) -> tuple[
 
 
 def main() -> None:
-    sites = representative_sites(read_output(REPO / "results/processed_balesdent_2018.csv"))
-    lognormal = read_output(REPO / "results/03_calibrate_models/03b_lognormal_predictions_calcurve.csv")
+    observations = read_output(REPO / "results/processed_balesdent_2018.csv")
+    sites = representative_sites(observations)
+    lognormal = lognormal_fits(observations)
+    unusable = ~lognormal.loc[sites.index, "calibration_status"].isin(OK_STATUSES)
+    if unusable.any():
+        raise ValueError(f"lognormal fits of rows {list(sites.index[unusable])} are not usable")
     powerlaw = read_output(REPO / "results/03_calibrate_models/powerlaw_model_optimization_results.csv")
     clm_data, clm_config = load_clm()
     temperature, precipitation, jsbach_config = load_jsbach_drivers()

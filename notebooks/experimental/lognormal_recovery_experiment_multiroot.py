@@ -271,7 +271,7 @@ def plot_mu_sigma_candidates(df: pd.DataFrame, out: Path = FIG_CANDIDATES_OUT) -
 
 def main(n_jobs: int = -1) -> None:
     atm = load_atm14c(str(ATM_PATH))
-    print(f"atm14C: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
+    print(f"atm14C: {len(atm.ages)} non-negative-age knots, tail R = {atm.tail_fm:.6f}")
 
     rng = np.random.default_rng(RNG_SEED)
     mus = rng.uniform(*MU_RANGE, size=N_DRAWS)

@@ -283,7 +283,7 @@ def main():
     else:
         selected = args.site_rows
     if not 1 <= len(selected) <= 4 or len(set(selected)) != len(selected) or any(i not in data.index for i in selected):
-        parser.error("Choose one to four distinct zero-based records between 0 and 98")
+        parser.error(f"Choose one to four distinct zero-based records between 0 and {len(data) - 1}")
     for i, row in data.iterrows():
         fl, lu, turnover = models(row)
         checkpoints = np.array([row.t0_years, row.duration_years])

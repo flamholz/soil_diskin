@@ -86,7 +86,7 @@ def main():
         label = f"{level:.5f}" if level == fm_ref else f"{level:.2f}"
         draw_curve(fm_ax, sigma, mu, label_sigma, label, COLORS["radiocarbon"], level == fm_ref)
 
-    fig.legend([points, trend, ref], [f"{len(data)} historical fits", f"Observed slope {regression.slope:.2f}",
+    fig.legend([points, trend, ref], [f"{len(data)} shuffle-run fits", f"Observed slope {regression.slope:.2f}",
                                      "Fixed-atmosphere reference"],
                loc="upper center", bbox_to_anchor=(.52, .985), ncol=3, frameon=False,
                fontsize=9, handlelength=1.8, columnspacing=1.6, handletextpad=.5)

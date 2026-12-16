@@ -1,8 +1,9 @@
 """Overlay calibration constraints on the bulk mu–sigma scatter.
 
 Run: .venv/bin/python notebooks/experimental/plot_lognormal_constraint_slopes.py
-Fits the 99 original turnover/Fm pairs of the shuffle run discussed in the
-theory note (its original_inputs.csv) with the frozen 03b fitter and the
+Fits the original turnover/Fm pairs of the log-rate shuffle run (its
+original_inputs.csv: October's run for the theory note, the current records
+in a fresh run) with the frozen 03b fitter and the
 current atmosphere, so the scatter and the representative input pair's
 constant-Fm curve share one atmosphere. The run's own original_refits.csv was
 fitted with the pre-merge tail and is left as that run's record.
@@ -192,7 +193,7 @@ def plot(data, curves, metadata):
                frameon=False, columnspacing=2, handlelength=3)
     fig.suptitle("Why the observed slope lies between the two calibration constraints",
                  fontsize=19, y=.975)
-    fig.text(.5, .919, f"The same {metadata['n_records']} bulk-soil inputs as the original mean-versus-spread figure, "
+    fig.text(.5, .919, f"The {metadata['n_records']} bulk-soil inputs of the log-rate shuffle run, "
              "refit under main's atmosphere; natural log rates with k in yr⁻¹",
              ha="center", fontsize=11.5, color="#50565C")
     fig.text(.5, .245, rf"Slopes evaluated at the reference soil: $\sigma_0={center['sigma']:.3f}$, "

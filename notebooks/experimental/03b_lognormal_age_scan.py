@@ -44,7 +44,7 @@ def write_matrix_csv(path: Path, mat: np.ndarray) -> None:
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     atm = load_atm14c("data/14C_atm_annot.csv")
-    print(f"atm14C loaded: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
+    print(f"atm14C loaded: {len(atm.ages)} non-negative-age knots, tail R = {atm.tail_fm:.6f}")
 
     sites = read_output(SITES_PATH)
     print(f"Sites: {len(sites)} rows")

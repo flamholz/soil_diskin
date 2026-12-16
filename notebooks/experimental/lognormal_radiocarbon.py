@@ -19,33 +19,42 @@ _INV_SQRT_2PI = 1.0 / np.sqrt(2.0 * np.pi)
 
 
 class AtmC14:
-    """Piecewise-constant atmospheric ¹⁴C lookup with a constant tail."""
+    """Piecewise-constant atmospheric ¹⁴C lookup with a constant tail beyond the last knot."""
 
-    __slots__ = ("ages", "fm", "mean_R")
+    __slots__ = ("ages", "fm", "tail_fm")
 
-    def __init__(self, ages: np.ndarray, fm: np.ndarray, mean_R: float):
+    def __init__(self, ages: np.ndarray, fm: np.ndarray, tail_fm: float):
         self.ages = np.ascontiguousarray(ages, dtype=np.float64)
         self.fm = np.ascontiguousarray(fm, dtype=np.float64)
-        self.mean_R = float(mean_R)
+        self.tail_fm = float(tail_fm)
 
 
-def load_atm14c(path: str = "data/14C_atm_annot.csv") -> AtmC14:
-    """Replicates the Mathematica/Julia setup:
+# The tail beyond the last knot: main's (soil_diskin.radiocarbon_utils, the value at the oldest
+# age; Avi's atmosphere, which every run uses), or the Mathematica/Julia original's
+# (the mean R over the last 50,000 rows of the file), kept only to check the port against them.
+TAILS = ("main", "historical")
+
+
+def load_atm14c(path: str = "data/14C_atm_annot.csv", tail: str = "main") -> AtmC14:
+    """The atmospheric record as the Mathematica/Julia setup reads it:
 
     - read CSV with header
     - take columns 4 (`years_before_2000`) and 5 (`R_14C`)
-    - mean_R = mean of R_14C over the LAST 50 000 rows (in original file order)
     - keep only ages >= 0, sorted ascending
+    - tail: "main" holds the value at the oldest age, as soil_diskin.radiocarbon_utils does;
+      "historical" the mean of R_14C over the LAST 50 000 rows (in original file order).
     """
+    if tail not in TAILS:
+        raise ValueError(f"tail must be one of {TAILS}, not {tail!r}")
     df = read_output(path)
     raw_age = df.iloc[:, 3].to_numpy(dtype=np.float64)  # years_before_2000
     raw_fm = df.iloc[:, 4].to_numpy(dtype=np.float64)   # R_14C
-    mean_R = float(raw_fm[-50_000:].mean())
     perm = np.argsort(raw_age)
     a = raw_age[perm]
     f = raw_fm[perm]
     mask = a >= 0.0
-    return AtmC14(a[mask], f[mask], mean_R)
+    tail_fm = f[mask][-1] if tail == "main" else raw_fm[-50_000:].mean()
+    return AtmC14(a[mask], f[mask], tail_fm)
 
 
 def inner_integral(atm: AtmC14, alpha: float) -> float:
@@ -57,9 +66,9 @@ def inner_integral(atm: AtmC14, alpha: float) -> float:
     fm = atm.fm
     e = np.exp(-alpha * ages)
     # sum_i fm[i] * (e[i] - e[i+1])  for i = 0 .. N-2,
-    # plus mean_R * e[N-1] for the constant tail beyond the last knot.
+    # plus tail_fm * e[N-1] for the constant tail beyond the last knot.
     body = fm[:-1] * (e[:-1] - e[1:])
-    return (body.sum() + atm.mean_R * e[-1]) / alpha
+    return (body.sum() + atm.tail_fm * e[-1]) / alpha
 
 
 def lognormal_radiocarbon(atm: AtmC14, tau: float, age: float, rtol: float = 1e-4) -> float:

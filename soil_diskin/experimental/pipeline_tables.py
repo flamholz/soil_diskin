@@ -178,8 +178,9 @@ def check_fit_turnover(model_T, turnover, status, reached=None, rtol=3e-8, name=
     A fitter keeps a fit that stops short of its targets as 'approximate_fit', and the
     pipeline counts it as valid (OK_STATUSES), so it reaches the experiments. Only a
     'calibrated' fit must reproduce its turnover to `rtol`; an approximate fit must
-    reproduce the T its own table reports reaching (`reached`), when the table has it.
-    Any other status raises. Returns the mask of approximate fits, for the caller to report.
+    reproduce the T its own table reports reaching (`reached`, main's model_T), so a
+    table that reports no finite T for an approximate fit is refused. Any other status
+    raises. Returns the mask of approximate fits, for the caller to report.
     """
     model_T = np.atleast_1d(np.asarray(model_T, dtype=float))
     turnover = np.broadcast_to(np.asarray(turnover, dtype=float), model_T.shape)
@@ -192,8 +193,11 @@ def check_fit_turnover(model_T, turnover, status, reached=None, rtol=3e-8, name=
     np.testing.assert_allclose(model_T[exact], turnover[exact], rtol=rtol,
                                err_msg=f'{name}: a calibrated fit does not reproduce its turnover')
     approximate = ~exact
-    if reached is not None:
-        reached = np.broadcast_to(np.asarray(reached, dtype=float), model_T.shape)
+    if approximate.any():
+        reached = np.broadcast_to(np.asarray(np.nan if reached is None else reached, dtype=float), model_T.shape)
+        if not np.isfinite(reached[approximate]).all():
+            raise ValueError(f'{name}: {approximate.sum()} approximate fit(s) without a finite reported T '
+                             '(model_T) to check them against')
         np.testing.assert_allclose(model_T[approximate], reached[approximate], rtol=rtol,
                                    err_msg=f'{name}: an approximate fit does not reproduce the T it reported')
     return approximate

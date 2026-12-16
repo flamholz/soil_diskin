@@ -79,7 +79,7 @@ def main(n_jobs: int = -1, write_age_scans: bool = True) -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     atm = load_atm14c(str(ATM_PATH))
-    print(f"atm14C: {len(atm.ages)} non-negative-age knots, mean_R = {atm.mean_R:.6f}")
+    print(f"atm14C: {len(atm.ages)} non-negative-age knots, tail R = {atm.tail_fm:.6f}")
 
     sites = read_output(SITES_PATH)
     backfilled_mask = sites["turnover_q05"].notna() & sites["turnover_q95"].notna()

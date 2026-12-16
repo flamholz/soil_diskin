@@ -13,6 +13,11 @@ file_names = {'CESM':'areacella_fx_CESM1-BGC_1pctCO2_r0i0p0',
               'MRI':'areacella_fx_MRI-ESM1_esmControl_r0i0p0'}
 
 
+# One bulk record of the Balesdent table: a location, a labeling duration and a land use
+# (process_balesdent_data averages the workbook rows that share all four).
+BULK_RECORD_KEYS = ['Latitude', 'Longitude', 'Duration_labeling', 'Land_Use']
+
+
 def parse_he_data(model='CESM', file_names=None) -> xr.DataArray:
     """
     Reads the He et al. 2016 parameter values into an xarray DataArray.
@@ -164,7 +169,7 @@ def process_balesdent_data(raw_data: pd.DataFrame, keep_missing_soc: bool = Fals
 
     # Calculate data for unique sites: average the rows at one location, labeling duration and land use,
     # keeping which workbook rows they were (see the docstring).
-    group_cols = ['Latitude','Longitude','Duration_labeling','Land_Use']
+    group_cols = BULK_RECORD_KEYS
     output_cols = ['total_fnew'] + weight_columns + ['Ctotal_0-100estim']
     all_sites = all_sites.assign(workbook_row=all_sites.index)
     sites = all_sites.groupby(group_cols, dropna=False)

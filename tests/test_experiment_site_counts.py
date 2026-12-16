@@ -218,8 +218,10 @@ def test_npp_baseline_check_still_compares_values(tmp_path, monkeypatch):
 
 # A count of records written into a label: "99 records", "101 bulk fits", "74 locations".
 COUNTED = re.compile(r'\b\d{2,3}[ -](?:(?:bulk|site|measured|complete|full|historical|original|Balesdent|'
-                     r'bulk-soil|standardized)[ -])*(?:records?|sites?|fits|fractions|predictions|model curves|'
-                     r'parameter sets|inputs|locations|coordinate pairs|site summaries|layers)\b')
+                     r'bulk-soil|standardized|turnover/Fm)[ -])*(?:records?|sites?|fits|fractions|predictions|model curves|'
+                     r'parameter sets|inputs|locations|coordinate pairs|site summaries|layers|systems|pairs)\b'
+                     # the last zero-based record of a table of a written size
+                     r'|\bbetween 0 and \d{2,3}\b')
 
 
 def written_counts(source):
@@ -249,6 +251,9 @@ assert data.groupby("model").size().eq(99).all()
 label = "99 bulk records"
 STEM = "figures/experimental/age_vs_radiocarbon_age_99_sites"
 title = f"{count:,} shuffles · 99 bulk records"
+parser.error("Choose one to four distinct zero-based records between 0 and 98")
+note = "Only 11 of 99 systems carry CI data"
+doc = "Fits the 99 original turnover/Fm pairs of the shuffle run"
 '''
     kept = '''
 assert len(fits) == len(sites)
@@ -260,10 +265,25 @@ for percent in (50, 90, 95, 99): pass
 assert grid_size >= 101
 assert len(result) == 38
 '''
-    assert len(written_counts(flagged)) == 5
+    assert len(written_counts(flagged)) == 8
     assert written_counts(kept) == []
 
 
 def test_no_experiment_writes_a_record_count_into_its_code():
     found = {path.name: hits for path in EXPERIMENTS if (hits := written_counts(path.read_text()))}
     assert found == {}
+
+
+def test_age_distribution_quintiles_read_the_frozen_fits_row_for_row(tmp_path, monkeypatch):
+    """The quintile figure reads the frozen fitter's bulk fits (made by this run), not the archived
+    03b table, and only when they follow the processed table row for row."""
+    from notebooks.experimental import fig_age_distributions_fnew_quintiles as quintiles
+    assert quintiles.LOGNORMAL.name == '03b_lognormal_predictions_calcurve_python.csv'
+    table = sites()
+    path = tmp_path / quintiles.LOGNORMAL.name
+    monkeypatch.setattr(quintiles, 'LOGNORMAL', path)
+    lognormal_fits(table).assign(pred=100.).to_csv(path, index=False)
+    assert len(quintiles.lognormal_fits(table)) == N
+    lognormal_fits(table).iloc[::-1].to_csv(path, index=False)  # the same fits, in another order
+    with pytest.raises(ValueError, match='row for row'):
+        quintiles.lognormal_fits(table)

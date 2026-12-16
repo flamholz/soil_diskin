@@ -2,11 +2,12 @@
 
 A fitter that stops short of a record's targets labels the fit 'approximate_fit', and the
 pipeline counts it as valid. On main's 101-record table (code-path check j_izdaip on oort,
-made-up NPP) the loguniform fit of one new record was approximate, its T 4.7e-6 from the
-turnover; plot_lognormal_age_collapse and plot_median_mode_illustration accepted that fit
+made-up NPP) the loguniform fit of one record (zero-based row 64, 26.75°N 115.07°E; the same
+record as October's row 62, not one of the four split ones) was approximate, its T 4.7e-6
+from the turnover; plot_lognormal_age_collapse and plot_median_mode_illustration accepted that fit
 and then required T to match the turnover to 3e-8, so both stopped. plot_soft_cutoff_scan_rates
 and age_moment_scaling_surface made the same demand. Calibrated fits must still be exact, and an
-approximate fit must reach the T its own table reports.
+approximate fit must reach the T its own table reports; a table that reports none is refused.
 """
 import numpy as np
 import pandas as pd
@@ -52,6 +53,17 @@ def test_an_approximate_fit_away_from_the_T_it_reports_is_refused():
     """Control: the check still catches parameters read wrongly from an approximate fit."""
     with pytest.raises(AssertionError, match='T it reported'):
         check_fit_turnover([10 * (1 + 1e-3)], [10.], ['approximate_fit'], reached=[10 * (1 + ERROR)])
+
+
+def test_an_approximate_fit_without_a_reported_T_is_refused():
+    for reached in (None, [np.nan]):
+        with pytest.raises(ValueError, match='without a finite reported T'):
+            check_fit_turnover([11.], [10.], ['approximate_fit'], reached=reached)
+
+
+def test_exact_fits_need_no_reported_T():
+    """Control: a table of calibrated fits only (the pre-merge fitters') is checked as before."""
+    assert not check_fit_turnover([10., 20.], [10., 20.], ['calibrated'] * 2).any()
 
 
 def test_a_failed_fit_is_refused():

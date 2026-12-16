@@ -1,9 +1,12 @@
 """Both constraint plots run from a populated copy of the bulk shuffle run.
 
-The slopes figure refits the run's 99 observations (original_inputs.csv) under
-main's atmosphere. The isolines figure reads the run's own fits
+The slopes figure refits the run's observations (original_inputs.csv; October's run
+has 99) under main's atmosphere. The isolines figure reads the run's own fits
 (original_refits.csv: model, mean_log_k, sd_log_k), as it did before the merge.
-Each is drawn into a scratch folder and compared with the committed figure.
+Each is drawn into a scratch folder. The slopes tables are compared with the committed
+ones byte for byte; the figures' texts now name the shuffle run's inputs instead of
+calling them October's, so their images differ from the committed (October) ones, and
+the test checks that each figure is drawn and says which inputs it shows.
 """
 import filecmp
 import shutil
@@ -38,9 +41,11 @@ def test_isolines_read_the_run_fits_and_redraw_the_committed_figure(scratch_root
     from notebooks.experimental import plot_lognormal_constraint_isolines as isolines
     monkeypatch.setattr(isolines, 'ROOT', scratch_root)
     monkeypatch.setattr(isolines, 'REFITS', scratch_root / RUN / 'original_refits.csv', raising=False)
+    labels = []
+    monkeypatch.setattr(isolines.plt.Figure, 'legend', lambda self, handles, texts, **kw: labels.extend(texts))
     isolines.main()
-    drawn = scratch_root / 'figures/experimental/lognormal_constraint_isolines.png'
-    assert filecmp.cmp(drawn, ROOT / 'figures/experimental/lognormal_constraint_isolines.png', shallow=False)
+    assert (scratch_root / 'figures/experimental/lognormal_constraint_isolines.png').stat().st_size > 0
+    assert '99 shuffle-run fits' in labels
 
 
 def test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure(scratch_root, monkeypatch):
@@ -49,7 +54,12 @@ def test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure(scratch_roo
     monkeypatch.setattr(slopes, 'ROOT', scratch_root)
     monkeypatch.setattr(slopes, 'INPUTS', scratch_root / RUN / 'original_inputs.csv', raising=False)
     monkeypatch.setattr(slopes, 'STEM', stem)
+    texts = []
+    original_text = slopes.plt.Figure.text
+    monkeypatch.setattr(slopes.plt.Figure, 'text', lambda self, x, y, t, **kw: texts.append(t) or original_text(self, x, y, t, **kw))
     slopes.main()
-    for suffix in ('.png', '.csv', '.json'):
+    for suffix in ('.csv', '.json'):
         committed = ROOT / 'figures/experimental' / f'lognormal_constraint_slopes{suffix}'
         assert filecmp.cmp(stem.with_suffix(suffix), committed, shallow=False), suffix
+    assert stem.with_suffix('.png').stat().st_size > 0
+    assert any(t.startswith('The 99 bulk-soil inputs of the log-rate shuffle run,') for t in texts)

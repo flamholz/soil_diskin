@@ -20,8 +20,8 @@ Data provenance (resolved with the user before writing this script):
   - (t_c, F_obs), the independent age-CDF measurement, are Duration_labeling
     and total_fnew from results/processed_balesdent_2018.csv, row-aligned by
     index with the calibration CSV (verified via exact Latitude/Longitude match).
-  - Only 11 of 99 systems carry CI data; the rest are plotted as point
-    estimates with no error bars.
+  - Only the records with stock backfill carry CI data; the rest are plotted
+    as point estimates with no error bars.
 """
 # %%
 import os

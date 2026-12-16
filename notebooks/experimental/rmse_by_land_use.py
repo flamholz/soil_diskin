@@ -1,10 +1,11 @@
 """F_new RMSE by land use for the lognormal and power-law (alpha = 1) models.
 
 Land use (CROP / FOREST / GRASSLAND) is the Balesdent et al. 2018 `Land_Use`
-column for the labeled profile. Bulk sites are Balesdent profiles averaged by
-(latitude, longitude, labeling duration); two such sites average a grassland
-and a cropland profile and are scored only in "All". Depth-resolved layers
-carry their profile's land use directly.
+column for the labeled profile. A bulk record is the pipeline's: the Balesdent
+profiles averaged by location, labeling duration and land use
+(soil_diskin.data_wrangling.BULK_RECORD_KEYS), so each record has one land use,
+which the prediction tables carry. Depth-resolved layers carry their profile's
+land use directly.
 
 95% intervals are percentile bootstraps that resample bulk sites, or whole
 profiles for layers, within each group. The difference interval is paired:
@@ -15,39 +16,30 @@ Run from the repository root: python -m notebooks.experimental.rmse_by_land_use
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from soil_diskin.data_wrangling import BULK_RECORD_KEYS
 from soil_diskin.experimental.pipeline_tables import read_output
 
 from notebooks.fig3 import ROOT
 from notebooks.viz import color_palette
 
-RAW = ROOT/'data/balesdent_2018/balesdent_2018_raw.xlsx'
 PREDICTIONS = ROOT/'results/04_model_predictions'
 OUTPUT = ROOT/'figures/experimental/rmse_by_land_use'
-SITE_KEYS = ['Latitude', 'Longitude', 'Duration_labeling']
 MODELS = {'lognormal': 'lognormal', 'power_law': 'power law (α = 1)'}
 GROUPS = {'CROP': 'Cropland', 'FOREST': 'Forest', 'GRASSLAND': 'Grassland', 'All': 'All'}
 N_BOOT, SEED = 10_000, 0
 
 
-def site_land_use():
-    """Land use per bulk site; MIXED where the averaged profiles disagree."""
-    raw = pd.read_excel(RAW, skiprows=7)
-    raw[SITE_KEYS] = raw[SITE_KEYS].round(6)
-    return (raw.groupby(SITE_KEYS).Land_Use
-            .agg(lambda s: s.iloc[0] if s.nunique() == 1 else 'MIXED')
-            .rename('land_use').reset_index())
-
-
 def load_pairs():
     """One row per scored site or layer: unit, land use, observed and both predictions."""
-    land_use = site_land_use()
     bulk, layers = [], []
     for model in MODELS:
-        sites = read_output(PREDICTIONS/f'{model}_model_predictions.csv')
-        sites[SITE_KEYS] = sites[SITE_KEYS].round(6)
-        sites = sites.merge(land_use, on=SITE_KEYS, how='left', validate='one_to_one')
-        if sites.land_use.isna().any():
-            raise ValueError('Bulk site without a Balesdent land use')
+        path = PREDICTIONS/f'{model}_model_predictions.csv'
+        sites = read_output(path)
+        if 'Land_Use' not in sites:
+            raise ValueError(f'{path} has no Land_Use: it predates the pipeline that keeps land uses apart')
+        if sites.duplicated(BULK_RECORD_KEYS).any() or sites.Land_Use.isna().any():
+            raise ValueError(f'{path}: a bulk record without one land use')
+        sites = sites.rename(columns={'Land_Use': 'land_use'})
         bulk.append(sites.assign(model=model, row=sites.index, unit=sites.index,
                                  observed=sites.total_fnew))
         depth = read_output(PREDICTIONS/f'depth_resolved/{model}_model_predictions.csv')
@@ -55,6 +47,8 @@ def load_pairs():
             raise ValueError('Depth-resolved power law is not alpha = 1')
         layers.append(depth.assign(model=model, row=depth.index, unit=depth.profile_id,
                                    observed=depth.fnew_obs))
+    keys = BULK_RECORD_KEYS[:-1] + ['land_use']
+    pd.testing.assert_frame_equal(bulk[0][keys], bulk[1][keys])  # the models score the same records
     tables = {}
     for name, parts in [('bulk', bulk), ('depth-resolved', layers)]:
         table = pd.concat(parts).pivot(index='row', columns='model', values='predicted_fnew')
