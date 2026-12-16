@@ -468,6 +468,7 @@ def test_the_hook_records_reads_and_writes_under_results_and_figures(tmp_path):
 # traces to a file named for its pid, so the files' order is not the events' order.
 CHILD = "import subprocess, sys; subprocess.run([sys.executable, '-c', {!r}], check=True)\n"
 MADE, OCTOBER = 'results/experimental/made.csv', 'results/experimental/october.csv'
+EARLIER = 'results/experimental/earlier_run'
 
 
 @pytest.mark.parametrize('parent, status', [
@@ -481,14 +482,19 @@ MADE, OCTOBER = 'results/experimental/made.csv', 'results/experimental/october.c
     (CHILD.format(f"open('{OCTOBER}').read()") + f"open('{MADE}', 'w').write('x')", 'failed'),
     # The control: one process writes, then reads.
     (f"open('{MADE}', 'w').write('x'); open('{MADE}').read()", 'ok'),
+    # j_f2hb7q: Snakemake's forced rerun removes an earlier run's output folder (shutil.rmtree opens
+    # it) before remaking it; opening a folder reads no file.
+    (f"import shutil, os; shutil.rmtree('{EARLIER}'); os.makedirs('{EARLIER}'); open('{EARLIER}/a.csv', 'w')", 'ok'),
 ], ids=['parent-reads-its-child-s-file', 'child-reads-what-the-parent-then-overwrites', 'reads-what-none-made',
-        'one-process'])
+        'one-process', 'removes-an-earlier-output-folder'])
 def test_a_step_s_processes_are_checked_in_the_order_they_opened_files(tmp_path, parent, status):
     root = tmp_path / 'repo'
     (root / 'results/experimental').mkdir(parents=True)
     (root / er.MARKER).write_text('marker\n')
     (root / OCTOBER).write_text('stale\n')
     os.utime(root / OCTOBER, (1e9, 1e9))
+    (root / EARLIER).mkdir()
+    (root / EARLIER / 'a.csv').write_text('stale\n')
 
     def execute(step, env, log, workdir):
         env = dict(env, PYTHONPATH=str(er.HOOK))
@@ -562,6 +568,7 @@ def test_the_run_ends_its_output_with_the_counts_and_each_step_not_ok(run_root):
 def test_the_inventory_names_the_commit_the_times_and_what_was_not_remade(tmp_path):
     root = tmp_path / 'repo'
     for path in ('figures/experimental/old_figure.png', 'figures/experimental/new_figure.png',
+                 'figures/experimental/checked_out_late.png',
                  'figures/experimental/site_rate_distributions_0_three_models_loglog.png', er.MARKER):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text('x\n')
@@ -580,6 +587,9 @@ def test_the_inventory_names_the_commit_the_times_and_what_was_not_remade(tmp_pa
     assert '| a_step | 1 |' in text
     not_remade = text.split('## Tracked outputs not remade')[1].split('##')[0]
     assert 'old_figure.png' in not_remade and 'new_figure.png' not in not_remade  # the control
+    # j_f2hb7q: repo-exp was cloned after the inputs were dated, so its checkout dated every tracked
+    # file after them; only a step's trace says a file was remade.
+    assert 'checked_out_late.png' in not_remade
     assert '`figures/experimental/site_rate_distributions_0_three_models_loglog*`: 1 tracked, 0 remade' in text
     assert 'unavailable, omitted' in text
     assert '- [ ] `figures/experimental/rothamsted_calibration_diagnosis.png` (NOT made by this run)' in text

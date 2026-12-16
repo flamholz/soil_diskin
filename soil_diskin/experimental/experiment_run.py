@@ -424,19 +424,20 @@ def inventory(root=ROOT, logs=None):
             old = sum(t < marker for t in times)
             lines.append(f'| {folder.name} | {len(paths)} | {stamp(min(times))} | {stamp(max(times))} | {old or ""} |')
     tracked = [line for line in git('ls-files', '--', 'figures/experimental', 'results/experimental').splitlines()]
-    stale = sorted(path for path in tracked if (root / path).exists() and (root / path).stat().st_mtime < marker)
+    # Remade means a step of this run wrote it (its trace), not a date: a checkout made after the
+    # inputs dates every tracked file after them.
+    stale = sorted(path for path in tracked if (root / path).exists() and root / path not in written)
     lines += ['', f'## Tracked outputs not remade by this run ({len(stale)}): still October\'s', '']
     lines += [f'- {path}' for path in stale] or ['- none']
     lines += ['', '## Named variants', '']
     for stem, why in NAMED_VARIANTS.items():
         matches = sorted(path for path in tracked if path.startswith(stem))
-        remade = [path for path in matches if (root / path).exists() and (root / path).stat().st_mtime >= marker]
+        remade = [path for path in matches if root / path in written]
         lines.append(f'- `{stem}*`: {len(matches)} tracked, {len(remade)} remade by this run; {why}')
     lines += [f'- {name}: {why}' for name, why in UNAVAILABLE.items()]
     lines += ['', '## To look at, with the full data', '']
     for path, what in LOOK_AT:
-        state = ('made by this run' if (root / path).exists() and (root / path).stat().st_mtime >= marker
-                 else 'NOT made by this run')
+        state = 'made by this run' if root / path in written else 'NOT made by this run'
         lines.append(f'- [ ] `{path}` ({state}): {what}')
     text = '\n'.join(lines) + '\n'
     (logs / 'inventory.md').write_text(text)

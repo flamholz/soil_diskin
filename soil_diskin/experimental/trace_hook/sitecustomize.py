@@ -31,7 +31,7 @@ if _folder:
 
     def _record(kind, value):
         path = _path(value)
-        if path:
+        if path and not os.path.isdir(path):  # a folder opened (shutil.rmtree, a dir fd) is no file read or written
             _log.write(f'{kind}\t{path}\t{time.time_ns()}\n')
 
     def _hook(event, args):
