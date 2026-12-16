@@ -3,7 +3,7 @@ import pandas as pd
 import xarray as xr
 from collections import namedtuple
 from scipy.interpolate import interp1d
-from soil_diskin.constants import SECS_PER_DAY, DAYS_PER_YEAR, T_MELT
+from soil_diskin.data_wrangling import jsbach_forcing, jsbach_site_forcing
 from soil_diskin.compartmental_models import JSBACH
 from soil_diskin.age_dist_utils import calc_age_dist_cdf
 from joblib import Parallel, delayed, parallel_backend
@@ -21,19 +21,8 @@ a_h = 0.0016 # Eq. 6.34
 b1 = 9.5e-2; b2 = -1.4e-3; gamma = -1.21; # Eq. 6.30 - T in C and P in m/yr
 phi1 = -1.71; phi2 = 0.86; r = -0.306; # Eq. 6.31
 
-# Load the JSBACH forcing data and calculate the monthly means
-JSBACH_tas = xr.open_dataarray('data/model_params/JSBACH/JSBACH_S3_tas.nc').groupby("time.month").mean()
-JSBACH_pr = xr.open_dataarray('data/model_params/JSBACH/JSBACH_S3_pr.nc').groupby("time.month").mean()
-JSBACH_npp = xr.open_dataarray('data/model_params/JSBACH/JSBACH_S3_npp.nc').groupby("time.month").mean()
-
-def interp_da(da):
-    da = da.rio.write_crs("EPSG:4326")
-    da = da.rio.write_nodata(np.nan)
-    da = da.rio.interpolate_na()
-    return da
-JSBACH_tas = interp_da(JSBACH_tas)
-JSBACH_pr = interp_da(JSBACH_pr)
-JSBACH_npp = interp_da(JSBACH_npp)
+# The JSBACH forcing's monthly means, gaps filled
+JSBACH_forcing = jsbach_forcing()
 
 JSBACH_config = namedtuple('Config', ['a_i', 'a_h', 'b1', 'b2', 'gamma', 'phi1', 'phi2', 'r'])
 JSBACH_config.a_i = a_i
@@ -47,9 +36,7 @@ JSBACH_config.r = r
 
 def get_env_params(row):
     """Get the environmental parameters for a given site."""
-    I = JSBACH_npp.sel(longitude=row.loc['Longitude'], latitude=row.loc['Latitude'], method='nearest').values * SECS_PER_DAY * DAYS_PER_YEAR * 1000  # convert kgC/m2/s to gC/m2/yr
-    T = JSBACH_tas.sel(longitude=row.loc['Longitude'], latitude=row.loc['Latitude'], method='nearest').values - T_MELT  # convert K to C
-    P = JSBACH_pr.sel(longitude=row.loc['Longitude'], latitude=row.loc['Latitude'], method='nearest').values * SECS_PER_DAY * DAYS_PER_YEAR / 1000  # convert kg/m2/s to m/yr
+    I, T, P = jsbach_site_forcing(JSBACH_forcing, row.loc['Latitude'], row.loc['Longitude'])
     d = 4  # from WoodLitterSize in https://gitlab.dkrz.de/icon/icon-model/-/blob/release-2024.10-public/externals/jsbach/data/lctlib_nlct21.def it is 4  # Example diameter values in cm
     return namedtuple('EnvParams', ['I', 'T', 'P', 'd'])(I, T, P, d)
 

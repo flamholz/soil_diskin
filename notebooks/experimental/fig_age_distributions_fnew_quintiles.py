@@ -28,7 +28,7 @@ from soil_diskin.compartmental_models import (
     GlobalData,
     ReducedComplexModel,
 )
-from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY, T_MELT
+from soil_diskin.data_wrangling import he_parameters, he_site_parameters, jsbach_forcing, jsbach_site_forcing
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin
 
 
@@ -129,22 +129,20 @@ def load_clm() -> tuple[GlobalData, ConfigParams]:
     return GlobalData(dataset), config
 
 
-def load_jsbach_drivers() -> tuple[xr.DataArray, xr.DataArray, object]:
-    data_dir = REPO / "data/model_params/JSBACH"
-    temperature = xr.open_dataarray(data_dir / "JSBACH_S3_tas.nc").groupby("time.month").mean()
-    precipitation = xr.open_dataarray(data_dir / "JSBACH_S3_pr.nc").groupby("time.month").mean()
+def load_jsbach_drivers() -> tuple[dict, object]:
+    """JSBACH's forcing maps, gaps filled as the pipeline's JSBACH predictions fill them, and its config."""
     config_type = namedtuple("Config", ["a_i", "a_h", "b1", "b2", "gamma", "phi1", "phi2", "r"])
     config = config_type(np.array([0.72, 5.9, 0.28, 0.031]), 0.0016, 9.5e-2, -1.4e-3, -1.21, -1.71, 0.86, -0.306)
-    return temperature, precipitation, config
+    return jsbach_forcing(), config
 
 
-def jsbach_operator(row: pd.Series, temperature: xr.DataArray, precipitation: xr.DataArray, config: object) -> tuple[np.ndarray, np.ndarray]:
-    select = {"longitude": row["Longitude"], "latitude": row["Latitude"]}
+def jsbach_operator(row: pd.Series, forcing: dict, config: object) -> tuple[np.ndarray, np.ndarray]:
+    _, temperature, precipitation = jsbach_site_forcing(forcing, row["Latitude"], row["Longitude"])
     env_type = namedtuple("EnvParams", ["I", "T", "P", "d"])
     env = env_type(
         I=np.ones(12),  # Input magnitude cancels from the normalized steady-state PDF.
-        T=temperature.sel(**select, method="nearest").values - T_MELT,
-        P=precipitation.sel(**select, method="nearest").values * SECS_PER_DAY * DAYS_PER_YEAR / 1000,
+        T=temperature,
+        P=precipitation,
         d=4,
     )
     model = JSBACH(config, env)
@@ -153,10 +151,8 @@ def jsbach_operator(row: pd.Series, temperature: xr.DataArray, precipitation: xr
 
 
 def rcm_pdf(row: pd.Series, model_name: str, parameters: xr.DataArray) -> tuple[np.ndarray, float]:
-    """Normalized PDF for a 14C-corrected reduced-complexity model."""
-    values = parameters.sel(
-        lat=row["Latitude"], lon=row["Longitude"], method="pad"
-    ).values
+    """Normalized PDF for a 14C-corrected reduced-complexity model (`parameters` from he_parameters)."""
+    values = he_site_parameters(parameters, row["Latitude"], row["Longitude"]).values
     config = SimpleNamespace(
         model=model_name,
         tau_fac={"CESM": 3.7, "IPSL": 14, "MRI": 13},
@@ -176,11 +172,8 @@ def main() -> None:
         raise ValueError(f"lognormal fits of rows {list(sites.index[unusable])} are not usable")
     powerlaw = read_output(REPO / "results/03_calibrate_models/powerlaw_model_optimization_results.csv")
     clm_data, clm_config = load_clm()
-    temperature, precipitation, jsbach_config = load_jsbach_drivers()
-    rcm_parameters = {
-        name: xr.open_dataset(REPO / f"results/process_he_2016/{name}_params.nc")[name]
-        for name in RCM_LABELS
-    }
+    jsbach_drivers, jsbach_config = load_jsbach_drivers()
+    rcm_parameters = {name: he_parameters(name) for name in RCM_LABELS}  # the pipeline's maps, gaps filled
 
     colors = {
         "Lognormal": "#D55E00",
@@ -205,7 +198,7 @@ def main() -> None:
         with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
             clm_operator = clm.A @ clm.K_ts.mean(axis=0) - clm.V
         curves["CLM4.5"] = box_pdf(clm_operator, np.asarray(clm.I).mean(axis=0))
-        jsbach_matrix, jsbach_inputs = jsbach_operator(site, temperature, precipitation, jsbach_config)
+        jsbach_matrix, jsbach_inputs = jsbach_operator(site, jsbach_drivers, jsbach_config)
         curves["JSBACH"] = box_pdf(jsbach_matrix, jsbach_inputs)
         for name, label in RCM_LABELS.items():
             curves[label] = rcm_pdf(site, name, rcm_parameters[name])

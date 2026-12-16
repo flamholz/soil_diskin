@@ -5,7 +5,7 @@ import xarray as xr
 
 from collections import namedtuple
 from soil_diskin.compartmental_models import ReducedComplexModel
-from soil_diskin.data_wrangling import parse_he_data
+from soil_diskin.data_wrangling import he_parameters, he_site_parameters
 from tests.conftest import require_inputs
 
 
@@ -19,18 +19,26 @@ def make_RC_params():
 
     #%% Create reduced complexity model predictions
     print("Generating reduced complexity model predictions...")
-    file_names = {'CESM':'areacella_fx_CESM1-BGC_1pctCO2_r0i0p0',
-                'IPSL':'areacella_fx_IPSL-CM5A-LR_historicalNat_r0i0p0',
-                'MRI':'areacella_fx_MRI-ESM1_esmControl_r0i0p0'}
+    return he_site_parameters(he_parameters('CESM'), *site_data.iloc[0][['Latitude', 'Longitude']]).values
 
-    model = 'CESM'
-    mod = parse_he_data(model=model, file_names=file_names)
-    extrapolated =  xr.concat([mod.sel(parameter=p).rio.write_nodata(np.nan).rio.set_spatial_dims('lon','lat').rio.write_crs(4326).rio.interpolate_na() for p in mod.parameter],dim='parameter')
-    my_params = xr.concat([extrapolated.sel(
-        lat=site_data.iloc[i]['Latitude'],
-        lon=site_data.iloc[i]['Longitude'],
-        method='ffill') for i in range(site_data.shape[0])], dim='site')
-    return my_params.sel(site=0).values
+
+def test_he_parameters_fill_gaps_and_a_site_takes_its_nearest_cell(monkeypatch):
+    """Pipeline and age-distribution figure sample He et al. (2016)'s maps through one function: gaps
+    filled, then the nearest cell. The figure took the cell at or below the site ('pad') from an
+    unfilled map, a neighbour for most sites and NaN for a site beside a gap."""
+    from soil_diskin import data_wrangling
+    lat, lon = np.array([-22., -21., -20.]), np.array([54., 55., 56., 57.])
+    cell = np.arange(lat.size * lon.size, dtype=float).reshape(lat.size, lon.size)
+    values = np.stack([cell, 10 * cell])
+    values[:, :, 1:3] = np.nan  # the sea: longitudes 55 and 56
+    raw = xr.DataArray(values, dims=('parameter', 'lat', 'lon'),
+                       coords={'parameter': ['a', 'b'], 'lat': lat, 'lon': lon}, name='CESM')
+    monkeypatch.setattr(data_wrangling, 'parse_he_data', lambda model, file_names: raw)
+    maps = data_wrangling.he_parameters('CESM')
+    at = lambda latitude, longitude: data_wrangling.he_site_parameters(maps, latitude, longitude).values
+    np.testing.assert_array_equal(at(-21.14, 55.77), [cell[1, 3], 10 * cell[1, 3]])  # sea: nearest land, (-21, 57)
+    np.testing.assert_array_equal(at(-20.2, 56.9), [cell[2, 3], 10 * cell[2, 3]])  # nearest (-20, 57), not 'pad' (-21, 56)
+    np.testing.assert_array_equal(at(-22., 54.), [cell[0, 0], 0.])  # the control: its own land cell
 
 
 class TestReducedComplexModel(unittest.TestCase):

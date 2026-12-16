@@ -19,7 +19,8 @@ Independent steps run on after a failure. The run exits 1 when any step failed o
 skipped, 0 when all succeeded. `check_inputs` refuses a cohort other than the agreed one
 (101 bulk records at 74 places, 754 layers, 101-row fits) and NPP tables other than the
 ones their records describe, before any step runs. `inventory` writes the stage's closing
-checklist (inventory.md beside summary.tsv).
+checklist (inventory.md beside summary.tsv); `run` writes it too, then prints its closing report
+(the counts, then each step not ok with its reason) as its last lines.
 
     python -m soil_diskin.experimental.experiment_run check-inputs [--after-pipeline]
     python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments [--only LABEL ...]
@@ -52,7 +53,7 @@ NPP_TABLES = {'results/02_npp/site_npp.csv': {'processed_balesdent_2018', 'proce
               'results/02_npp/israd_npp.csv': {'israd_profiles'}}
 # Inputs the run copies in rather than makes (see the run script's copy stages), and files in git.
 EXTERNAL = ('results/experimental/bare_fallow_site_inputs.csv', 'results/experimental/bare_fallow_site_products.csv',
-            'results/experimental/israd_npp.csv', 'results/experimental/israd_npp.json', 'results/process_he_2016/')
+            'results/experimental/israd_npp.csv', 'results/experimental/israd_npp.json')
 
 
 @dataclass(frozen=True)
@@ -247,9 +248,21 @@ def execute(step, env, log, root):
 
 
 def read_trace(folder):
-    """[(kind, path)] per process, in the order each process opened them."""
-    return [[tuple(line.rstrip('\n').split('\t', 1)) for line in path.read_text().splitlines() if '\t' in line]
-            for path in sorted(Path(folder).glob('*.tsv'))]
+    """[(kind, path)] of all a step's processes, in the order they opened them (by each event's time).
+
+    A process's trace file is named for its pid, so the files' order is not the order of the
+    events: a Snakemake parent (lower pid) reads what its jobs wrote after they wrote it. Lines
+    without a time (traces written before the hook recorded one) come first, in their files' order.
+    """
+    events = []
+    for path in sorted(Path(folder).glob('*.tsv')):
+        for line in path.read_text().splitlines():
+            kind, _, rest = line.partition('\t')
+            if not rest:
+                continue
+            where, _, when = rest.rpartition('\t') if rest.count('\t') else (rest, '', '')
+            events.append((int(when or 0), kind, where))
+    return [(kind, where) for _, kind, where in sorted(events, key=lambda event: event[0])]
 
 
 def is_pipeline_output(path):
@@ -300,31 +313,30 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
             code = execute(step, environment(trace, root), logs / f'{step.label}.log', root)
             problems, own = [], set()
             declared = {root / path for path in step.reads}
-            for events in read_trace(trace):
-                for kind, path in events:
-                    path = Path(path)
-                    if kind == 'w':
-                        own.add(path)
-                        continue
-                    if path in own:
-                        continue  # this step wrote it first
-                    relative = path.relative_to(root).as_posix()
-                    if path in writers:
-                        writer = writers[path]
-                        if status[writer] != 'ok':
-                            problems.append(f'read {relative}, written by {writer}, which failed')
-                        elif path not in declared:
-                            notes.append(f'reads {relative} from {writer}, not declared in reads')
-                    elif relative.startswith(external):
-                        pass
-                    elif not (path.exists() and path.stat().st_mtime >= marker and pipeline_output(path)):
-                        problems.append(f'read {relative}, which neither this run\'s pipeline nor an earlier step made')
+            for kind, path in read_trace(trace):
+                path = Path(path)
+                if kind == 'w':
+                    own.add(path)
+                    continue
+                if path in own:
+                    continue  # a process of this step wrote it first
+                relative = path.relative_to(root).as_posix()
+                if path in writers:
+                    writer = writers[path]
+                    if status[writer] != 'ok':
+                        problems.append(f'read {relative}, written by {writer}, which failed')
+                    elif path not in declared:
+                        notes.append(f'reads {relative} from {writer}, not declared in reads')
+                elif relative.startswith(external):
+                    pass
+                elif not (path.exists() and path.stat().st_mtime >= marker and pipeline_output(path)):
+                    problems.append(f'read {relative}, which neither this run\'s pipeline nor an earlier step made')
             if code != 0:
-                problems.insert(0, f'exit {code}')
+                problems.insert(0, f'exit {code}: {last_line(logs / f"{step.label}.log")}')
             elif not own:
                 problems.append('wrote nothing under results/ or figures/')
             status[step.label] = 'failed' if problems else 'ok'
-            notes = problems + sorted(set(notes))
+            notes = list(dict.fromkeys(problems)) + sorted(set(notes))
             wrote[step.label] = own
             for path in own:
                 writers[path] = step.label
@@ -332,10 +344,21 @@ def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_p
         with summary.open('a') as stream:
             stream.write(line + '\n')
         print(line, flush=True)
-    counts = {name: sum(1 for s in status.values() if s == name) for name in ('ok', 'failed', 'skipped')}
-    print(f"SUMMARY: {counts['ok']} ok, {counts['failed']} failed, {counts['skipped']} skipped; see {summary}",
-          flush=True)
-    return 0 if counts['ok'] == len(steps) else 1
+    return 0 if all(s == 'ok' for s in status.values()) else 1
+
+
+def last_line(log):
+    """The last nonblank line of a step's log (its error, when it exited nonzero)."""
+    lines = [line for line in log.read_text(errors='replace').splitlines() if line.strip()] if log.exists() else []
+    return lines[-1].strip() if lines else 'no output'
+
+
+def closing_report(logs):
+    """The stage's last lines: how many steps were ok, failed and skipped, then each one not ok with its reason."""
+    rows = [line.split('\t') for line in (Path(logs) / 'summary.tsv').read_text().splitlines()[1:]]
+    counts = {name: sum(row[1] == name for row in rows) for name in ('ok', 'failed', 'skipped')}
+    return ([f"SUMMARY: {counts['ok']} ok, {counts['failed']} failed, {counts['skipped']} skipped of {len(rows)} steps"]
+            + [f'{row[1].upper()} {row[0]}: {row[4]}' for row in rows if row[1] != 'ok'])
 
 
 # The inventory's named items (decision note 0002, round 2's follow-ups).
@@ -370,7 +393,7 @@ def inventory(root=ROOT, logs=None):
              '| Step | Files | Earliest | Latest | Older than the inputs |', '|---|---|---|---|---|']
     written = set()
     for folder in sorted((logs / 'trace').glob('*')):
-        paths = {Path(path) for events in read_trace(folder) for kind, path in events if kind == 'w'}
+        paths = {Path(path) for kind, path in read_trace(folder) if kind == 'w'}
         paths = {path for path in paths if path.exists()}
         written |= paths
         if paths:
@@ -473,7 +496,12 @@ def main():
     print('inputs: the agreed cohort and the recorded NPP tables', flush=True)
     if args.action == 'run':
         steps = [step for step in STEPS if not args.only or step.label in args.only]
-        return run(steps, ROOT, args.logs)
+        logs = args.logs or ROOT.parent / 'logs/experiments'
+        try:
+            return run(steps, ROOT, logs)
+        finally:  # the inventory, then the closing report, so a log's tail names what failed
+            inventory(ROOT, logs)
+            print(f'inventory: {logs / "inventory.md"}', *closing_report(logs), sep='\n', flush=True)
     return 0
 
 

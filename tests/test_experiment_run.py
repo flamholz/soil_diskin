@@ -458,10 +458,62 @@ def test_the_hook_records_reads_and_writes_under_results_and_figures(tmp_path):
               "np.savetxt('elsewhere.csv', [1])\n")
     subprocess.run([sys.executable, '-c', script], cwd=root, check=True,
                    env=dict(er.environment(trace, root), PYTHONPATH=os.pathsep.join([str(er.HOOK), str(ROOT)])))
-    events = [event for process in er.read_trace(trace) for event in process]
+    events = er.read_trace(trace)
     relative = [(kind, Path(path).relative_to(root).as_posix()) for kind, path in events]
     assert relative == [('r', 'results/in.csv'), ('w', 'results/out.csv'), ('w', 'results/tmp.csv'),
                         ('w', 'results/moved.csv'), ('r', 'results/out.csv')]
+
+
+# A step of several processes: Snakemake and its jobs, a script and its workers. Each process
+# traces to a file named for its pid, so the files' order is not the events' order.
+CHILD = "import subprocess, sys; subprocess.run([sys.executable, '-c', {!r}], check=True)\n"
+MADE, OCTOBER = 'results/experimental/made.csv', 'results/experimental/october.csv'
+
+
+@pytest.mark.parametrize('parent, status', [
+    # Found on oort (atmospheric_variants): Snakemake's jobs write the predictions and the Snakemake
+    # process, whose trace sorts first, reads them after; the runner called them never made.
+    (CHILD.format(f"open('{MADE}', 'w').write('x')") + f"open('{MADE}').read()", 'ok'),
+    # A worker reads October's file and the parent then overwrites it: a stale read, which the
+    # files' order hid (the parent's write came first in its file).
+    (CHILD.format(f"open('{OCTOBER}').read()") + f"open('{OCTOBER}', 'w').write('x')", 'failed'),
+    # A file no process of the step made: still refused.
+    (CHILD.format(f"open('{OCTOBER}').read()") + f"open('{MADE}', 'w').write('x')", 'failed'),
+    # The control: one process writes, then reads.
+    (f"open('{MADE}', 'w').write('x'); open('{MADE}').read()", 'ok'),
+], ids=['parent-reads-its-child-s-file', 'child-reads-what-the-parent-then-overwrites', 'reads-what-none-made',
+        'one-process'])
+def test_a_step_s_processes_are_checked_in_the_order_they_opened_files(tmp_path, parent, status):
+    root = tmp_path / 'repo'
+    (root / 'results/experimental').mkdir(parents=True)
+    (root / er.MARKER).write_text('marker\n')
+    (root / OCTOBER).write_text('stale\n')
+    os.utime(root / OCTOBER, (1e9, 1e9))
+
+    def execute(step, env, log, workdir):
+        env = dict(env, PYTHONPATH=str(er.HOOK))
+        return subprocess.run([sys.executable, '-c', parent], cwd=workdir, env=env).returncode
+    er.run([er.Step('step', ())], root, root.parent / 'logs', execute, lambda path: False)
+    row = summary(root).loc['step']
+    stale = f"read {OCTOBER}, which neither this run's pipeline nor an earlier step made"
+    assert (row.status, row.notes) == (status, stale if status == 'failed' else '')
+
+
+def test_the_run_ends_its_output_with_the_counts_and_each_step_not_ok(run_root):
+    """j_pzepjv's job news showed the log's last 40 lines, and none named the two steps that failed."""
+    steps = [er.Step('fine', ()), er.Step('broken', (), makes=('results/experimental/b.csv',)),
+             er.Step('reader', (), reads=('results/experimental/b.csv',))]
+
+    def execute(step, env, log, workdir):
+        Path(log).write_text('Traceback (most recent call last):\nValueError: Invalid age distribution\n\n')
+        (run_root / own_output(step.label)).write_text('made\n')
+        (Path(env['EXPERIMENT_TRACE_DIR']) / '1.tsv').write_text(f'w\t{run_root / own_output(step.label)}\n')
+        return 1 if step.label == 'broken' else 0
+    assert er.run(steps, run_root, run_root.parent / 'logs', execute, lambda path: False) == 1
+    assert er.closing_report(run_root.parent / 'logs') == [
+        'SUMMARY: 1 ok, 1 failed, 1 skipped of 3 steps',
+        'FAILED broken: exit 1: ValueError: Invalid age distribution',
+        'SKIPPED reader: not started: needs results/experimental/b.csv from broken (failed)']
 
 
 # The closing inventory.

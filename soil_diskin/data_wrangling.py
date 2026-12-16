@@ -4,7 +4,9 @@
 # Decide whether to keep this or renormalize the weights over the measured depths.
 import pandas as pd
 import numpy as np
+import rioxarray  # noqa: F401 -- registers the .rio accessor
 import xarray as xr
+from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY, T_MELT
 
 
 model_names = {'CESM':'CESM1','IPSL':'IPSL-CM5A-LR','MRI':'MRI-ESM1'}
@@ -42,6 +44,44 @@ def parse_he_data(model='CESM', file_names=None) -> xr.DataArray:
     ds.name = model
     ds['lon'] = ds['lon']-180
     return ds
+
+
+# How the other models' gridded inputs are sampled at a site: the pipeline (04_JSBACH_model_predictions,
+# 04_RC_model_predictions) and the experiments both call these, so a site whose own cell is a gap (an
+# ocean cell, such as Reunion's) gets the same values everywhere.
+JSBACH_FORCING = 'data/model_params/JSBACH/JSBACH_S3_{}.nc'
+
+
+def fill_gaps(da, x, y):
+    """`da` with each gap (NaN cell) filled from the nearest cell with data, the nearest measured in
+    degrees (rioxarray's interpolate_na); x and y name its longitude and latitude dimensions."""
+    return da.rio.write_nodata(np.nan).rio.set_spatial_dims(x, y).rio.write_crs(4326).rio.interpolate_na()
+
+
+def jsbach_forcing():
+    """JSBACH S3's monthly-mean NPP, air temperature and precipitation maps ('npp', 'tas', 'pr'), gaps filled."""
+    return {name: fill_gaps(xr.open_dataarray(JSBACH_FORCING.format(name)).groupby('time.month').mean(),
+                            'longitude', 'latitude') for name in ('npp', 'tas', 'pr')}
+
+
+def jsbach_site_forcing(forcing, latitude, longitude):
+    """A site's monthly NPP (gC/m2/yr), air temperature (C) and precipitation (m/yr): the cell of each
+    jsbach_forcing map nearest the site."""
+    at = lambda name: forcing[name].sel(longitude=longitude, latitude=latitude, method='nearest').values
+    return (at('npp') * SECS_PER_DAY * DAYS_PER_YEAR * 1000,  # kgC/m2/s to gC/m2/yr
+            at('tas') - T_MELT,  # K to C
+            at('pr') * SECS_PER_DAY * DAYS_PER_YEAR / 1000)  # kg/m2/s to m/yr
+
+
+def he_parameters(model):
+    """He et al. (2016)'s parameter map for `model` ('CESM', 'IPSL' or 'MRI'), gaps filled."""
+    mod = parse_he_data(model=model, file_names=file_names)
+    return xr.concat([fill_gaps(mod.sel(parameter=p), 'lon', 'lat') for p in mod.parameter], dim='parameter')
+
+
+def he_site_parameters(parameters, latitude, longitude):
+    """A site's He et al. (2016) parameters: the cell of a he_parameters map nearest the site."""
+    return parameters.sel(lat=latitude, lon=longitude, method='nearest')
 
 
 def balesdent_sampled_layers(profiles: pd.DataFrame, sampled: pd.DataFrame) -> pd.DataFrame:

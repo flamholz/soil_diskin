@@ -10,6 +10,7 @@ from scipy.integrate import solve_ivp
 from soil_diskin.age_dist_utils import calc_age_dist_cdf
 from soil_diskin.compartmental_models import JSBACH
 from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY, T_MELT
+from soil_diskin.data_wrangling import jsbach_forcing, jsbach_site_forcing
 import subprocess
 
 from tests.conftest import require_inputs
@@ -111,12 +112,30 @@ class TestJSBACH(unittest.TestCase):
         for i in range(len(expected)):
             self.assertAlmostEqual(actual[i], expected[i], places=12)
 
-def _load_jsbach_forcing(path):
-    """Monthly-mean JSBACH forcing field, gap-filled, as the prediction script does."""
-    da = xr.open_dataarray(path).groupby('time.month').mean()
-    da = da.rio.write_crs('EPSG:4326')
-    da = da.rio.write_nodata(np.nan)
-    return da.rio.interpolate_na()
+def test_a_site_on_a_gap_in_the_jsbach_forcing_takes_the_nearest_cell_with_data(tmp_path, monkeypatch):
+    """Found on oort: Reunion's nearest JSBACH cell is ocean, and the age-distribution figure, which
+    sampled the forcing without the pipeline's gap filling, gave it a NaN JSBACH curve and stopped.
+    Pipeline and figure now sample through one function. Here a two-cell-wide sea: a site whose own
+    cell is sea takes the nearest land cell, a land site its own cell."""
+    from soil_diskin import data_wrangling
+    from notebooks.experimental import fig_age_distributions_fnew_quintiles as quintiles
+    lat, lon = np.array([-22., -21., -20.]), np.array([54., 55., 56., 57.])
+    time = pd.date_range('2000-01-01', periods=24, freq='MS')
+    cell = np.arange(lat.size * lon.size, dtype=float).reshape(lat.size, lon.size)
+    for name, unit in (('tas', 1.), ('pr', 1e-5), ('npp', 1e-8)):
+        values = np.broadcast_to(280 + cell, (time.size, *cell.shape)).copy() * unit
+        values[:, :, 1:3] = np.nan  # the sea: longitudes 55 and 56
+        xr.DataArray(values, dims=('time', 'latitude', 'longitude'), name=name,
+                     coords={'time': time, 'latitude': lat, 'longitude': lon}).to_netcdf(tmp_path / f'{name}.nc')
+    monkeypatch.setattr(data_wrangling, 'JSBACH_FORCING', str(tmp_path / '{}.nc'))
+    forcing = data_wrangling.jsbach_forcing()
+    _, T, P = data_wrangling.jsbach_site_forcing(forcing, -21.14, 55.77)  # nearest cell (-21, 56) is sea
+    np.testing.assert_allclose(T, 280 + cell[1, 3] - T_MELT)  # from (-21, 57), the nearest land
+    _, T, _ = data_wrangling.jsbach_site_forcing(forcing, -20.1, 54.2)  # the control, on land
+    np.testing.assert_allclose(T, 280 + cell[2, 0] - T_MELT)
+    site = pd.Series({'Latitude': -21.14, 'Longitude': 55.77})
+    operator, inputs = quintiles.jsbach_operator(site, *quintiles.load_jsbach_drivers())
+    assert np.isfinite(operator).all() and np.isfinite(inputs).all()
 
 
 class TestJSBACHFnewAccuracy(unittest.TestCase):
@@ -155,13 +174,8 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         require_inputs(*JSBACH_FORCING_FILES)
-        tas, pr, npp = (_load_jsbach_forcing(f) for f in JSBACH_FORCING_FILES)
-        sel = dict(longitude=cls.LON, latitude=cls.LAT, method='nearest')
-
-        # Same unit conversions as notebooks/04_JSBACH_model_predictions.py.
-        I = npp.sel(**sel).values * SECS_PER_DAY * DAYS_PER_YEAR * 1000  # gC/m2/yr
-        T = tas.sel(**sel).values - T_MELT                               # K -> C
-        P = pr.sel(**sel).values * SECS_PER_DAY * DAYS_PER_YEAR / 1000   # -> m/yr
+        # The forcing as notebooks/04_JSBACH_model_predictions.py samples it.
+        I, T, P = jsbach_site_forcing(jsbach_forcing(), cls.LAT, cls.LON)
 
         config = namedtuple('Config', ['a_i'])(np.array([0.72, 5.9, 0.28, 0.031]))
         EnvParams = namedtuple('EnvParams', ['I', 'T', 'P', 'd'])

@@ -264,10 +264,10 @@ oort-experiments)
   # The ISRaD cache, now beside the ISRaD layers: every cohort location with a usable NPP and SD.
   uv run --no-sync python -m notebooks.experimental.calibrate_lognormal_israd --check-npp
   status=0
+  #    Whatever the outcome, the run then writes the closing inventory (logs/experiments/inventory.md:
+  #    the deployed commit, each step's files and times, tracked outputs not remade, named variants,
+  #    figures to look at) and prints, as the output's last lines, the counts and each step not ok with its reason.
   uv run --no-sync python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments || status=$?
-  # 3. The closing inventory (logs/experiments/inventory.md), whatever the outcome: the deployed commit,
-  #    each step's files and times, tracked outputs not remade, named variants, figures to look at.
-  uv run --no-sync python -m soil_diskin.experimental.experiment_run inventory --logs ../logs/experiments
   exit $status
   ;;
 esac

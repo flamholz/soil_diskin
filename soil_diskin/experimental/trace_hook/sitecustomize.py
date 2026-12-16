@@ -4,11 +4,14 @@ soil_diskin.experimental.experiment_run puts this folder first on PYTHONPATH and
 trace folder in EXPERIMENT_TRACE_DIR; every Python process of the step (the script, its
 joblib workers, a Snakemake run and its scripts) then appends one line per open, rename
 or replace under the repository's results/ and figures/ to <trace folder>/<pid>.tsv:
-"r<TAB>path" for a read, "w<TAB>path" for a write. Without that variable it does nothing.
+"r<TAB>path<TAB>time" for a read, "w<TAB>path<TAB>time" for a write, the time in nanoseconds
+(time.time_ns, one clock for every process on the machine, so a step's processes can be put
+in one order). Without that variable it does nothing.
 Files opened by C libraries (netCDF, HDF5) are not seen.
 """
 import os
 import sys
+import time
 
 _folder = os.environ.get('EXPERIMENT_TRACE_DIR')
 if _folder:
@@ -29,7 +32,7 @@ if _folder:
     def _record(kind, value):
         path = _path(value)
         if path:
-            _log.write(f'{kind}\t{path}\n')
+            _log.write(f'{kind}\t{path}\t{time.time_ns()}\n')
 
     def _hook(event, args):
         if event == 'open':

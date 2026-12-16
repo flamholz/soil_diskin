@@ -3,7 +3,7 @@ import pandas as pd
 import xarray as xr
 from collections import namedtuple
 from soil_diskin.constants import *
-from soil_diskin.data_wrangling import parse_he_data
+from soil_diskin.data_wrangling import he_parameters, he_site_parameters
 from soil_diskin.compartmental_models import ReducedComplexModel
 
 """
@@ -19,19 +19,15 @@ turnover_14C = pd.read_csv('results/all_sites_14C_turnover.csv')
 #%% Create reduced complexity model predictions
 print("Generating reduced complexity model predictions...")
 model_names = {'CESM':'CESM1','IPSL':'IPSL-CM5A-LR','MRI':'MRI-ESM1'}
-file_names = {'CESM':'areacella_fx_CESM1-BGC_1pctCO2_r0i0p0',
-              'IPSL':'areacella_fx_IPSL-CM5A-LR_historicalNat_r0i0p0',
-              'MRI':'areacella_fx_MRI-ESM1_esmControl_r0i0p0'}
 
 all_site_params = []
 for model in ['CESM','IPSL','MRI']:
-    mod = parse_he_data(model=model, file_names=file_names)
-    extrapolated =  xr.concat([mod.sel(parameter=p).rio.write_nodata(np.nan).rio.set_spatial_dims('lon','lat').rio.write_crs(4326).rio.interpolate_na() for p in mod.parameter],dim='parameter')
+    extrapolated = he_parameters(model)  # gaps filled
     # Take each site's parameters from the nearest grid cell, as the CLM4.5 and JSBACH
     # predictions do. method='ffill' (used until 2026-11-02) took the cell at or below the
     # site's latitude and longitude instead, a neighboring cell for 73-86 of the 99 sites
     # depending on the model (IPSL cells are 1.9 x 3.75 degrees).
-    all_site_params.append(xr.concat([extrapolated.sel(lat=site_data.iloc[i]['Latitude'],lon=site_data.iloc[i]['Longitude'],method='nearest') for i in range(site_data.shape[0])],dim='site'))
+    all_site_params.append(xr.concat([he_site_parameters(extrapolated, site_data.iloc[i]['Latitude'], site_data.iloc[i]['Longitude']) for i in range(site_data.shape[0])],dim='site'))
 
 all_site_params = xr.concat(all_site_params,dim='model')
 all_site_params['model'] = ['CESM','IPSL','MRI']
