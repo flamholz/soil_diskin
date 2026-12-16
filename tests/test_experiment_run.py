@@ -269,6 +269,12 @@ def test_an_npp_table_other_than_its_record_is_refused(tmp_path):
     assert er.check_inputs(root) == ['results/02_npp/site_npp.csv is not the table its record describes (table_sha256)']
 
 
+def test_an_npp_record_without_a_table_digest_is_refused_not_crashed_on(tmp_path):
+    """Found on oort: the rehearsal's stub record has no table_sha256 and the gate died with KeyError."""
+    root = inputs(tmp_path)
+    (root / 'results/02_npp/site_npp.json').write_text(json.dumps({'stub': 'constant NPP', 'n_locations': 74}))
+    assert er.check_inputs(root) == ['results/02_npp/site_npp.csv: its record lacks table_sha256, sources']
+
 # The trace hook, in a real Python process.
 
 def test_the_hook_records_reads_and_writes_under_results_and_figures(tmp_path):

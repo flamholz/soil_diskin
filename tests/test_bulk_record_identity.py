@@ -6,6 +6,7 @@ alone failed on a duplicate key, or merged the two land uses into one. The table
 has both kinds of split pair, two same-use profiles of one record (still averaged) and
 an unsplit record.
 """
+import pytest
 import numpy as np
 import pandas as pd
 
@@ -96,3 +97,15 @@ def test_land_use_rmse_refuses_predictions_without_land_use(tmp_path, monkeypatc
         assert 'Land_Use' in str(error)
     else:
         raise AssertionError('predictions without land use were scored')
+
+
+def test_land_use_rmse_names_a_group_left_with_nothing_to_score(tmp_path, monkeypatch):
+    """Found on oort: a depth power-law table with no predictions left every group empty, and the bootstrap
+    died in np.concatenate. The refusal names the scale and the group; the scoring test above is the control."""
+    sites, _ = records()
+    predictions = prediction_tables(tmp_path, sites)
+    path = predictions / 'depth_resolved/power_law_model_predictions.csv'
+    pd.read_csv(path).assign(predicted_fnew=np.nan).to_csv(path, index=False)
+    monkeypatch.setattr(rmse_by_land_use, 'PREDICTIONS', predictions)
+    with pytest.raises(ValueError, match='No depth-resolved rows to score for CROP'):
+        rmse_by_land_use.summarize(rmse_by_land_use.load_pairs())

@@ -323,6 +323,10 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
             problems.append(f'{table} or its record is missing')
             continue
         meta = json.loads(record.read_text())
+        lacking = [key for key in ('table_sha256', 'sources') if key not in meta]
+        if lacking:  # a stub or hand-made record: not a table the NPP query wrote
+            problems.append(f'{table}: its record lacks {", ".join(lacking)}')
+            continue
         if file_digest(root / table) != meta['table_sha256']:
             problems.append(f'{table} is not the table its record describes (table_sha256)')
         if set(meta['sources']) != sources:
@@ -341,7 +345,7 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
             rows(fits, expected['bulk_records'])
         cache = root / 'results/experimental/israd_npp.csv'
         record = cache.with_suffix('.json')
-        if not (cache.exists() and record.exists()) or file_digest(cache) != json.loads(record.read_text())['table_sha256']:
+        if not (cache.exists() and record.exists()) or file_digest(cache) != json.loads(record.read_text()).get('table_sha256'):
             problems.append('results/experimental/israd_npp.csv is missing or not the table its record describes')
     return problems
 

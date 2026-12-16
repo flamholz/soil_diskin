@@ -91,6 +91,9 @@ def summarize(tables):
     for scale, pairs in tables.items():
         for group in GROUPS:
             subset = pairs if group == 'All' else pairs[pairs.land_use.eq(group)]
+            if subset.empty:
+                raise ValueError(f'No {scale} rows to score for {group}: '
+                                 'no row there has an observation and both models\' predictions')
             rows.append({'scale': scale, 'land_use': group, **score(subset, rng)})
     return pd.DataFrame(rows)
 
