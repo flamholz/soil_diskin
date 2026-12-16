@@ -1,16 +1,16 @@
-"""Bare fallows that were grassland: each model's fit, and how turnover and radiocarbon age covary across its fits.
+"""Bare fallows that were grassland: both models' fits, and how turnover and radiocarbon age covary across them.
 
 Run: python -m notebooks.experimental.bare_fallow_grassland_ensembles [--plot-only] [--n-jobs 4]
 Reads results/experimental/bare_fallow_rate_fits{,_bands}.csv (bare_fallow_rate_fits.py) and the
 series of bare_fallow_log_time.py; writes results/experimental/bare_fallow_grassland_ensemble.csv
-(the draws) and figures/experimental/bare_fallow_grassland_{lognormal,powerlaw}.{png,svg}.
---plot-only redraws the figures from the saved draws.
+(the draws) and figures/experimental/bare_fallow_grassland.{png,svg}.
+--plot-only redraws the figure from the saved draws.
 
 Sites: every series whose site had grassland before the fallow (previous_lu in the site metadata
 of Fujisaki et al. 2026): Rothamsted, Versailles, Grignon and Fagnieres.
 
-Top row: the stock divided by the first measurement (bars: its standard error), with the best
-fit and the 95% profile band of bare_fallow_rate_fits.py, read from its tables.
+Top row: the stock divided by the first measurement (bars: its standard error), with each model's
+best fit and 95% profile band from bare_fallow_rate_fits.py, read from its tables.
 
 Bottom row: the fits the data allow, as draws from each fit's posterior. The model, data, search
 coordinates and bounds are those of bare_fallow_rate_fits.py (SEARCH, scaled_sse): least squares on
@@ -23,9 +23,10 @@ Each draw gives the turnover time (model T) and the steady-state fraction modern
 data/14C_atm_annot.csv (lognormal: LognormalQuadrature, which agrees with describe()'s
 calc_radiocarbon_ratio_ss; power law: PowerLawAtmosphere.exact, as describe() does). The
 radiocarbon age is the conventional (Libby) age, -8033 ln(fm); fm above 1 gives a negative age.
-Ellipses are the 68% and 95% normal ellipses of the draws' covariance in the plotted coordinates
-(log10 turnover, radiocarbon age). The share of draws inside each tests the shape: a Gaussian
-cloud puts 68% and 95% inside; a dense core with a long tail puts more inside the 68% one.
+Each model's shaded area is the region holding 95% of its draws, in the plotted coordinates
+(log10 turnover, radiocarbon age): a Gaussian kernel density estimate of the draws (scipy's
+gaussian_kde, Scott's bandwidth) cut at the density that 95% of the draws exceed. Unlike a normal
+ellipse it follows a skewed cloud, such as a dense core with a long tail.
 """
 
 import argparse
@@ -34,11 +35,10 @@ import sys
 
 import matplotlib.pyplot as plt
 from matplotlib import ticker
-from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from scipy.stats import chi2
+from scipy.stats import gaussian_kde
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -55,7 +55,7 @@ FIGURE = ROOT / 'figures/experimental/bare_fallow_grassland'
 LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
 DRAWS, ZOOM_LOG_DENSITY, ROUNDS = 2000, 9., 3
 LIBBY_MEAN_LIFE = 8033.  # years; defines the conventional radiocarbon age
-LEVELS = (.68, .95)
+LEVEL = .95  # share of the draws inside each model's shaded region
 # mu = (mu - sigma^2) + sigma^2 reaches 2 + 25 at the lognormal search bounds.
 QUADRATURE = dict(mu_bounds=(-16., 27.), sigma_bounds=(.05, 5.))
 
@@ -116,18 +116,15 @@ def radiocarbon_age(fm):
     return -LIBBY_MEAN_LIFE * np.log(fm)
 
 
-def ellipse(x, y, level, points=200):
-    """Outline of the normal ellipse holding `level` of a 2-D Gaussian with the points' mean and covariance."""
-    values, vectors = np.linalg.eigh(np.cov(x, y))
-    angle = np.linspace(0, 2 * np.pi, points)
-    circle = np.sqrt(chi2.ppf(level, 2) * values)[:, None] * np.stack([np.cos(angle), np.sin(angle)])
-    return (vectors @ circle).T + [x.mean(), y.mean()]
-
-
-def share_inside(x, y, level):
-    centred = np.column_stack([x - x.mean(), y - y.mean()])
-    distance = np.einsum('ij,jk,ik->i', centred, np.linalg.inv(np.cov(x, y)), centred)
-    return np.mean(distance <= chi2.ppf(level, 2))
+def density_region(x, y, level=LEVEL, points=200):
+    """Grid, kernel density of the points on it, and the density that `level` of the points exceed."""
+    kde = gaussian_kde(np.vstack([x, y]))
+    threshold = np.quantile(kde(np.vstack([x, y])), 1 - level)
+    pad = [.15 * np.ptp(v) for v in (x, y)]
+    grid = np.meshgrid(np.linspace(x.min() - pad[0], x.max() + pad[0], points),
+                       np.linspace(y.min() - pad[1], y.max() + pad[1], points))
+    density = kde(np.vstack([g.ravel() for g in grid])).reshape(grid[0].shape)
+    return grid, density, threshold
 
 
 def site_radiocarbon(site_name):
@@ -139,20 +136,21 @@ def site_radiocarbon(site_name):
 
 
 def plain_log_ticks(ax):
-    """Log x axis with plain-number ticks: 1, 2, 5 per decade over a narrow range, 1 per decade otherwise."""
+    """Log x axis with plain-number ticks, more per decade the fewer decades it spans."""
     low, high = ax.get_xlim()
-    subs = (1., 2., 5.) if np.log10(high / low) < 2 else (1.,)
+    decades = np.log10(high / low)
+    subs = (1., 2., 3., 5.) if decades < 1 else (1., 2., 5.) if decades < 2 else (1.,)
     ax.xaxis.set_major_locator(ticker.LogLocator(subs=subs))
     ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda value, _: f'{value:g}'))
     ax.xaxis.set_minor_formatter(ticker.NullFormatter())
 
 
-def plot(model_name, all_series, draws, fits, bands):
-    style = STYLES[model_name]
+def plot(all_series, draws, fits, bands):
     starts = fujisaki_table('site_metadata.csv').set_index('site_name')['start_date']
     fig, axes = plt.subplots(2, len(all_series), figsize=(3.4 * len(all_series), 7.6),
                              layout='constrained', squeeze=False)
     for (top, bottom), series in zip(axes.T, all_series):
+        extent = []  # the shaded regions' corners and the measured ages, to set the limits
         name, first = series['name'], series['stocks'][0]
         start = int(starts[series['site_name']])
         top.set_title(f"{name}, {start}–{start + int(series['years'][-1])}\n{series['description']}",
@@ -160,30 +158,39 @@ def plot(model_name, all_series, draws, fits, bands):
         top.errorbar(series['years'][1:], series['stocks'][1:] / first,
                      yerr=series['stock_errors'][1:] / first, fmt='o', color=INK, markersize=4,
                      elinewidth=1, label='measured (± SE)', zorder=3)
-        curve = bands[(bands['name'] == name) & (bands['model'] == model_name)]
-        curve = curve[curve['years'] <= series['years'][-1]]
-        top.fill_between(curve['years'], curve['low'], curve['high'], color=style['color'], alpha=.18,
-                         linewidth=0, label='95% profile band')
-        top.plot(curve['years'], curve['best'], color=style['color'], linewidth=2, label='best fit')
-        top.set(xscale='log', xlabel='years since fallow start')
+        for model_name, style in STYLES.items():
+            curve = bands[(bands['name'] == name) & (bands['model'] == model_name)]
+            curve = curve[curve['years'] <= series['years'][-1]]
+            top.fill_between(curve['years'], curve['low'], curve['high'], color=style['color'], alpha=.2,
+                             linewidth=0, label=f"{style['label']}: 95% band")
+            top.plot(curve['years'], curve['best'], color=style['color'], linestyle=style['linestyle'],
+                     linewidth=2, label=f"{style['label']}: best fit")
 
-        site = draws[(draws['name'] == name) & (draws['model'] == model_name)]
-        x, y = np.log10(site['turnover_years'].to_numpy()), radiocarbon_age(site['fm'].to_numpy())
-        bottom.scatter(10**x, y, s=3, color=style['color'], alpha=.25, linewidth=0,
-                       label='posterior draws', rasterized=True)
-        for level, linestyle in zip(LEVELS, ['-', '--']):
-            outline = ellipse(x, y, level)  # in (log10 T, age), drawn on the log T axis
-            bottom.plot(10**outline[:, 0], outline[:, 1], color=INK, linewidth=1.3, linestyle=linestyle,
-                        label=f'{level:.0%} ellipse')
-        best = fits.loc[(model_name, name)]
-        bottom.plot(best['turnover_years'], radiocarbon_age(best['fm']), '*', color=INK,
-                    markersize=11, markeredgecolor='white', label='best fit', zorder=4)
+            site = draws[(draws['name'] == name) & (draws['model'] == model_name)]
+            x, y = np.log10(site['turnover_years'].to_numpy()), radiocarbon_age(site['fm'].to_numpy())
+            (grid_x, grid_y), density, threshold = density_region(x, y)
+            inside = density >= threshold
+            extent += [(grid_x[inside].min(), grid_y[inside].min()), (grid_x[inside].max(), grid_y[inside].max())]
+            bottom.scatter(10**x, y, s=2, color=style['color'], alpha=.12, linewidth=0, rasterized=True)
+            # The region is found in (log10 T, age) and drawn on the log T axis.
+            bottom.contourf(10**grid_x, grid_y, density, levels=[threshold, np.inf], colors=[style['color']],
+                            alpha=.3)
+            bottom.contour(10**grid_x, grid_y, density, levels=[threshold], colors=[style['color']],
+                           linewidths=1.2, linestyles=style['linestyle'])
+            bottom.fill([], [], color=style['color'], alpha=.3, label=f"{style['label']}: {LEVEL:.0%} of draws")
+            best = fits.loc[(model_name, name)]
+            bottom.plot(best['turnover_years'], radiocarbon_age(best['fm']), style['marker'],
+                        color=style['color'], markersize=8, markeredgecolor='white',
+                        label=f"{style['label']}: best fit", zorder=4)
         for label, fm in site_radiocarbon(series['site_name']):
             bottom.axhline(radiocarbon_age(fm), color=MUTED, linewidth=1, linestyle=':',
                            label=f'measured ¹⁴C: {label}')
-        inside = ' / '.join(f'{share_inside(x, y, level):.0%}' for level in LEVELS)
-        bottom.text(.03, .97, f'draws inside the 68% / 95% ellipse: {inside}',
-                    transform=bottom.transAxes, fontsize=8, color=MUTED, va='top')
+            extent.append((extent[0][0], radiocarbon_age(fm)))
+        (x_low, y_low), (x_high, y_high) = np.min(extent, axis=0), np.max(extent, axis=0)
+        margin = .08 * np.array([x_high - x_low, y_high - y_low])
+        bottom.set_xlim(10**(x_low - margin[0]), 10**(x_high + margin[0]))
+        bottom.set_ylim(y_low - margin[1], y_high + margin[1])
+        top.set(xscale='log', xlabel='years since fallow start')
         bottom.set(xscale='log', xlabel='turnover time (years)')
         for ax in (top, bottom):
             ax.grid(color=GRID, linewidth=.8)
@@ -198,15 +205,13 @@ def plot(model_name, all_series, draws, fits, bands):
     for ax in axes[1]:
         for handle, label in zip(*ax.get_legend_handles_labels()):
             shown.setdefault(label, handle)
-    shown[f'posterior draws ({DRAWS} per site)'] = Line2D([], [], marker='o', linestyle='', markersize=4,
-                                                          color=style['color'], alpha=.6)
-    del shown['posterior draws']
     fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=len(shown), fontsize=8,
                frameon=False)
-    fig.suptitle(f"{style['label'].capitalize()} fits to the grassland-prior bare fallows: "
-                 'fits (top), turnover and radiocarbon age across the fits the data allow (bottom)',
+    fig.suptitle('Lognormal and power-law fits to the grassland-prior bare fallows\n'
+                 'Top: best fits with 95% bands.  Bottom: turnover against radiocarbon age, '
+                 f'the region holding {LEVEL:.0%} of {DRAWS} posterior draws per fit',
                  fontsize=11, color=INK)
-    save(fig, FIGURE.with_name(f'{FIGURE.name}_{model_name}'))
+    save(fig, FIGURE)
 
 
 def main():
@@ -227,8 +232,7 @@ def main():
     summary = draws.assign(age=radiocarbon_age(draws['fm'])).groupby(['model', 'name'], sort=False)
     print(summary[['turnover_years', 'fm', 'age']].quantile([.025, .5, .975]).unstack()
           .to_string(float_format=lambda v: f'{v:.3g}'))
-    for model_name in SEARCH:
-        plot(model_name, all_series, draws, fits, bands)
+    plot(all_series, draws, fits, bands)
 
 
 if __name__ == '__main__':
