@@ -28,8 +28,13 @@ AbstractDiskinModel.radiocarbon_age_integrand).
 
 Run from the repository root:
     .venv/bin/python notebooks/experimental/03h_calibrate_weibull_model.py
+
+Writes results/experimental/03h_weibull_model_optimization_results.csv. The
+pipeline's own Weibull fits (rule calibrate_weibull, notebooks/03d) own
+results/03_calibrate_models/weibull_model_optimization_results.csv, so this
+experiment no longer writes there.
 """
-from os import path
+from os import makedirs, path
 
 import numpy as np
 import pandas as pd
@@ -178,8 +183,9 @@ merged_result_df = pd.merge(merged_result_df, result_df_95.add_suffix('_95'),
 print(f'the Maximum objective value is {result_df["objective_value"].max():.3e}')
 
 #%% Save the result to a CSV file
-output_dir = 'results/03_calibrate_models'
-output_fname = 'weibull_model_optimization_results.csv'
+output_dir = 'results/experimental'
+output_fname = '03h_weibull_model_optimization_results.csv'
 output_path = path.join(output_dir, output_fname)
+makedirs(output_dir, exist_ok=True)
 merged_result_df.to_csv(output_path, index=False)
 print(f'wrote {output_path}')

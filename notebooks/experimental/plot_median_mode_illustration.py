@@ -19,7 +19,7 @@ t0 = exp(-mu + sigma**2 - EulerGamma - sigma) is an illustrative lower
 one-sigma boundary, NOT an optimized onset of a proven power-law regime.
 No curves are shifted to force agreement. The dashed middle reference is
 p(k_mode)/T = 1/(sigma*sqrt(2*pi)). Saved fits are reused without refitting.
-Outputs: comparison + individual PNG/SVG figures, and a 99-record diagnostic CSV.
+Outputs: comparison + individual PNG/SVG figures, and a diagnostic CSV of every record.
 """
 
 import argparse
@@ -55,7 +55,7 @@ def load_data():
     ln = read_output(FITS / "03b_lognormal_predictions_calcurve_python.csv")
     fl = read_output(FITS / "powerlaw_model_optimization_results.csv")
     lu = read_output(FITS / "loguniform_model_optimization_results.csv")
-    assert len(sites) == len(obs) == len(ln) == len(fl) == len(lu) == 99
+    assert len(obs) == len(ln) == len(fl) == len(lu) == len(sites), "tables differ in records"
     for table in (obs, ln, fl, lu):
         for key in ("Latitude", "Longitude", "fm", "turnover"):
             if key in table:
@@ -316,7 +316,7 @@ def main():
     save_figure(rows, curves, args.output_dir, "median_mode_comparison")
     for i in selected:
         save_figure(data.loc[[i]], curves, args.output_dir, f"median_mode_record_{i}")
-    print(f"Saved {len(selected)} examples and diagnostics for all 99 records to {args.output_dir}")
+    print(f"Saved {len(selected)} examples and diagnostics for all {len(data)} records to {args.output_dir}")
 
 
 if __name__ == "__main__":

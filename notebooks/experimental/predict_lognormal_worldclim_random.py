@@ -1,8 +1,8 @@
 """Compare random nested CV and in-sample fit with saved grouped-CV results.
 
-Same 74 site summaries, predictors, model grids, repeat count, and seeds as
+Same location summaries, predictors, model grids, repeat count, and seeds as
 predict_lognormal_worldclim.py. Random folds ignore climate and spatial groups.
-In-sample R² fits and scores all 74 sites; its tuning uses random 3-fold CV.
+In-sample R² fits and scores all locations; its tuning uses random 3-fold CV.
 """
 
 import json
@@ -55,7 +55,7 @@ def main():
     data.to_csv(OUTPUT / 'site_data.csv')
     metadata = json.loads((PREVIOUS / 'method.json').read_text())
     metadata.update(groups=None, protocol='Shuffled KFold for both outer and inner splits.',
-                    training_scores='All 74 sites used for fitting and scoring; 3-fold random CV for tuning.',
+                    training_scores=f'All {len(data)} locations used for fitting and scoring; 3-fold random CV for tuning.',
                     source_data=str(PREVIOUS / 'site_data.csv'))
     (OUTPUT / 'method.json').write_text(json.dumps(metadata, indent=2) + '\n')
     estimates, diagnostics = [], []
@@ -117,10 +117,10 @@ def main():
     print('Random-fold test observations with matching climate in training: '
           f'{split_table.matching_climate_in_train.mean():.1%}; '
           f'with training neighbor <100 km: {split_table.nearest_train_km.lt(100).mean():.1%}.', flush=True)
-    plot_comparison(combined, training)
+    plot_comparison(combined, training, len(data))
 
 
-def plot_comparison(summary, training):
+def plot_comparison(summary, training, n_locations):
     plt.style.use(ROOT / 'notebooks/style.mpl')
     plt.rcParams.update({'font.size': 11, 'axes.titlesize': 13, 'axes.labelsize': 11,
                          'xtick.labelsize': 10, 'ytick.labelsize': 10, 'legend.fontsize': 10})
@@ -144,7 +144,7 @@ def plot_comparison(summary, training):
         ax.spines[['top', 'right']].set_visible(False)
     axes[0, 0].invert_yaxis()
     fig.suptitle('WorldClim prediction: effect of the validation method', fontsize=18, y=.985)
-    fig.text(.5, .94, 'Same 74 locations, 19 predictors, targets, and model grids', ha='center', fontsize=11)
+    fig.text(.5, .94, f'Same {n_locations} locations, 19 predictors, targets, and model grids', ha='center', fontsize=11)
     handles, names = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, names, loc='lower center', bbox_to_anchor=(.55, .055), ncol=2, frameon=False)
     fig.text(.5, .025, 'CV: five repeats of nested five-fold validation. Training fit scores the same data used to fit the model.',

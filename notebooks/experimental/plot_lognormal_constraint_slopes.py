@@ -142,7 +142,7 @@ def plot(data, curves, metadata):
            ylabel=r"Mean incoming log rate, $\mu$")
     ax.text(.04, .96, rf"Observed: $\mu={slopes['observed']:.2f}\sigma"
             rf"{metadata['observed_intercept']:+.2f}$"+"\n"
-            +f"99 bulk fits · r = {metadata['observed_r']:.3f}",
+            +f"{metadata['n_records']} bulk fits · r = {metadata['observed_r']:.3f}",
             transform=ax.transAxes, va="top", fontsize=11,
             bbox={"facecolor": "white", "edgecolor": "none", "alpha": .9})
 
@@ -192,7 +192,7 @@ def plot(data, curves, metadata):
                frameon=False, columnspacing=2, handlelength=3)
     fig.suptitle("Why the observed slope lies between the two calibration constraints",
                  fontsize=19, y=.975)
-    fig.text(.5, .919, "The same 99 bulk-soil inputs as the original mean-versus-spread figure, "
+    fig.text(.5, .919, f"The same {metadata['n_records']} bulk-soil inputs as the original mean-versus-spread figure, "
              "refit under main's atmosphere; natural log rates with k in yr⁻¹",
              ha="center", fontsize=11.5, color="#50565C")
     fig.text(.5, .245, rf"Slopes evaluated at the reference soil: $\sigma_0={center['sigma']:.3f}$, "

@@ -78,3 +78,80 @@ def test_fetch_rejects_unexpected_columns():
     locations = pd.DataFrame({'latitude': [0.], 'longitude': [0.]})
     with fake_earth_engine(pd.DataFrame({'row': [0], 'mean': [10.], 'pixel_count': [4]})), pytest.raises(ValueError, match='unexpected'):
         fetch_modis_npp(locations)
+
+
+class EEException(Exception):
+    """Stands in for ee.EEException, which ee.Initialize raises for a missing or expired login."""
+
+
+def earth_engine_login(valid):
+    """A mocked `ee` whose saved login is `valid`; ee.Authenticate() signs in (in a test, at once).
+
+    ee.Initialize opens nothing: without a valid login it raises, as earthengine-api 1.5.23's
+    data.get_persistent_credentials does. ee.Authenticate is what opens a sign-in.
+    """
+    ee = MagicMock()
+    ee.EEException = EEException
+    state = {'valid': valid}
+
+    def initialize(project=None):
+        if not state['valid']:
+            raise EEException('Please authorize access to your Earth Engine account')
+
+    def authenticate():
+        state['valid'] = True
+    ee.Initialize.side_effect = initialize
+    ee.Authenticate.side_effect = authenticate
+    return ee
+
+
+class Stdin:
+    def __init__(self, tty):
+        self.tty = tty
+
+    def isatty(self):
+        return self.tty
+
+
+def initializers():
+    """Every function that starts Earth Engine: npp's, and the two that now go through it."""
+    from soil_diskin import npp, soilgrids_utils
+    from soil_diskin.experimental import site_inputs
+    return {'npp.initialize': npp.initialize,
+            'soilgrids_utils.initialize_earth_engine': soilgrids_utils.initialize_earth_engine,
+            'experimental.site_inputs.fetch_npp': lambda: site_inputs.fetch_npp(
+                pd.DataFrame({'Latitude': [0.], 'Longitude': [0.]}))}
+
+
+@pytest.mark.parametrize('name', list(initializers()))
+def test_a_job_with_an_expired_login_stops_at_once_naming_the_sign_in(monkeypatch, name):
+    """A queued job has no terminal: it must not start a sign-in nobody can finish."""
+    ee = earth_engine_login(valid=False)
+    monkeypatch.setitem(sys.modules, 'ee', ee)
+    monkeypatch.setitem(sys.modules, 'geemap', MagicMock())
+    monkeypatch.setattr('soil_diskin.soilgrids_utils.ee', ee)
+    monkeypatch.setattr(sys, 'stdin', Stdin(tty=False))
+    with pytest.raises(RuntimeError, match=r'uv run python -c "import ee; ee.Authenticate\(\)"'):
+        initializers()[name]()
+    ee.Authenticate.assert_not_called()
+
+
+def test_a_job_with_a_valid_login_initializes_with_the_configured_project(monkeypatch):
+    import yaml
+    from soil_diskin import npp
+    ee = earth_engine_login(valid=True)
+    monkeypatch.setitem(sys.modules, 'ee', ee)
+    monkeypatch.setattr(sys, 'stdin', Stdin(tty=False))
+    npp.initialize()
+    project = yaml.safe_load((npp.ROOT / 'config.yaml').read_text())['earth_engine']['project']
+    ee.Initialize.assert_called_with(project=project)
+
+
+def test_a_person_at_a_terminal_with_an_expired_login_is_still_signed_in(monkeypatch):
+    """Control: the interactive sign-in is kept."""
+    from soil_diskin import npp
+    ee = earth_engine_login(valid=False)
+    monkeypatch.setitem(sys.modules, 'ee', ee)
+    monkeypatch.setattr(sys, 'stdin', Stdin(tty=True))
+    npp.initialize()
+    ee.Authenticate.assert_called_once()

@@ -2,7 +2,7 @@
 
 Run: .venv/bin/python notebooks/experimental/plot_soft_cutoff_scan_rates.py
 Outputs k*p(k) (density per natural log rate) and p(k), both on log-log axes.
-Power-law colors encode each alpha's KGE across all 99 Balesdent records.
+Power-law colors encode each alpha's KGE across all Balesdent records.
 Uses central-stock input-rate distributions; no refitting or window normalization.
 """
 
@@ -124,14 +124,14 @@ def main():
         ax.xaxis.label.set_size(13)
         ax.yaxis.label.set_size(13)
         bar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax, pad=.025, fraction=.045)
-        bar.set_label("Balesdent KGE · 99 records · Higher is better", fontsize=12)
+        bar.set_label(f"Balesdent KGE · {len(sites)} records · Higher is better", fontsize=12)
         bar.set_ticks(np.linspace(norm.vmin, norm.vmax, 6))
         bar.ax.yaxis.set_major_formatter(FormatStrFormatter("%.3f"))
         fig.suptitle("Input-rate distributions: all 19 soft-cutoff power laws", fontsize=19, y=.97)
         ax.set_title(f"Site {site_row} · {site.Latitude:.4f}°, {site.Longitude:.4f}° · "
                      f"Turnover = {site.turnover:.2f} yr · Fm = {site.fm:.4f}", fontsize=11, pad=15)
         fig.text(.5, .088, r"$\alpha=0.05,\ 0.10,\ \ldots,\ 0.95$ · Central-stock fits · "
-                 "Colors show KGE across all 99 Balesdent records", ha="center", fontsize=10)
+                 f"Colors show KGE across all {len(sites)} Balesdent records", ha="center", fontsize=10)
         fig.text(.5, .049, rf"Log-uniform $k_{{\max}}={mantissa:.2f}\times10^{{{exponent}}}$ yr$^{{-1}}$ "
                  rf"(off scale); {100 * masses['loguniform']:.1f}% of its probability is in view.",
                  ha="center", fontsize=10)
@@ -148,7 +148,7 @@ def main():
                     lognormal_parameters=dict(mu=ln.mu, sigma=ln.sigma),
                     loguniform_parameters=dict(k_min=lu.k_min, log_width=lu.log_width, log_k_max=lu.log_k_max),
                     x_limits=[k_lo, k_hi], primary_y_quantity="k*p(k)", density_measure="d(ln(k))",
-                    color_quantity="Balesdent KGE across all 99 records (correlation, mean ratio, CV ratio)",
+                    color_quantity=f"Balesdent KGE across all {len(sites)} records (correlation, mean ratio, CV ratio)",
                     color_limits=[norm.vmin, norm.vmax],
                     probability_in_view=masses, normalization_checks=checks,
                     source_sha256={str(p.relative_to(ROOT)): file_digest(p) for p in sources + [Path(__file__)]})

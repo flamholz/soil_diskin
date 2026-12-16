@@ -3,7 +3,7 @@
 fig_weibull_vs_others.py
 
 Scatter the hockey-stick (Weibull) F_new predictions against the power-law and
-lognormal continuum-model predictions, across all 99 Balesdent sites. Shows how
+lognormal continuum-model predictions, across all Balesdent sites. Shows how
 closely the three continuum models agree despite different survival functions
 (all are calibrated to the same per-site turnover + 14C).
 

@@ -1,4 +1,5 @@
 """Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
+from pathlib import PurePosixPath
 import shutil
 
 import numpy as np
@@ -167,3 +168,112 @@ def test_an_experiment_table_keeps_its_own_modeled_T():
     own = pd.DataFrame({'t_min': [1.], 't_max': [9.], 'alpha': [.5], 'objective_value': [0.], 'modeled_T': [5.],
                         'modeled_14C': [.9], 'params_valid': [True], 'turnover': [5.], 'fm': [.9]})
     pd.testing.assert_frame_equal(to_experiment_names(own, path), own)
+
+
+# Calls that write their target to disk, and the argument that names it (None: the receiver).
+WRITERS = {'to_csv': 0, 'to_json': 0, 'to_parquet': 0, 'to_excel': 0, 'to_pickle': 0, 'to_netcdf': 0,
+           'savefig': 0, 'save': 0, 'savez': 0, 'savez_compressed': 0, 'savetxt': 0,
+           'write_text': None, 'write_bytes': None}
+
+
+def written_paths(source):
+    """(line, path) for each file a script writes, as far as its path can be read from the source.
+
+    A path is rebuilt from string literals, f-strings, `/`, os.path.join, Path(), with_suffix and
+    the names it is assigned from; the repository root (anything built from __file__) is ''. A part
+    that cannot be read (a loop variable, a dict entry) becomes '*'. Paths whose folder or file name
+    is unknown are left out, since they could be anywhere.
+    """
+    import ast
+    import itertools
+    tree = ast.parse(source)
+    assigned = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    assigned.setdefault(target.id, []).append(node.value)
+
+    def render(node, seen=frozenset()):
+        if '__file__' in ast.unparse(node) and not isinstance(node, ast.BinOp):
+            return {''}
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return {node.value}
+        if isinstance(node, ast.JoinedStr):
+            parts = [render(v.value if isinstance(v, ast.FormattedValue) else v, seen) for v in node.values]
+            return {''.join(p) for p in itertools.islice(itertools.product(*parts), 50)}
+        if isinstance(node, ast.Name) and node.id in assigned and node.id not in seen:
+            return set().union(*(render(value, seen | {node.id}) for value in assigned[node.id]))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Div, ast.Add)):
+            glue = '/' if isinstance(node.op, ast.Div) else ''
+            return {a + glue + b if a else b for a in render(node.left, seen) for b in render(node.right, seen)}
+        if isinstance(node, ast.Call) and isinstance(node.func, (ast.Attribute, ast.Name)):
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id
+            if name == 'join' and node.args:
+                return {'/'.join(p.rstrip('/') for p in parts if p)
+                        for parts in itertools.product(*(render(a, seen) for a in node.args))}
+            if name == 'Path' and node.args:
+                return render(node.args[0], seen)
+            if name == 'with_suffix' and node.args:
+                return {str(PurePosixPath(p).with_name(PurePosixPath(p).stem + s)) if PurePosixPath(p).name else p
+                        for p in render(node.func.value, seen) for s in render(node.args[0], seen)}
+        return {'*'}
+
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in WRITERS:
+            index = WRITERS[node.func.attr]
+            target = node.func.value if index is None else (node.args[0] if node.args else None)
+            for path in render(target) if target is not None else ():
+                path = path.replace('//', '/').removeprefix('./')
+                parts = path.split('/')
+                if '*' not in parts[0] and parts[-1].strip('*.'):
+                    found.append((node.lineno, path))
+    return found
+
+
+def rule_outputs_written(source):
+    """The files a script writes that a Snakemake rule declares as its output."""
+    import fnmatch
+    outputs = [str(output) for rule in pipeline_tables._rules() for output in rule.output]
+    hits = []
+    for line, path in written_paths(source):
+        if '*' not in path:
+            if producer(ROOT / path):
+                hits.append((line, path))
+        elif any(len(o.split('/')) == len(path.split('/'))
+                 and all(fnmatch.fnmatchcase(a, b) for a, b in zip(o.split('/'), path.split('/')))
+                 for o in outputs):
+            hits.append((line, path))
+    return hits
+
+
+def test_the_write_finder_tells_pipeline_files_from_an_experiments_own():
+    pipeline = '''
+merged.to_csv(path.join('results/03_calibrate_models', 'weibull_model_optimization_results.csv'), index=False)
+result.to_csv('results/04_model_predictions/weibull_model_predictions.csv', index=False)
+ROOT = Path(__file__).resolve().parents[2]
+for ext in ("png", "svg"):
+    fig.savefig(ROOT / "figures" / f"figS3.{ext}")
+'''
+    own = '''
+prepared.to_csv(output_dir / 'all_sites_14C_turnover.csv', index=False)
+result.to_csv('results/experimental/03h_weibull_model_optimization_results.csv', index=False)
+table.to_csv('results/04_model_predictions/power_law_model_predictions_julia.csv', index=False)
+pd.read_csv('results/04_model_predictions/weibull_model_predictions.csv')
+STEM = ROOT / "figures/experimental/sigma_vs_powerlaw_ratio"
+fig.savefig(STEM.with_suffix(".png"))
+'''
+    assert [path for _, path in rule_outputs_written(pipeline)] == [
+        'results/03_calibrate_models/weibull_model_optimization_results.csv',
+        'results/04_model_predictions/weibull_model_predictions.csv', 'figures/figS3.*']
+    assert rule_outputs_written(own) == []
+
+
+def test_no_experiment_writes_a_file_a_pipeline_rule_makes():
+    """Run after the pipeline, such an experiment silently replaces the pipeline's file
+    (03h wrote the Weibull fit table, 04c the Weibull predictions)."""
+    scripts = sorted((ROOT / 'notebooks/experimental').glob('*.py')) + sorted(
+        (ROOT / 'soil_diskin/experimental').glob('*.py'))
+    found = {path.name: hits for path in scripts if (hits := rule_outputs_written(path.read_text()))}
+    assert found == {}

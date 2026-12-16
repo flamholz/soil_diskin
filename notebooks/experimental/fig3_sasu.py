@@ -2,7 +2,7 @@
 """
 fig3_sasu.py
 
-Experimental re-make of fig3 (predicted vs observed F_new over the 99 Balesdent
+Experimental re-make of fig3 (predicted vs observed F_new over all Balesdent
 sites) in which the CLM4.5 panel uses the SASU-normalized predictions from
 notebooks/experimental/04_CLM45_model_predictions_sasu.py instead of the
 tracer-end normalization used in results/04_model_predictions/CLM45_fnew.csv.

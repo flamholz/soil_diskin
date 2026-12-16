@@ -14,6 +14,10 @@ The 5%/95% columns propagate the turnover-uncertainty calibrations.
 
 Run from the repository root:
     .venv/bin/python notebooks/experimental/04c_collect_weibull_predictions.py
+
+Reads the fits of 03h_calibrate_weibull_model.py and writes
+results/experimental/04c_weibull_model_predictions.csv. The pipeline (step 04)
+owns results/04_model_predictions/weibull_model_predictions.csv.
 """
 
 from soil_diskin.experimental.pipeline_tables import read_output
@@ -49,11 +53,10 @@ def generate_predictions(model_class, params_df, param_names):
 
 
 #%% Weibull / hockey-stick model
-fname = 'weibull_model_optimization_results.csv'
-weibull_params = read_output(f'results/03_calibrate_models/{fname}')
+weibull_params = read_output('results/experimental/03h_weibull_model_optimization_results.csv')
 
 result = generate_predictions(WeibullDisKin, weibull_params, ['k', 'alpha'])
 
-output_path = 'results/04_model_predictions/weibull_model_predictions.csv'
+output_path = 'results/experimental/04c_weibull_model_predictions.csv'
 result.to_csv(output_path, index=False)
 print(f'wrote {output_path}')

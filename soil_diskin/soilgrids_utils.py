@@ -19,14 +19,12 @@ with open('config.yaml', 'r') as f:
     config = yaml.safe_load(f)
     
 def initialize_earth_engine():
-    """Initialize Earth Engine. Call this before using any EE functions."""
-    try:
-        ee.Authenticate()  # Authenticate Earth Engine
-        ee.Initialize(project=config['earth_engine']['project'])
-    except Exception as e:
-        print("Earth Engine initialization failed. Attempting authentication...")
-        ee.Authenticate()
-        ee.Initialize()
+    """Initialize Earth Engine. Call this before using any EE functions.
+
+    soil_diskin.npp.initialize: the saved login first, a sign-in only when interactive.
+    """
+    from soil_diskin.npp import initialize
+    initialize()
 
 
 def get_soc_at_point(lat, lon, scale=250):

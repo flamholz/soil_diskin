@@ -2,10 +2,11 @@
 
 The only code in the project that queries Earth Engine. Used by
 notebooks/02a_fetch_npp.py and notebooks/experimental/calibrate_lognormal_israd.py.
-Requires Earth Engine credentials (`earthengine authenticate`) and the project
-named under earth_engine.project in config.yaml.
+Requires an Earth Engine login (README: `uv run python -c "import ee; ee.Authenticate()"`)
+and the project named under earth_engine.project in config.yaml; see initialize().
 """
 from pathlib import Path
+import sys
 
 import numpy as np
 import pandas as pd
@@ -30,12 +31,37 @@ RADIUS_M = 5_000
 DECIMALS = 6  # g C/m²/yr
 
 
-def initialize(config_path=ROOT/'config.yaml'):
-    """Authenticate with Earth Engine and initialize it with the configured project."""
+SIGN_IN = 'uv run python -c "import ee; ee.Authenticate()"'  # README, "Configure Google Earth Engine"
+
+
+def initialize(config_path=ROOT/'config.yaml', interactive=None):
+    """Initialize Earth Engine with the configured project, signing in only if needed.
+
+    The saved login is tried first; ee.Initialize opens nothing (it raises
+    EEException when the login is missing or expired). If that fails in an
+    interactive session, ee.Authenticate() starts its sign-in as before. A
+    non-interactive run (a queued job, Snakemake in the background) stops at once
+    naming the sign-in command, instead of waiting for a sign-in nobody can finish.
+
+    Args:
+        interactive: whether a person can answer a sign-in; by default, whether
+            standard input is a terminal.
+    """
     import ee
-    config = yaml.safe_load(Path(config_path).read_text())
+    project = yaml.safe_load(Path(config_path).read_text())['earth_engine']['project']
+    try:
+        ee.Initialize(project=project)
+        return
+    except ee.EEException as error:
+        if interactive is None:
+            interactive = sys.stdin is not None and sys.stdin.isatty()
+        if not interactive:
+            raise RuntimeError(
+                f'Earth Engine did not initialize for project {project}: {error}\n'
+                f'If the login is missing or expired, sign in on a machine with a browser with\n    {SIGN_IN}\n'
+                'and run again. This run is not interactive, so it does not start a sign-in.') from error
     ee.Authenticate()
-    ee.Initialize(project=config['earth_engine']['project'])
+    ee.Initialize(project=project)
 
 
 def annual_images(years=YEARS):

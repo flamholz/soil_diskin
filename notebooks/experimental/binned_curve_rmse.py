@@ -1,7 +1,7 @@
 """Bin ordinary fraction-new RMSE on the time axes of the paired-permutation figure.
 
 Run with .venv/bin/python -m notebooks.experimental.binned_curve_rmse.
-Use the matched predictions and horizontal coordinates for the 635 original layers.
+Use the matched predictions and horizontal coordinates for the original layers.
 """
 
 import numpy as np

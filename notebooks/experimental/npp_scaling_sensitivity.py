@@ -80,10 +80,26 @@ def metrics(data):
 
 
 def verify_baseline(data, model, cohort):
+    """Check the refit at multiplier 1 against the kinetics plot's saved table.
+
+    The saved table must hold the same records as the current observations: a table
+    made from an earlier step 01 or 02 output (e.g. October's bulk table) is
+    refused with the command that remakes it, before any value is compared.
+    """
     prefix = "lognormal_kinetics" if model == "lognormal" else "powerlaw_alpha1_kinetics"
-    saved = read_output(ROOT / "figures/experimental" / f"{prefix}_{cohort}.csv")
+    path = ROOT / "figures/experimental" / f"{prefix}_{cohort}.csv"
+    saved = read_output(path)
+    maker = "plot_lognormal_kinetics" if model == "lognormal" else "plot_powerlaw_kinetics"
+    stale = (f"{path} holds other records than the current {cohort} observations "
+             f"({len(saved)} saved, {len(data)} now); remake it from the current tables with "
+             f"python -m notebooks.experimental.{maker}")
     if cohort == "depth_resolved":
+        if len(saved) != len(data) or not saved.source_excel_row.isin(data.source_excel_row).all():
+            raise ValueError(stale)
         saved = saved.set_index("source_excel_row").loc[data.source_excel_row]
+    elif len(saved) != len(data) or not np.allclose(
+            saved[["latitude", "longitude"]], data[["latitude", "longitude"]], rtol=0, atol=1e-7):
+        raise ValueError(stale)
     columns = ["observed", "Duration_labeling", "fm", "turnover_years"]
     parameters = ["mu", "sigma"] if model == "lognormal" else ["t_min", "t_max"]
     np.testing.assert_allclose(data[columns], saved[columns], rtol=1e-10, atol=1e-10)

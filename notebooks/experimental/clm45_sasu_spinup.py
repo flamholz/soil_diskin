@@ -1,7 +1,7 @@
 #%%
 """
 Semi-Analytical Spin-Up (SASU) of the CLM4.5-style soil carbon model for the
-99 Balesdent (2018) sites used in the soil_diskin project.
+Balesdent (2018) sites used in the soil_diskin project.
 
 Method
 ------

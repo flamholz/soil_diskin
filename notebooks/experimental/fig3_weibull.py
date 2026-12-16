@@ -3,13 +3,14 @@
 fig3_weibull.py
 
 Reproduces the main panel of fig3.py (predicted vs observed F_new, y=x line,
-KGE+RMSE box per model) over all 99 Balesdent sites, **with the Feng (2009)
+KGE+RMSE box per model) over all Balesdent sites, **with the Feng (2009)
 hockey-stick / Weibull continuum model added as an extra panel (D)**.
 
 The Weibull predictions in
-results/04_model_predictions/weibull_model_predictions.csv are written by
-notebooks/experimental/04c_collect_weibull_predictions.py, using parameters
-calibrated by notebooks/experimental/03h_calibrate_weibull_model.py.
+results/04_model_predictions/weibull_model_predictions.csv are written by the
+pipeline (rule calibrate_weibull, then step 04). The experiment pair
+03h_calibrate_weibull_model.py and 04c_collect_weibull_predictions.py writes its
+own copy to results/experimental/04c_weibull_model_predictions.csv.
 
 Run from the notebooks/ directory so the local `viz` module imports:
     cd notebooks && ../.venv/bin/python experimental/fig3_weibull.py

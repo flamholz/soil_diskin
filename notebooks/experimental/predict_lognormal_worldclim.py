@@ -157,7 +157,7 @@ def main():
                     primary_metric='Mean over repeats of pooled out-of-fold R2 across all locations.',
                     repeat_range='Sensitivity to data splits; not a confidence interval.',
                     selection='Inner-CV selection includes the mean baseline and all four model families.',
-                    limitations=['Only 74 locations; exploratory estimates without a separate external test set.',
+                    limitations=[f'Only {len(data)} locations; exploratory estimates without a separate external test set.',
                                  'Layer targets are site medians over available depths, without depth adjustment.',
                                  'Targets are calibrated parameters, not direct observations.',
                                  'No fit-parameter uncertainty propagated into the benchmark.'])
@@ -191,10 +191,10 @@ def main():
         rmse_mean=('rmse', 'mean'), mae_mean=('mae', 'mean'))
     summary.to_csv(OUTPUT / 'summary.csv', index=False)
     print(summary.to_string(index=False, float_format=lambda value: f'{value:.3f}'), flush=True)
-    plot_results(summary)
+    plot_results(summary, len(data))
 
 
-def plot_results(summary):
+def plot_results(summary, n_locations):
     plt.style.use(ROOT / 'notebooks/style.mpl')
     plt.rcParams.update({'font.size': 11, 'axes.titlesize': 13, 'axes.titlepad': 10,
                          'axes.labelsize': 11, 'xtick.labelsize': 10, 'ytick.labelsize': 10,
@@ -218,7 +218,7 @@ def plot_results(summary):
         ax.set_xlabel(r'Held-out $R^2$')
     axes[0, 0].invert_yaxis()
     fig.suptitle('How much can WorldClim predict?', fontsize=19, y=.985)
-    fig.text(.5, .94, '74 locations · All 19 climate variables · Nested five-fold CV, repeated five times',
+    fig.text(.5, .94, f'{n_locations} locations · All 19 climate variables · Nested five-fold CV, repeated five times',
              ha='center', fontsize=11)
     handles, legend_labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, legend_labels, loc='lower center', bbox_to_anchor=(.5, .08), ncol=2, frameon=False)

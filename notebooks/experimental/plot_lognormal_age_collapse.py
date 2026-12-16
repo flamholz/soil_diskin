@@ -1,4 +1,4 @@
-"""Collapse the 99 measured bulk F_new records on standardized log age.
+"""Collapse every measured bulk F_new record on standardized log age.
 
 Run: .venv/bin/python notebooks/experimental/plot_lognormal_age_collapse.py
 
@@ -13,13 +13,13 @@ Gamma identities: https://dlmf.nist.gov/5.4.E11 and https://dlmf.nist.gov/5.4.E1
 
 Observed F_new is unchanged. The horizontal transform uses saved mu/sigma,
 which were calibrated to turnover and radiocarbon, not F_new. No refitting.
-Each of the 99 records is retained, including repeated coordinates (74 pairs).
+Every record is retained, including records that share coordinates.
 Ranges show variation across full model curves, NOT confidence intervals.
 All figures include the early-age contribution via the complete age CDF.
 
 The model-comparison figure evaluates saved FL (alpha=1) and log-uniform fits
 at t_i(z)=exp(mean_log_age_i+sd_log_age_i*z), using the SAME lognormal-derived
-coordinate for every model. Colored bands are the full 99-record curve range;
+coordinate for every model. Colored bands are the full curve range over all records;
 lines are pointwise medians. The input-rate landmarks are reciprocal rates:
     z(1/k_median) = (EulerGamma-sigma^2)/sd_log_age
     z(1/k_mode) = EulerGamma/sd_log_age.
@@ -74,7 +74,7 @@ def load_data():
     fit = read_output(ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv")
     obs = read_output(ROOT / "results/04_model_predictions/lognormal_model_predictions.csv")
     sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
-    assert len(fit) == len(obs) == len(sites) == 99
+    assert len(fit) == len(obs) == len(sites), "fits, predictions and turnover table differ in records"
     for table in (fit, obs):
         for column in ("Latitude", "Longitude", "turnover", "fm"):
             if column in table:
@@ -157,14 +157,14 @@ def decorate(ax):
 
 def draw_collapsed(ax, data, z_grid, curves):
     ax.fill_between(z_grid, curves.min(axis=0), curves.max(axis=0), color=MODEL_COLOR,
-                    alpha=.18, label="Range of 99 full model curves", zorder=1)
+                    alpha=.18, label=f"Range of {len(data)} full model curves", zorder=1)
     ax.plot(z_grid, np.median(curves, axis=0), color=MODEL_COLOR, lw=2,
             label="Median full model curve", zorder=2)
     ax.plot(z_grid, ndtr(z_grid), color=APPROX_COLOR, ls="--", lw=1.8,
             label=r"Normal approximation $\Phi(z)$", zorder=3)
     dots = ax.scatter(data.z_log_age, data.total_fnew, s=38, color=DATA_COLOR,
                       alpha=.83, edgecolors="white", linewidths=.5, zorder=4,
-                      label="99 measured fractions")
+                      label=f"{len(data)} measured fractions")
     assert len(dots.get_offsets()) == len(data)
     ax.axvline(0, color="#9BA5AE", ls=":", lw=1, zorder=0)
     ax.set(xlim=(z_grid[0], z_grid[-1]), xlabel="Standardized log age, z (site-specific SD units)")
@@ -211,7 +211,7 @@ def draw_model_comparison(data, z_grid, curves, output, bins=None):
     if bins is None:
         dots = ax.scatter(data.z_log_age, data.total_fnew, color=DATA_COLOR, s=40,
                           edgecolors="white", linewidths=.5, alpha=.85, zorder=5,
-                          label="99 measured fractions")
+                          label=f"{len(data)} measured fractions")
         assert len(dots.get_offsets()) == len(data)
     else:
         occupied = bins.loc[bins.n > 0]
@@ -236,7 +236,7 @@ def draw_model_comparison(data, z_grid, curves, output, bins=None):
     ax.legend(loc="upper left", frameon=False, fontsize=10)
     ax.text(.975, .065,
             "Lines show each model’s median prediction.\n"
-            "Model bands span all 99 predictions at each $z$.",
+            f"Model bands span all {len(data)} predictions at each $z$.",
             transform=ax.transAxes, ha="right", va="bottom", multialignment="left",
             fontsize=9.5, color="#303030",
             bbox={"facecolor": "white", "edgecolor": "none", "pad": 3})
@@ -317,7 +317,8 @@ def main():
     fig, ax = plt.subplots(figsize=(9.6, 7.5))
     draw_collapsed(ax, data, z_grid, curves)
     fig.suptitle("All sites on a common age scale", fontsize=19, y=.97)
-    fig.text(.5, .91, "99 records at 74 coordinate pairs | Saved lognormal fits | No refitting",
+    records = f"{diagnostics['records']} records at {diagnostics['distinct_coordinate_pairs']} coordinate pairs"
+    fig.text(.5, .91, f"{records} | Saved lognormal fits | No refitting",
              ha="center", fontsize=11)
     fig.text(.5, .12, formula, ha="center", fontsize=17)
     fig.text(.5, .045, "The mean and SD of log age are exact; a universal normal CDF is an approximation.\n"
@@ -335,23 +336,23 @@ def main():
     ax.set(xscale="log", xlim=(raw_times[0], raw_times[-1]),
            xlabel="Observed elapsed time (years; logarithmic axis)", title="A   Original observation times")
     decorate(ax)
-    ax.text(.03, .96, "Gray: the 99 complete model curves\nBlue: measured fractions", transform=ax.transAxes,
+    ax.text(.03, .96, f"Gray: the {len(data)} complete model curves\nBlue: measured fractions", transform=ax.transAxes,
             va="top", fontsize=10)
     draw_collapsed(axes[1], data, z_grid, curves)
     axes[1].set_title("B   Each site's log age centered and scaled")
     axes[1].set_ylabel("")
     fig.suptitle("Rescaling ages brings the site predictions onto nearly one curve", fontsize=18, y=.97)
-    fig.text(.5, .91, "The same 99 measured fractions appear in both panels; only their horizontal coordinates change.",
+    fig.text(.5, .91, f"The same {len(data)} measured fractions appear in both panels; only their horizontal coordinates change.",
              ha="center", fontsize=11)
     fig.text(.72, .13, formula, ha="center", fontsize=16)
-    fig.text(.09, .11, "99 records at 74 coordinate pairs\nParameters fitted to turnover and radiocarbon", fontsize=10)
+    fig.text(.09, .11, f"{records}\nParameters fitted to turnover and radiocarbon", fontsize=10)
     fig.text(.5, .035, "The age distribution is an exponential mixture, so standardizing its exact log moments gives an approximate collapse.\n"
              "Gray ranges show between-site model variation, not uncertainty; all early-age contributions are included.",
              ha="center", fontsize=9.5)
     fig.subplots_adjust(left=.075, right=.98, bottom=.245, top=.815, wspace=.10)
     save(fig, args.output_dir, "before_after_collapse")
     print(json.dumps(diagnostics, indent=2))
-    print(f"Saved plots and all 99 standardized records to {args.output_dir}")
+    print(f"Saved plots and all {len(data)} standardized records to {args.output_dir}")
 
 
 if __name__ == "__main__":

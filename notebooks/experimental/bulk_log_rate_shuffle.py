@@ -162,7 +162,8 @@ def plot_results(original, example, null, summary, output):
             ax.set_axisbelow(True)
         count = len(null.loc[null.model.eq(MODELS[0])])
         fig.suptitle("Does the log-rate correlation survive shuffled radiocarbon?", fontsize=18, y=.98)
-        fig.text(.5, .93, f"{count:,} shuffles · 99 bulk records · Turnover fixed; Fm permuted without replacement",
+        records = original.source_row.nunique()
+        fig.text(.5, .93, f"{count:,} shuffles · {records} bulk records · Turnover fixed; Fm permuted without replacement",
                  ha="center", fontsize=11)
         fig.text(.5, .045, "Each distinct input pair is fully refitted; original and shuffled pairs use the same solver.\n"
                  "Record-level reference distributions preserve repeated records; they are not spatially independent significance tests.",

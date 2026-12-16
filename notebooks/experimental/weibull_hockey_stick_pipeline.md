@@ -91,7 +91,7 @@ resolves data paths relative to the working directory).
 
 ### 3a. Calibration — [`03h_calibrate_weibull_model.py`](03h_calibrate_weibull_model.py)
 
-For each of the 99 sites in `results/all_sites_14C_turnover.csv`, minimize the
+For each site in `results/all_sites_14C_turnover.csv`, minimize the
 same objective as the power-law pipeline:
 
 ```
@@ -109,13 +109,15 @@ each site is initialized with a **1-D scan over `alpha`** in which `k` is pinned
 to the observed turnover via `k = Γ(1+1/alpha)/T` (so turnover is matched
 exactly and only the ¹⁴C residual drives the scan). The best scan point and the
 shared default guess are then both polished with Nelder-Mead, and the lower
-optimum is kept. After this, **all 99 sites converge** (max objective ≈ 2.4e-6,
+optimum is kept. In the October 2026 run, on 99 sites, **all sites converged** (max objective ≈ 2.4e-6,
 none stuck), with fitted `alpha ∈ [0.14, 0.30]` — squarely in Feng's reported
 hockey-stick range.
 
 The 5%/95% turnover-uncertainty bounds are calibrated the same way, mirroring
 the power-law script. Output:
-`results/03_calibrate_models/weibull_model_optimization_results.csv`.
+`results/experimental/03h_weibull_model_optimization_results.csv` (the
+pipeline's own Weibull fits, rule `calibrate_weibull`, own
+`results/03_calibrate_models/weibull_model_optimization_results.csv`).
 
 > Note: the radiocarbon quadrature is occasionally slow (a few sites trigger
 > roundoff-limited integration), so a full run takes on the order of tens of
@@ -126,7 +128,7 @@ the power-law script. Output:
 Loads the calibrated parameters and, for each site, evaluates
 `F_new = cdfA(Duration_labeling) = P(1/alpha, (k·Duration)^alpha)`, plus the
 5%/95% columns from the uncertainty calibrations. Output:
-`results/04_model_predictions/weibull_model_predictions.csv`
+`results/experimental/04c_weibull_model_predictions.csv`
 (same schema as the other `*_model_predictions.csv` files).
 
 ### 3c. Figure — [`fig3_weibull.py`](fig3_weibull.py)
@@ -139,7 +141,7 @@ reduced-complexity models. Output: `figures/experimental/fig3_weibull.png` / `.s
 
 ## 4. Result
 
-Skill against the 99 observed `F_new` values:
+Skill against the 99 observed `F_new` values of the October 2026 run (main's step 01 now keeps 101 records):
 
 | model         | KGE  | RMSE  |
 |---------------|------|-------|

@@ -8,6 +8,7 @@ from soil_diskin.continuum_models import GammaDisKin, PowerLawDisKin, GeneralPow
 
 """
 Collects the continuum model predictions for all sites and saves them to CSV files.
+The power-law and lognormal files end in _julia: the pipeline (step 04) owns the names without it.
 """
 
 # Load the site data
@@ -87,7 +88,7 @@ fname = 'powerlaw_model_optimization_results.csv'
 power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 print("Generating power-law model predictions...")
 result = generate_predictions(PowerLawDisKin, power_law_params, ['t_min', 't_max'])
-result.to_csv('results/04_model_predictions/power_law_model_predictions.csv', index=False)
+result.to_csv('results/04_model_predictions/power_law_model_predictions_julia.csv', index=False)
 
 #%% Generalized Power-law model with alpha = np.exp(-GAMMA)
 
@@ -98,7 +99,7 @@ general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 print("Generating generalized power-law model predictions...")
 result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params.rename(columns={'beta': 'alpha'}),
                               ['t_min', 't_max', 'alpha'])
-result.to_csv('results/04_model_predictions/general_power_law_model_predictions.csv', index=False)
+result.to_csv('results/04_model_predictions/general_power_law_model_predictions_julia.csv', index=False)
 
 #%% Generalized Power-law model with alpha = np.exp(-GAMMA) / 2
 
@@ -109,7 +110,7 @@ general_power_law_params = read_output(f'results/03_calibrate_models/{fname}')
 print("Generating generalized power-law model predictions...")
 result = generate_predictions(GeneralPowerLawDisKin, general_power_law_params.rename(columns={'beta': 'alpha'}),
                               ['t_min', 't_max', 'alpha'])
-result.to_csv('results/04_model_predictions/general_power_law_model_predictions_alpha_half.csv', index=False)
+result.to_csv('results/04_model_predictions/general_power_law_model_predictions_alpha_half_julia.csv', index=False)
 
 #%% Lognormal model
 

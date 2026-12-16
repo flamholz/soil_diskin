@@ -21,26 +21,13 @@ from soil_diskin.soilgrids_utils import (
 class TestInitializeEarthEngine(unittest.TestCase):
     """Test Earth Engine initialization."""
     
-    @patch('soil_diskin.soilgrids_utils.ee')
-    def test_initialize_success(self, mock_ee):
-        """Test successful initialization."""
-        mock_ee.Initialize.return_value = None
-        
+    @patch('soil_diskin.npp.initialize')
+    def test_initialize_goes_through_the_projects_initializer(self, mock_initialize):
+        """soil_diskin.npp.initialize tries the saved login first and signs in only when
+        interactive (tests/test_npp.py); ee.Authenticate() first would hang a queued job."""
         initialize_earth_engine()
-        
-        mock_ee.Authenticate.assert_called_once()
-        mock_ee.Initialize.assert_called()
-    
-    @patch('soil_diskin.soilgrids_utils.ee')
-    def test_initialize_with_exception(self, mock_ee):
-        """Test initialization with exception and retry."""
-        mock_ee.Initialize.side_effect = [Exception("Not initialized"), None]
-        
-        initialize_earth_engine()
-        
-        # Should authenticate and initialize twice
-        assert mock_ee.Authenticate.call_count == 2
-        assert mock_ee.Initialize.call_count == 2
+
+        mock_initialize.assert_called_once_with()
 
 
 class TestGetSocAtPoint(unittest.TestCase):

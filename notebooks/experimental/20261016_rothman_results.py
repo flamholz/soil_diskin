@@ -59,6 +59,8 @@ def plot_bulk(data):
 
 
 def main():
+    # Every bulk record is fitted, so the bulk fits must match the turnover table row for row.
+    n_bulk = len(read_output(RESULTS / 'all_sites_14C_turnover.csv'))
     for analysis, folder in [('bulk', ''), ('depth_resolved', 'depth_resolved')]:
         source = RESULTS / '03_calibrate_models' / folder / FIT_FILE
         fits = read_output(source, dtype={'profile_id': str}).rename(
@@ -69,8 +71,9 @@ def main():
                  & fits[['sigma', 'turnover', 'fm']].gt(0).all(axis=1))
         if analysis == 'depth_resolved':
             valid &= fits.fnew_reported.between(0, 1)
-        if analysis == 'bulk' and (len(fits) != 99 or not valid.all()):
-            raise ValueError('Expected exactly 99 valid bulk fits.')
+        if analysis == 'bulk' and (len(fits) != n_bulk or not valid.all()):
+            raise ValueError(f'Expected {n_bulk} valid bulk fits, one per row of all_sites_14C_turnover.csv; '
+                             f'{source} has {valid.sum()} valid of {len(fits)}.')
         if not valid.any():
             raise ValueError(f'No valid {analysis} fits in {source}')
         identifiers = ['source_row', 'latitude', 'longitude']

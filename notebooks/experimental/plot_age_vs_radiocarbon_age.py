@@ -1,4 +1,4 @@
-"""Plot modeled mean carbon ages against modeled radiocarbon age for 99 sites.
+"""Plot modeled mean carbon ages against modeled radiocarbon age for every bulk record.
 
 Run: .venv/bin/python -m notebooks.experimental.plot_age_vs_radiocarbon_age
 
@@ -44,7 +44,7 @@ from soil_diskin.continuum_models import (
 from soil_diskin.radiocarbon_utils import load_atm14c
 
 ROOT = Path(__file__).resolve().parents[2]
-STEM = ROOT / "figures/experimental/age_vs_radiocarbon_age_99_sites"
+STEM = ROOT / "figures/experimental/age_vs_radiocarbon_age"
 MODELS = [
     ("lognormal", "Lognormal", "#247A91"),
     ("powerlaw_alpha1", r"Power law ($\alpha=1$)", "#4254A2"),
@@ -60,11 +60,11 @@ GENERAL_POWERLAWS = {
 
 
 def load_general_powerlaws(sites):
-    """Align both saved generalized power-law fits with the same 99 input rows."""
+    """Align both saved generalized power-law fits with the same input rows, one fit per row."""
     tables = []
     for name, (filename, exponent) in GENERAL_POWERLAWS.items():
         fits = read_output(ROOT / "results/03_calibrate_models" / filename)
-        assert len(fits) == len(sites) == 99
+        assert len(fits) == len(sites), f"{filename}: {len(fits)} fits for {len(sites)} records"
         assert fits.params_valid.eq(True).all() and fits.fit_success.eq(True).all()
         np.testing.assert_allclose(fits[["fm", "turnover"]],
                                    sites[["observed_fm", "turnover"]], rtol=1e-12)
@@ -179,7 +179,8 @@ def main():
     century[["mu", "sigma", "t_min", "t_max", "k", "alpha", "beta"]] = np.nan
     century["mean_age_years"], century["modeled_fm"] = century_predictions(century, atmosphere)
     data = pd.concat([data, century], ignore_index=True)
-    assert data.groupby("model").size().eq(99).all()
+    n_records = len(century)
+    assert data.groupby("model").size().eq(n_records).all()
     assert np.isfinite(data.modeled_fm).all() and data.modeled_fm.gt(0).all()
     data["radiocarbon_age_years"] = -np.log(data.modeled_fm) / LAMBDA_14C
     np.testing.assert_allclose(
@@ -212,7 +213,7 @@ def main():
                     "powerlaw_alpha_exp_gamma_half": "D"}.get(model, "o"),
             label=title, zorder=3,
         )
-        assert len(points.get_offsets()) == 99
+        assert len(points.get_offsets()) == n_records
         if model == "lognormal" or model.startswith("powerlaw_"):
             r = group.radiocarbon_age_years.to_numpy()
             log_age = np.log(group.mean_age_years.to_numpy())
@@ -258,7 +259,7 @@ def main():
                  transform=axes[2].transAxes, va="top", fontsize=10, color="#555555")
     fig.suptitle("Modeled mean carbon age versus modeled radiocarbon age", fontsize=19, y=.97)
     n_locations = len(data[["Latitude", "Longitude"]].drop_duplicates())
-    fig.text(.5, .90, f"99 bulk records · {n_locations} locations · "
+    fig.text(.5, .90, f"{n_records} bulk records · {n_locations} locations · "
              "Shared axes", ha="center", color="#555555")
     fig.supxlabel("Modeled apparent radiocarbon age (years)", y=.265, fontsize=12)
     fig.text(.5, .215, "Separate exponential fits by least squares on ln(age); "
@@ -269,7 +270,7 @@ def main():
     fig.text(.5, .06, r"Radiocarbon age = $-8267\,\ln(F_{m,\mathrm{model}})$; "
              "model Fm includes atmospheric history and radioactive decay.",
              ha="center", fontsize=10, color="#555555")
-    fig.text(.5, .027, "All 99 parameter sets retained per model; repeated values overlap. "
+    fig.text(.5, .027, f"All {n_records} parameter sets retained per model; repeated values overlap. "
              "Negative radiocarbon ages are retained.",
              ha="center", fontsize=10, color="#555555")
     fig.subplots_adjust(left=.065, right=.985, top=.79, bottom=.35, wspace=.12)
@@ -281,7 +282,7 @@ def main():
     pd.DataFrame(fit_summary).to_csv(STEM.with_name(STEM.name + "_fits.csv"), index=False)
     print(pd.DataFrame(fit_summary).to_string(index=False))
     print(data.groupby("model")[["modeled_fm", "radiocarbon_age_years"]].agg(["min", "max"]))
-    print(f"Saved {STEM}.[png,pdf,svg,csv] and _fits.csv; 99 records per model.")
+    print(f"Saved {STEM}.[png,pdf,svg,csv] and _fits.csv; {n_records} records per model.")
 
 
 if __name__ == "__main__":
