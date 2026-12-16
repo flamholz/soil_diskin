@@ -25,6 +25,7 @@ import warnings
 from pathlib import Path
 import re
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -161,3 +162,49 @@ def require_columns(table, columns, path):
     if missing:
         raise KeyError(f'{path} lacks {missing}; {_source(Path(path))}')
     return table[list(columns)]
+
+
+def fit_statuses(table):
+    """Each row's calibration status: calibration_status, or, in a pre-merge table that has
+    only params_valid, 'calibrated' where it is true (those fitters kept exact fits only)."""
+    if 'calibration_status' in table:
+        return table['calibration_status']
+    return table['params_valid'].map({True: 'calibrated', False: 'fit_failed'})
+
+
+def check_fit_turnover(model_T, turnover, status, reached=None, rtol=3e-8, name='fit'):
+    """Check fitted models' mean transit times T against the turnovers they were fit to.
+
+    A fitter keeps a fit that stops short of its targets as 'approximate_fit', and the
+    pipeline counts it as valid (OK_STATUSES), so it reaches the experiments. Only a
+    'calibrated' fit must reproduce its turnover to `rtol`; an approximate fit must
+    reproduce the T its own table reports reaching (`reached`), when the table has it.
+    Any other status raises. Returns the mask of approximate fits, for the caller to report.
+    """
+    model_T = np.atleast_1d(np.asarray(model_T, dtype=float))
+    turnover = np.broadcast_to(np.asarray(turnover, dtype=float), model_T.shape)
+    status = np.broadcast_to(np.asarray(status, dtype=object), model_T.shape)
+    unusable = ~np.isin(status, OK_STATUSES)
+    if unusable.any():
+        raise ValueError(f'{name}: {unusable.sum()} fit(s) have status {status[unusable][0]!r}, '
+                         f'not one of {OK_STATUSES}')
+    exact = status == 'calibrated'
+    np.testing.assert_allclose(model_T[exact], turnover[exact], rtol=rtol,
+                               err_msg=f'{name}: a calibrated fit does not reproduce its turnover')
+    approximate = ~exact
+    if reached is not None:
+        reached = np.broadcast_to(np.asarray(reached, dtype=float), model_T.shape)
+        np.testing.assert_allclose(model_T[approximate], reached[approximate], rtol=rtol,
+                                   err_msg=f'{name}: an approximate fit does not reproduce the T it reported')
+    return approximate
+
+
+def describe_approximate(name, approximate, model_T, turnover, rows=None):
+    """One line naming the approximate fits and how far each T is from its turnover, or ''."""
+    approximate = np.atleast_1d(approximate)
+    if not approximate.any():
+        return ''
+    rows = np.arange(len(approximate)) if rows is None else np.atleast_1d(rows)
+    errors = np.atleast_1d(model_T)[approximate] / np.broadcast_to(turnover, approximate.shape)[approximate] - 1
+    listed = ', '.join(f'row {r} ({e:+.1e})' for r, e in zip(rows[approximate], errors))
+    return f'{name}: {approximate.sum()} approximate fit(s), kept as the pipeline keeps them: T/turnover-1 at {listed}'

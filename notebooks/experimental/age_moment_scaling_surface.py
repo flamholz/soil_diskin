@@ -23,7 +23,7 @@ from notebooks.experimental.depth_paired_permutation import SOURCE, aligned_fits
 from notebooks.experimental.kinetics_plot import ROOT
 from notebooks.experimental.plot_lognormal_age_collapse import standardized_age_cdf
 from soil_diskin.continuum_models import PowerLawDisKin
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import check_fit_turnover, describe_approximate, read_output
 
 OUTPUT = ROOT / "figures/experimental/age_moment_scaling"
 LOG_FACTORS = np.linspace(-1., 1., 81)
@@ -67,7 +67,9 @@ def predict(model, ratio, turnover, duration):
     return values
 
 
-def surface(data, model, saved, logs=LOG_FACTORS):
+def surface(data, model, saved, logs=LOG_FACTORS, fits=None):
+    """`fits`: the records' fit table (calibration_status, turnover_relative_residual); without
+    it every fit is taken as calibrated, so each must reproduce its turnover exactly."""
     if model == "fl":
         base = PowerLawDisKin(data.t_min.to_numpy(), data.t_max.to_numpy())
         turnover, base_ratio = base.T, base.A / base.T
@@ -77,7 +79,16 @@ def surface(data, model, saved, logs=LOG_FACTORS):
         turnover = np.exp(-data.mu.to_numpy() + variance/2)
         base_ratio = np.exp(variance)
         lower = 1.
-    np.testing.assert_allclose(turnover, data.turnover_years.to_numpy(), rtol=1e-10)
+    fitted_to = data.turnover_years.to_numpy()
+    if fits is None:
+        np.testing.assert_allclose(turnover, fitted_to, rtol=1e-10)
+    else:
+        # npp_scaling_sensitivity keeps approximate fits; each must reach the T its fit reported.
+        reached = fitted_to * (1 + fits.turnover_relative_residual.to_numpy())
+        approximate = check_fit_turnover(turnover, fitted_to, fits.calibration_status.to_numpy(), reached,
+                                         rtol=1e-10, name=f"{model} fits")
+        if approximate.any():
+            print(describe_approximate(model, approximate, turnover, fitted_to, data.index.to_numpy()))
     duration, obs = data.Duration_labeling.to_numpy(), data.observed.to_numpy()
     pairs = []
     for offset in range(1 - len(logs), len(logs)):
@@ -155,7 +166,7 @@ def main():
     for cohort in ("bulk", "depth_resolved"):
         data, fl, ln = aligned_fits(baseline, cohort)
         for model, saved in (("fl", fl), ("lognormal", ln)):
-            points, threshold = surface(data, model, saved.predicted_fnew.to_numpy())
+            points, threshold = surface(data, model, saved.predicted_fnew.to_numpy(), fits=saved)
             surfaces.append(points.assign(cohort=cohort, model=model))
             best = points.loc[points.rmse_fnew.idxmin()]
             center = points.loc[points.c_A.eq(1) & points.c_T.eq(1), "rmse_fnew"].item()

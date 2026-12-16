@@ -17,6 +17,7 @@ from notebooks.experimental import (
     npp_scaling_sensitivity, plot_age_vs_radiocarbon_age, plot_lognormal_age_collapse,
     plot_median_mode_illustration, plot_sigma_vs_powerlaw_ratio,
 )
+from soil_diskin.continuum_models import PowerLawDisKin
 from soil_diskin.experimental.pipeline_tables import ROOT
 
 N = 7
@@ -61,17 +62,30 @@ def root(tmp_path, monkeypatch):
     return tmp_path
 
 
-def bulk_tables(root, n=N, short=None):
-    """Write the bulk tables the loaders read; `short` names one written a record short."""
+def fl_fits(table, ratio=50.):
+    """FL fits with t_max/t_min = ratio whose T is each record's turnover (T scales with t_min)."""
+    t_min = table.turnover / PowerLawDisKin(1., ratio).T
+    return table.assign(t_min=t_min, t_max=t_min * ratio)
+
+
+def loguniform_fits(table, width=10.):
+    """Loguniform fits whose T = (1 - exp(-width)) / (width k_min) is each record's turnover."""
+    return table.assign(k_min=-np.expm1(-width) / (width * table.turnover), log_width=width)
+
+
+def bulk_tables(root, n=N, short=None, loguniform=None):
+    """Write the bulk tables the loaders read; `short` names one written a record short.
+
+    `loguniform` replaces the loguniform fit table (main's format, for instance)."""
     table = sites(n)
     fits = lognormal_fits(table)
     tables = {
         'results/all_sites_14C_turnover.csv': table,
         'results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv': fits,
         'results/03_calibrate_models/powerlaw_model_optimization_results.csv':
-            table.assign(t_min=1., t_max=table.turnover * 50, params_valid=True),
+            fl_fits(table).assign(params_valid=True),
         'results/03_calibrate_models/loguniform_model_optimization_results.csv':
-            table.assign(k_min=1e-4, log_width=10., params_valid=True),
+            loguniform_fits(table).assign(params_valid=True) if loguniform is None else loguniform,
     }
     z = ((np.log(table.Duration_labeling) + fits.mu - fits.sigma**2 + np.euler_gamma)
          / np.sqrt(fits.sigma**2 + np.pi**2 / 6))

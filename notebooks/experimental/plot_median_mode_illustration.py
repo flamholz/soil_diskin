@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import LogLocator, NullLocator
 import numpy as np
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import check_fit_turnover, describe_approximate, fit_statuses, read_output
 from scipy.integrate import quad, quad_vec
 from scipy.optimize import brentq
 from scipy.stats import lognorm, norm
@@ -70,6 +70,14 @@ def load_data():
     data["saved_lognormal_fnew"] = obs.predicted_fnew
     data[["t_min", "t_max"]] = fl[["t_min", "t_max"]]
     data[["k_min", "log_width"]] = lu[["k_min", "log_width"]]
+    # The pipeline keeps approximate FL and loguniform fits; each is checked against its own reached T.
+    for name, table, model_class, keys in (("FL", fl, PowerLawDisKin, ["t_min", "t_max"]),
+                                           ("loguniform", lu, LogUniformDisKin, ["k_min", "log_width"])):
+        turnovers = [model_class(*params, atm=UNIT_ATMOSPHERE).T for params in table[keys].to_numpy()]
+        approximate = check_fit_turnover(turnovers, data.turnover, fit_statuses(table), table.get("modeled_tau"),
+                                         name=f"{name} fits")
+        if approximate.any():
+            print(describe_approximate(name, approximate, turnovers, data.turnover))
     data["t_median_rate_years"] = np.exp(-data.mu)
     data["t_mode_rate_years"] = np.exp(-data.mu + data.sigma**2)
     data["t_half_approx_years"] = data.t_mode_rate_years * np.exp(-np.euler_gamma)
@@ -87,7 +95,8 @@ def models(row):
     fl = PowerLawDisKin(row.t_min, row.t_max, atm=UNIT_ATMOSPHERE)
     lu = LogUniformDisKin(row.k_min, row.log_width, atm=UNIT_ATMOSPHERE)
     turnover = np.exp(-row.mu + row.sigma**2 / 2)
-    np.testing.assert_allclose([turnover, fl.T, lu.T], row.turnover, rtol=3e-8)
+    # load_data checked the FL and loguniform T; its lognormal fits are all calibrated.
+    np.testing.assert_allclose(turnover, row.turnover, rtol=3e-8)
     return fl, lu, turnover
 
 

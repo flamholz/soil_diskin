@@ -18,7 +18,7 @@ from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.ticker import FormatStrFormatter
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import check_fit_turnover, describe_approximate, fit_statuses, read_output
 from scipy.integrate import quad
 from scipy.stats import lognorm
 
@@ -84,8 +84,11 @@ def main():
                             np.log(k_lo), np.log(k_hi), epsabs=1e-11)[0]
         checks.append(dict(alpha=row.alpha, integrated_mass=mass, integrated_turnover=turnover))
     np.testing.assert_allclose(np.exp(-ln.mu + ln.sigma**2 / 2), site.turnover, rtol=1e-8)
-    np.testing.assert_allclose((1 / lu.k_min - np.exp(-lu.log_k_max)) / lu.log_width,
-                               site.turnover, rtol=1e-8)
+    # The pipeline keeps an approximate loguniform fit; it is checked against its own reached T.
+    lu_turnover = (1 / lu.k_min - np.exp(-lu.log_k_max)) / lu.log_width
+    if check_fit_turnover(lu_turnover, site.turnover, fit_statuses(lu_table).iloc[site_row],
+                          lu.get("modeled_tau"), rtol=1e-8, name="loguniform fit")[0]:
+        print(describe_approximate("loguniform", [True], lu_turnover, site.turnover, [site_row]))
     for name, values in density.items():
         assert np.isfinite(values).all() and (values >= 0).all()
         np.testing.assert_allclose(np.trapezoid(values, logk), masses[name], atol=1e-8, rtol=1e-6)

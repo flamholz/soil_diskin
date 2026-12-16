@@ -40,7 +40,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgba
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import check_fit_turnover, describe_approximate, fit_statuses, read_output
 from scipy.integrate import quad, quad_vec
 from scipy.special import ndtr
 
@@ -119,15 +119,19 @@ def alternative_model_curves(data, z_grid):
             np.testing.assert_allclose(fit[column], data[column], rtol=1e-12, atol=1e-12)
         for column in ("Latitude", "Longitude", "Duration_labeling", "total_fnew"):
             np.testing.assert_allclose(saved[column], data[column], rtol=1e-12, atol=1e-12)
-        predictions, model_curves = [], []
+        predictions, model_curves, turnovers = [], [], []
         for i, row in data.iterrows():
             model = model_class(*(fit.loc[i, key] for key in parameters), atm=UNIT_ATMOSPHERE)
             assert model.params_valid()
-            np.testing.assert_allclose(model.T, row.turnover, rtol=3e-8)
+            turnovers.append(model.T)
             # Identical physical ages at a given z for all models at this record.
             times = np.exp(row.mean_log_age+row.sd_log_age*z_grid)
             model_curves.append(model.cdfA(times))
             predictions.append(float(model.cdfA(row.Duration_labeling)))
+        approximate = check_fit_turnover(turnovers, data.turnover, fit_statuses(fit), fit.get("modeled_tau"),
+                                         name=f"{name} fits")
+        if approximate.any():
+            print(describe_approximate(name, approximate, turnovers, data.turnover))
         curves[name] = np.asarray(model_curves)
         assert np.isfinite(curves[name]).all()
         assert np.all((curves[name] >= -1e-10) & (curves[name] <= 1+1e-10))
