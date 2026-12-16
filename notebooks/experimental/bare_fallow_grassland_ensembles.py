@@ -55,6 +55,8 @@ DRAWS_TABLE = ROOT / 'results/experimental/bare_fallow_grassland_ensemble.csv'
 FIGURE = ROOT / 'figures/experimental/bare_fallow_grassland'
 DRAWS, ZOOM_LOG_DENSITY, ROUNDS = 2000, 9., 3
 LEVEL = .95  # probability content of each model's ellipse
+# Bottom-row limits shared by every panel (Yinon, 2026-12-16), years; what falls outside is clipped.
+TURNOVER_LIMITS, AGE_LIMITS = (1e-2, 300.), (30., 1e8)
 # mu = (mu - sigma^2) + sigma^2 reaches 2 + 25 at the lognormal search bounds.
 QUADRATURE = dict(mu_bounds=(-16., 27.), sigma_bounds=(.05, 5.))
 
@@ -148,7 +150,6 @@ def plot(all_series, draws, fits, bands):
     fig, axes = plt.subplots(2, len(all_series), figsize=(3.4 * len(all_series), 7.6),
                              layout='constrained', squeeze=False)
     for (top, bottom), series in zip(axes.T, all_series):
-        extent = []  # the ellipses' and draws' corners, to set the limits
         name, first = series['name'], series['stocks'][0]
         start = int(starts[series['site_name']])
         top.set_title(f"{name}, {start}–{start + int(series['years'][-1])}\n{series['description']}",
@@ -167,23 +168,22 @@ def plot(all_series, draws, fits, bands):
             site = draws[(draws['name'] == name) & (draws['model'] == model_name)]
             x, y = np.log10(site['turnover_years'].to_numpy()), np.log10(mean_age(site, model_name))
             outline = ellipse(x, y)  # in (log10 T, log10 A), drawn on log axes
-            # Limits hold the ellipse and 99% of the draws, so the draws it misses stay in view.
-            extent += [outline.min(axis=0), outline.max(axis=0),
-                       *np.quantile(np.column_stack([x, y]), [.005, .995], axis=0)]
             bottom.scatter(10**x, 10**y, s=2, color=style['color'], alpha=.12, linewidth=0, rasterized=True)
             bottom.fill(10**outline[:, 0], 10**outline[:, 1], color=style['color'], alpha=.3, linewidth=0,
                         label=f"{style['label']}: {LEVEL:.0%} ellipse")
             bottom.plot(10**outline[:, 0], 10**outline[:, 1], color=style['color'], linewidth=1.2,
                         linestyle=style['linestyle'])
-            print(f"{name} {model_name}: {share_inside(x, y):.1%} of draws inside the {LEVEL:.0%} ellipse")
+            limits = np.log10([TURNOVER_LIMITS, AGE_LIMITS])
+            outside = ((x < limits[0, 0]) | (x > limits[0, 1]) | (y < limits[1, 0]) | (y > limits[1, 1])).sum()
+            cut = np.any((outline < limits[:, 0]) | (outline > limits[:, 1]))
+            print(f"{name} {model_name}: {share_inside(x, y):.1%} of draws inside the {LEVEL:.0%} ellipse; "
+                  f"{outside} draws outside the panel; ellipse {'cut' if cut else 'whole'}")
             best = fits.loc[(model_name, name)]
             bottom.plot(best['turnover_years'], best['mean_age_years'], style['marker'],
                         color=style['color'], markersize=8, markeredgecolor='white',
                         label=f"{style['label']}: best fit", zorder=4)
-        (x_low, y_low), (x_high, y_high) = np.min(extent, axis=0), np.max(extent, axis=0)
-        margin = .08 * np.array([x_high - x_low, y_high - y_low])
-        bottom.set_xlim(10**(x_low - margin[0]), 10**(x_high + margin[0]))
-        bottom.set_ylim(10**(y_low - margin[1]), 10**(y_high + margin[1]))
+        bottom.set_xlim(*TURNOVER_LIMITS)
+        bottom.set_ylim(*AGE_LIMITS)
         top.set(xscale='log', xlabel='years since fallow start')
         bottom.set(xscale='log', yscale='log', xlabel='turnover time (years)')
         for ax in (top, bottom):
@@ -193,6 +193,7 @@ def plot(all_series, draws, fits, bands):
             ax.tick_params(labelsize=8)
             plain_log_ticks(ax.xaxis)
         plain_log_ticks(bottom.yaxis)
+        bottom.yaxis.set_major_formatter(ticker.LogFormatterMathtext())  # 10^2 ... 10^8 alike
     axes[0, 0].set_ylabel('SOC stock / first measurement')
     axes[1, 0].set_ylabel('mean age (years)')
     axes[0, 0].legend(loc='lower left', fontsize=7.5, frameon=False)
