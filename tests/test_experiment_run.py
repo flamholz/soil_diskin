@@ -499,6 +499,19 @@ def test_a_step_s_processes_are_checked_in_the_order_they_opened_files(tmp_path,
     assert (row.status, row.notes) == (status, stale if status == 'failed' else '')
 
 
+def test_a_snakemake_step_forces_every_rule_that_makes_results_and_no_download():
+    """j_9kspo9, the stage's second run in one checkout: Snakemake found the first run's atmospheric
+    outputs newer than their inputs, did nothing, and the step wrote nothing."""
+    for step in er.STEPS:
+        if step.command[0] != 'snakemake':
+            continue
+        text = (ROOT / step.command[step.command.index('-s') + 1]).read_text()
+        makers = {block.split(':')[0] for block in re.split(r'^rule ', text, flags=re.M)[1:]
+                  if re.search(r'output:[^:]*?"(results|figures)/', block)}
+        forced = step.command[step.command.index('--forcerun') + 1:] if '--forcerun' in step.command else ()
+        assert makers and set(forced) == makers, step.label
+
+
 def test_a_second_run_sets_the_first_run_s_result_folders_aside_and_keeps_them(run_root):
     """j_9quqvc, the stage's second run in the same checkout: depth_no_cutoff refused its folder, which
     held the first run's (require_empty_output), and so would every script with that guard."""

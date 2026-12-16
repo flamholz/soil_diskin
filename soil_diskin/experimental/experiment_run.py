@@ -221,9 +221,11 @@ STEPS = [
     py('rothamsted_site_calibration', reads=(GRASS,), makes=(SITE_SUMMARY,)),  # :76,167
     py('rothamsted_site_calibration_turnover10', 'rothamsted_site_calibration', '--turnover', 10, reads=(GRASS,)),
     py('rothamsted_calibration_diagnosis', reads=(RATE_FITS, SITE_SUMMARY)),  # :45-46
-    # Atmospheric variants, through their own Snakefile.
+    # Atmospheric variants, through their own Snakefile. Its two rules that make results are forced:
+    # an earlier run's outputs, newer than their inputs, would otherwise leave Snakemake nothing to do.
     Step('atmospheric_variants', ('snakemake', '-s', 'notebooks/experimental/Snakefile.atmospheric',
-                                  '--cores', str(CORES))),
+                                  '--cores', str(CORES), '--forcerun', 'fit_lognormal_atmospheric_variant',
+                                  'plot_atmospheric_variants')),
 ]
 
 # Scripts the run does not run, each for a reason (decision note 0002).
