@@ -15,6 +15,9 @@ steps read (`makes`). `run` executes the steps in order and, for each:
   earlier step's file read without declaring it in `reads` is noted;
 - fails it when it exits nonzero or writes nothing.
 
+Before the first step, the result folders of an earlier run (set_aside_earlier_runs) are moved
+aside, kept, so the scripts that refuse to overwrite a run start empty.
+
 Independent steps run on after a failure. The run exits 1 when any step failed or was
 skipped, 0 when all succeeded. `check_inputs` refuses a cohort other than the agreed one
 (101 bulk records at 74 places, 754 layers, 101-row fits) and NPP tables other than the
@@ -281,10 +284,28 @@ def producers(steps):
     return made
 
 
+def set_aside_earlier_runs(root):
+    """Move each folder under results/experimental that holds an earlier run's record (run.json, from
+    soil_diskin.run_output.run_record) to ../earlier-runs/<time>/, kept as it was. Those scripts refuse a
+    folder that already holds a run (require_empty_output), so a second run of the stage in the same
+    checkout would otherwise fail them all. Returns the folders moved."""
+    root = Path(root)
+    folders = sorted({path.parent for path in (root / 'results/experimental').rglob('run.json')})
+    folders = [folder for folder in folders if not any(other in folder.parents for other in folders)]
+    archive = root.parent / 'earlier-runs' / time.strftime('%Y%m%d-%H%M%S')
+    for folder in folders:
+        target = archive / folder.relative_to(root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        folder.rename(target)
+        print(f'set aside {folder.relative_to(root)}, an earlier run, in {target}', flush=True)
+    return folders
+
+
 def run(steps=STEPS, root=ROOT, logs=None, execute=execute, pipeline_output=is_pipeline_output, external=EXTERNAL):
     """Run `steps` in order; return 0 if every one succeeded, else 1. Writes logs/summary.tsv."""
     root, logs = Path(root), Path(logs or root.parent / 'logs/experiments')
     logs.mkdir(parents=True, exist_ok=True)
+    set_aside_earlier_runs(root)
     marker = (root / MARKER).stat().st_mtime
     made = producers(steps)
     writers, wrote, status = {}, {}, {}

@@ -499,6 +499,34 @@ def test_a_step_s_processes_are_checked_in_the_order_they_opened_files(tmp_path,
     assert (row.status, row.notes) == (status, stale if status == 'failed' else '')
 
 
+def test_a_second_run_sets_the_first_run_s_result_folders_aside_and_keeps_them(run_root):
+    """j_9quqvc, the stage's second run in the same checkout: depth_no_cutoff refused its folder, which
+    held the first run's (require_empty_output), and so would every script with that guard."""
+    from soil_diskin.run_output import require_empty_output, run_record
+    folders = ['results/experimental/depth_no_cutoff', 'results/experimental/bulk_log_rate_shuffle_completed']
+    for folder in folders:  # the first run's, each with its record and a nested table
+        (run_root / folder / 'calibration').mkdir(parents=True)
+        (run_root / folder / 'calibration/fits.csv').write_text('first run\n')
+        with run_record(run_root / folder / 'run.json', {}):
+            pass
+    external = run_root / er.EXTERNAL[0]  # the control: a copied-in input beside them stays
+    external.parent.mkdir(parents=True, exist_ok=True)
+    external.write_text('input\n')
+    steps = [er.Step(Path(folder).name, ()) for folder in folders]
+
+    def execute(step, env, log, workdir):
+        output = run_root / 'results/experimental' / step.label
+        require_empty_output(output)
+        output.mkdir(parents=True, exist_ok=True)
+        (output / 'out.csv').write_text('second run\n')
+        (Path(env['EXPERIMENT_TRACE_DIR']) / '1.tsv').write_text(f'w\t{output / "out.csv"}\n')
+        return 0
+    assert er.run(steps, run_root, run_root.parent / 'logs', execute, lambda path: False) == 0
+    kept = list((run_root.parent / 'earlier-runs').glob(f'*/{folders[0]}/calibration/fits.csv'))
+    assert [path.read_text() for path in kept] == ['first run\n']
+    assert external.read_text() == 'input\n'
+
+
 def test_the_run_ends_its_output_with_the_counts_and_each_step_not_ok(run_root):
     """j_pzepjv's job news showed the log's last 40 lines, and none named the two steps that failed."""
     steps = [er.Step('fine', ()), er.Step('broken', (), makes=('results/experimental/b.csv',)),
