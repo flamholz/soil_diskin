@@ -159,6 +159,7 @@ STEPS = [
     py('fig4_stock_ratio'),
     py('fig4_new'),
     py('plot_raw_fnew_ols'),
+    py('plot_raw_fnew_ols_depth_resolved', 'plot_raw_fnew_ols', '--depth-resolved'),
     py('plot_rate_approximations', reads=(FROZEN_BULK,)),
     py('fig_weibull_vs_others'),
     # The power-law exponent sweeps, in the order their tables feed each other.
@@ -233,6 +234,11 @@ NOT_RUN = {
     'fig3_rate_models_calcs': 'its Gamma, Gaussian-rate and log-uniform-rate predictions have no producer on main',
     'fig3_rate_models': 'reads fig3_rate_models_calcs and the same predictions',
     '03b_lognormal_age_scan': '03b_lognormal_calibration writes the same three age scans on the same grid',
+}
+# Switches of scheduled scripts that no step passes, each for a reason: they make no figure or table.
+NOT_PASSED = {
+    ('calibrate_lognormal_israd', '--fetch-npp'): 'queries Earth Engine for the NPP cache the run copies in',
+    ('calibrate_lognormal_israd', '--check-npp'): 'checks that cache; check_inputs checks it before any step',
 }
 
 

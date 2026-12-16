@@ -56,6 +56,24 @@ def test_tracked_variants_are_made_and_producerless_figures_are_not_scheduled():
         assert script in er.NOT_RUN
 
 
+def test_every_switch_of_a_scheduled_script_is_passed_by_a_step():
+    """A switch (a store_true option) picks a variant a script writes under its own name, such as
+    plot_raw_fnew_ols --depth-resolved; a switch no step passes leaves that variant October's."""
+    passed = {}
+    for step in er.STEPS:
+        if module_file(step):
+            passed.setdefault(module_file(step), set()).update(step.command[3:])
+    unpassed = set()
+    for source, flags in passed.items():
+        for node in ast.walk(ast.parse(source.read_text())):
+            if (isinstance(node, ast.Call) and getattr(node.func, 'attr', '') == 'add_argument'
+                    and any(k.arg == 'action' and getattr(k.value, 'value', '') == 'store_true' for k in node.keywords)):
+                switch = next(a.value for a in node.args if str(a.value).startswith('--'))
+                if switch not in flags and (source.stem, switch) not in er.NOT_PASSED:
+                    unpassed.add((source.stem, switch))
+    assert unpassed == set()
+
+
 def test_scripts_that_guard_their_figures_are_told_to_remake_them():
     """A fresh checkout holds October's figures; a guarded script stops on them without the flag."""
     for step in er.STEPS:
