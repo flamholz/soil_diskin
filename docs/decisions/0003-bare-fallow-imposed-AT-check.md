@@ -40,7 +40,7 @@ Nine series at eight sites: the unamended, tilled bare fallows of `bare_fallow_l
 Where T and Fm come from (`bare_fallow_site_products.py`, `bare_fallow_grassland_inputs.py`, `data/bare_fallow_literature/site_measurements.csv`, joined in `bare_fallow_fl_collapse.sources_of_t_and_fm`):
 
 - **Products** (every series). T = first fallow stock ÷ (MODIS NPP, 2001 onward at 10 km, × the pipeline's default share for the layer). This is today's vegetation and total NPP: no harvest is removed, so on arable land it overstates the input and understates T. Fm = Shi et al. (2020) Δ14C averaged over the layer.
-- **Site data** (median of the site's values; products where a site has none). T: Rothamsted, the median of 17.8 and 27.6 (Highfield herbage yields under grazing, through Fujisaki's grass allometry) and 23.9 (Park Grass input of Jenkinson et al. 1992, 1 km away); Ultuna, four cropped unamended plots (76–127); Colmar, one cropped plot; Bad Lauchstädt, a neighbouring cropped plot (Ludwig et al. 2007; 44 and 81 from two input estimates). Fm: Rothamsted, Park Grass 1999, coal-corrected; Askov, three cropped plots in 2000; Bad Lauchstädt, a cropped plot in 2005. None of these is the fallow plot itself before the fallow, and none is pre-bomb. Earlier radiocarbon exists in the literature file but wave 1 does not use it (Rothamsted 1870–1906, pre-bomb; Askov fallow 1957 and Bad Lauchstädt 1956, before the rise in this atmospheric series).
+- **Site data** (median of the site's values; products where a site has none). So the site-data rows are not site data for both inputs everywhere: Askov B3 and B4 use products T, Ultuna and Colmar use products Fm, and Versailles, Grignon and Fagnières use products for both. T: Rothamsted, the median of 17.8 and 27.6 (Highfield herbage yields under grazing, through Fujisaki's grass allometry) and 23.9 (Park Grass input of Jenkinson et al. 1992, 1 km away); Ultuna, four cropped unamended plots (76–127); Colmar, one cropped plot; Bad Lauchstädt, a neighbouring cropped plot (Ludwig et al. 2007; 44 and 81 from two input estimates). Fm: Rothamsted, Park Grass 1999, coal-corrected; Askov, three cropped plots in 2000; Bad Lauchstädt, a cropped plot in 2005. None of these is the fallow plot itself before the fallow, and none is pre-bomb. Earlier radiocarbon exists in the literature file but wave 1 does not use it (Rothamsted 1870–1906, pre-bomb; Askov fallow 1957 and Bad Lauchstädt 1956, before the rise in this atmospheric series).
 
 Models: lognormal (`LognormalDisKin`) and FL (`PowerLawDisKin`), each from the products and from the site data. Metrics: RMSE of C(t)/C(0) about the imposed curve; the mean residual (data minus model); the RMSE left after one additive shift (√(RMSE² − mean residual²)); the OLS slope against log10(years) of the data and of the imposed curve at the same times (per tenfold increase in time; divide by ln 10 = 2.30 for per unit of ln t); the RMSE of the free fit.
 
@@ -343,20 +343,20 @@ The factor that moves T (A held) or A (T held) so that the imposed curve fits th
 | Series | Inputs: Fm, T | Fm (year) → F14C | Positive conventional age BP (F14C < 1) | A_r = −8267 ln Fm | Imposed mean age, LN / PL | Free fit mean age, LN / PL |
 |---|---|---|---|---|---|---|
 | Ultuna | products | 0.924 (2000) → 0.930 | 587 (post-bomb) | 654 | 10,206 / 3,017 | 284 / 214 |
-| Ultuna | site | 0.924 (2000) → 0.930 | 587 (post-bomb) | 654 | 2,717 / 1,858 | 284 / 214 |
+| Ultuna | site T, products Fm | 0.924 (2000) → 0.930 | 587 (post-bomb) | 654 | 2,717 / 1,858 | 284 / 214 |
 | Askov B3 | products | 0.988 (2000) → 0.994 | 47.2 (post-bomb) | 98.6 | 3,066 / 1,253 | 78.5 / 86.3 |
-| Askov B3 | site | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,017 / 1,237 | 78.5 / 86.3 |
+| Askov B3 | site Fm, products T | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,017 / 1,237 | 78.5 / 86.3 |
 | Askov B3 | before-the-rise Fm, products T | 0.918 (1957) → 0.919 | 682 | 709 | 1,625 / 814 | 78.5 / 86.3 |
 | Askov B4 | products | 0.988 (2000) → 0.994 | 47.2 (post-bomb) | 98.6 | 3,197 / 1,262 | 151 / 123 |
-| Askov B4 | site | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,145 / 1,247 | 151 / 123 |
+| Askov B4 | site Fm, products T | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,145 / 1,247 | 151 / 123 |
 | Askov B4 | before-the-rise Fm, products T | 0.918 (1957) → 0.919 | 682 | 709 | 1,665 / 816 | 151 / 123 |
 | Bad Lauchstädt | products | 0.941 (2000) → 0.946 | 443 (post-bomb) | 506 | 5,099 / 2,184 | 666,041 / 475,876 |
 | Bad Lauchstädt | site | 0.811 (2000) → 0.816 | 1,629 (post-bomb) | 1,727 | 16,470 / 7,256 | 666,041 / 475,876 |
 | Bad Lauchstädt | before-the-rise Fm, products T | 0.719 (1956) → 0.719 | 2,650 | 2,733 | 74,328 / 15,286 | 666,041 / 475,876 |
 | Colmar | products | 0.999 (2000) → 1.005 | none (F14C ≥ 1) | 9.56 | 2,523 / 1,072 | 145 / 116 |
-| Colmar | site | 0.999 (2000) → 1.005 | none (F14C ≥ 1) | 9.56 | 2,352 / 1,059 | 145 / 116 |
+| Colmar | site T, products Fm | 0.999 (2000) → 1.005 | none (F14C ≥ 1) | 9.56 | 2,352 / 1,059 | 145 / 116 |
 
-"Products" and "site data" rows take both Fm and T from that source; the early rows take products T. "Before the rise" marks a sample from before the rise in this atmospheric series (1956, 1957), which alone does not rule out some bomb carbon; Rothamsted's 1888 sample is pre-bomb. Imposing the early radiocarbon instead of Fm in 2000, with products T (each row names its model and turnover):
+"Products" rows take both Fm and T from products. "Site" rows take the site's own values where it has them and products otherwise, as the cells say (Askov: products T; Ultuna and Colmar: products Fm). The early rows take products T. "Before the rise" marks a sample from before the rise in this atmospheric series (1956, 1957), which alone does not rule out some bomb carbon; Rothamsted's 1888 sample is pre-bomb. Imposing the early radiocarbon instead of Fm in 2000, with products T (each row names its model and turnover):
 
 | Series | Model, turnover | Early Fm (year) | RMSE (with 2000 Fm) | Imposed slope (with 2000 Fm) | Observed slope |
 |---|---|---|---|---|---|
@@ -371,7 +371,7 @@ The factor that moves T (A held) or A (T held) so that the imposed curve fits th
 
 ### Dan's three claims, per group
 
-Products and site data, both models, series weighted equally, unless a line names its subset.
+Products and site data, both models, series weighted equally, unless a line names its subset. Site data means the site's own values with products where it has none (Askov's T, Ultuna's and Colmar's Fm, and both at Versailles, Grignon and Fagnières).
 
 **1. The error is about 0.1, like Balesdent's.**
 
@@ -390,7 +390,7 @@ Products and site data, both models, series weighted equally, unless a line name
 The data show that the measured turnover and radiocarbon are inconsistent with the fallow fits: outside the fits' 95% regions where those regions are constrained, at 6–8 of the 9 series (inside at Colmar, at Fagnières for the lognormal, and mostly at Bad Lauchstädt, whose fits constrain little). They cannot tell whether the cause is the inputs or the model's shape. So for both groups the data are consistent with the second half of this claim, not proof of it.
 
 - **Grassland-prior: the level, mostly; the cause is not isolated.**
-  - One shift takes the RMSE from 0.12–0.14 to 0.038–0.044. Of the remaining mean square, the slope explains 53% (lognormal) and 64% (power law) with products, 57% and 64% with site data (the RMSE goes to 0.026 once the slope also matches). The reset free-fit shape reaches 0.026.
+  - One shift takes the RMSE from 0.12–0.14 to 0.038–0.044. Of the remaining mean square, the slope explains 53% (lognormal) and 64% (power law) with products, 57% and 64% with site data (the RMSE goes to 0.026–0.027 once the slope also matches). The reset free-fit shape reaches 0.026.
   - The level errors split. With products, Rothamsted and Versailles keep 0.09–0.16 less carbon than imposed (Rothamsted with site data: 0.16–0.20 less), and Grignon and Fagnières keep 0.06–0.13 more.
   - The imposed (T, A) is outside the free fit's 95% region at all four series for the power law, and at three for the lognormal (Fagnières is inside), with products and with site data.
   - The free fits' mean age is 0.06–0.43 of the imposed one. Their T is 0.2–0.6 of it at Rothamsted and 2–6 times it elsewhere.
