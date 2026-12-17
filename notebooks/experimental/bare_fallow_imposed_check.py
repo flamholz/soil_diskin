@@ -11,11 +11,13 @@ bare_fallow_grassland_ensembles.py for both priors; the radiocarbon measured bef
 data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv
-and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then three
+(balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads it) and
+one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then three
 summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,
-level_slope,inputs}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's;
-the predicted against the observed log-time slope, with the pooled RMSE before and after the shift and the
-slope; and the measured (T, A) against each free fit's 95% ellipse of posterior draws.
+level_slope,inputs}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's
+(read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed log-time
+slope, with the pooled RMSE before and after the shift and the slope; and the measured (T, A) against each
+free fit's 95% ellipse of posterior draws.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
 Fm, as rows of series.csv, posterior.csv and radiocarbon.csv and a curve on their figures, outside the pooled
@@ -358,14 +360,33 @@ def pooled(table):
     return pd.DataFrame(rows)
 
 
+BALESDENT_FILES = {'lognormal': 'lognormal', 'powerlaw': 'power_law'}
+
+
+def balesdent_sites(directory, model_name):
+    """The 101-site predictions of a pipeline results folder, and their error in F_new."""
+    sites = read_output(Path(directory) / f'04_model_predictions/{BALESDENT_FILES[model_name]}_model_predictions.csv')
+    return sites, sites.total_fnew - sites.predicted_fnew
+
+
+def balesdent_reference(directory):
+    """Balesdent's all-site RMSE per model, from the folder given; None without one.
+
+    Read from the predictions, never from a saved balesdent.csv, which a run without --balesdent leaves as it was.
+    """
+    if directory is None:
+        return None
+    return {model_name: float(np.sqrt(np.mean(balesdent_sites(directory, model_name)[1]**2)))
+            for model_name in BALESDENT_FILES}
+
+
 def balesdent(table, data, directory):
     if directory is None:
         return None
     longest = max(s['t'].max() for s in data.values())
     rows = []
-    for model_name, file in [('lognormal', 'lognormal'), ('powerlaw', 'power_law')]:
-        sites = read_output(Path(directory) / f'04_model_predictions/{file}_model_predictions.csv')
-        error = sites.total_fnew - sites.predicted_fnew
+    for model_name in BALESDENT_FILES:
+        sites, error = balesdent_sites(directory, model_name)
         short = sites.Duration_labeling <= longest
         shortest = sites.Duration_labeling.quantile(.05)
         rows.append(dict(model=model_name, source='Balesdent, all sites', n=len(sites),
@@ -514,8 +535,11 @@ def own_site_data(rows):
     return rows[(rows.source == 'site data') & (rows.used != 'products')]
 
 
-def summary_rmse(series_table, balesdent_table, names):
-    """(a) RMSE per series, grouped by prior use, with Balesdent's RMSE as reference lines."""
+def summary_rmse(series_table, reference, names):
+    """(a) RMSE per series, grouped by prior use, with Balesdent's RMSE as reference lines.
+
+    reference: Balesdent's all-site RMSE per model (balesdent_reference), or None to draw no reference lines.
+    """
     fig, ax = plt.subplots(figsize=(8, 4.4), layout='constrained')
     position = {name: i + (i >= 4) * .8 for i, name in enumerate(names)}
     offsets = {('lognormal', 'products'): -.24, ('lognormal', 'site data'): -.08,
@@ -528,11 +552,12 @@ def summary_rmse(series_table, balesdent_table, names):
         ax.scatter([position[n] + offset for n in rows.name], rows.rmse, marker=MARKERS[model_name], s=46,
                    color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.4, zorder=3,
                    label=f'{MODEL_LABELS[model_name]}, {source}')
-    for model_name, file_style in [('lognormal', '-'), ('powerlaw', '--')]:
-        value = balesdent_table[(balesdent_table.model == model_name)
-                                & (balesdent_table.source == 'Balesdent, all sites')].rmse.iloc[0]
-        ax.axhline(value, color=MUTED, linestyle=file_style, linewidth=1.2,
-                   label=f'Balesdent 101 sites, {MODEL_LABELS[model_name]}: {value:.3f}')
+    if reference is None:
+        ax.plot([], [], ' ', label='no Balesdent reference (run without --balesdent)')
+    else:
+        for model_name, line_style in [('lognormal', '-'), ('powerlaw', '--')]:
+            ax.axhline(reference[model_name], color=MUTED, linestyle=line_style, linewidth=1.2,
+                       label=f'Balesdent 101 sites, {MODEL_LABELS[model_name]}: {reference[model_name]:.3f}')
     ax.axvline(3.9, color=GRID, linewidth=1.5)
     for text, x in [('grassland-prior', 1.5), ('arable-prior', 6.8)]:
         ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=9, color=INK)
@@ -637,11 +662,18 @@ def summary_inputs(series_table, names):
     plt.close(fig)
 
 
-def summary_figures():
-    """The three summary figures, from the saved tables (and, for the third, the posterior draws)."""
-    series_table, pooled_table, balesdent_table = saved('series'), saved('pooled'), saved('balesdent')
+def summary_figures(reference, expected):
+    """The three summary figures, from the saved tables (and, for the third, the posterior draws).
+
+    reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
+    expected: every series name; the saved tables must cover them all (a run with --only leaves one series).
+    """
+    series_table, pooled_table = saved('series'), saved('pooled')
     names = list(series_table.name.drop_duplicates())
-    summary_rmse(series_table[series_table.source.isin(SOURCES)], balesdent_table, names)
+    if sorted(names) != sorted(expected):
+        raise ValueError(f'the saved tables cover {names}, not every series {list(expected)}: '
+                         'run the full check (without --only) first')
+    summary_rmse(series_table[series_table.source.isin(SOURCES)], reference, names)
     summary_level_slope(series_table, pooled_table, names)
     summary_inputs(series_table, names)
 
@@ -704,10 +736,10 @@ def main():
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
     parser.add_argument('--summary-only', action='store_true', help='redraw the three summary figures from the '
-                        'saved tables and posterior draws')
+                        'saved tables and posterior draws (with --balesdent DIR for the reference lines)')
     args = parser.parse_args()
     if args.summary_only:
-        summary_figures()
+        summary_figures(balesdent_reference(args.balesdent), list(series_data()))
         return
 
     data = series_data()
@@ -775,7 +807,7 @@ def main():
     for series in data.values():
         figure(series, table, bands_table)
     if not args.only:
-        summary_figures()
+        summary_figures(balesdent_reference(args.balesdent), list(data))
 
 
 if __name__ == '__main__':

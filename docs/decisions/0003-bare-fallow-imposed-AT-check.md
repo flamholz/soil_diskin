@@ -425,6 +425,7 @@ Yinon, 2026-12-17, after reading the page: "Do you have any figures to supplemen
 
 - Job `j_ia20tf` (08e30ec): the wave 2 command. ruff clean; all 18 free fits give back their saved RMSE; wave 1's 53 rows reproduced; the five experiment test files, 106 passed. Against the round 2 CSVs, every existing row of all six CSVs came back identical. New rows only: 4 in `series.csv` and `posterior.csv`, 2 in `radiocarbon.csv`; `pooled.csv`, `factors.csv` and `balesdent.csv` unchanged.
 - Job `j_kfrqgk` (49dd9a6): `--summary-only`, the three summary figures redrawn. All three figures and the two changed series figures (Versailles, Grignon) were opened and checked.
+- After review (the run without `--balesdent` read a `balesdent.csv` it had not written), the reference lines come only from `--balesdent`'s folder (the commit after f770c1f; new test file `tests/test_bare_fallow_imposed_check_reference.py`, 4 tests: clean folder, stale table left on disk, folder supplied, and saved tables from a `--only` run refused). Job `j_lpkmzw`: the wave 2 command without `--balesdent`, with `balesdent.csv` moved aside first; it finished, wrote no `balesdent.csv`, and its other five CSVs are byte-identical to before; the RMSE figure has no reference lines and says so in its legend. Job `j_prwg5n`: the wave 2 command with `--balesdent`, then ruff (clean) and the five test files plus the new one (110 passed); all six CSVs byte-identical and all twelve figures pixel-identical to before.
 
 ### Rainfall turnover at Versailles and Grignon (side test)
 
@@ -441,10 +442,10 @@ Imposed as (T_rain, products Fm), both models, labelled "rainfall T, products Fm
 
 | Series, model | RMSE (products) | Mean residual (products) | After one shift | Imposed slope (products); observed ± SE | Slope gap | Imposed mean age (free fit) | Inside the 95% region? |
 |---|---|---|---|---|---|---|---|
-| Versailles, lognormal | 0.196 (0.150) | −0.190 (−0.141) | 0.050 | −0.305 (−0.302); −0.476 | −0.171 | 1,807 (168) | no, Mahalanobis² 587 |
-| Versailles, power law | 0.168 (0.112) | −0.159 (−0.094) | 0.055 | −0.287 (−0.263); −0.476 | −0.189 | 1,096 (115) | no, 728 |
-| Grignon, lognormal | 0.024 (0.066) | +0.016 (+0.064) | 0.018 | −0.249 (−0.260); −0.287 | −0.038 | 1,466 (394) | no, 8.6 (threshold 5.99) |
-| Grignon, power law | 0.057 (0.124) | +0.054 (+0.122) | 0.019 | −0.256 (−0.250); −0.287 | −0.031 | 838 (267) | no, 29.9 |
+| Versailles, lognormal | 0.196 (0.150) | −0.190 (−0.141) | 0.050 | −0.305 (−0.302); −0.476 ± 0.025 | −0.171 | 1,807 (168) | no, Mahalanobis² 587 |
+| Versailles, power law | 0.168 (0.112) | −0.159 (−0.094) | 0.055 | −0.287 (−0.263); −0.476 ± 0.025 | −0.189 | 1,096 (115) | no, 728 |
+| Grignon, lognormal | 0.024 (0.066) | +0.016 (+0.064) | 0.018 | −0.249 (−0.260); −0.287 ± 0.022 | −0.038 | 1,466 (394) | no, 8.6 (threshold 5.99) |
+| Grignon, power law | 0.057 (0.124) | +0.054 (+0.122) | 0.019 | −0.256 (−0.250); −0.287 ± 0.022 | −0.031 | 838 (267) | no, 29.9 |
 
 - **Versailles: the miss grows.** T_rain is inside the fits' turnover range (75th and 58th percentiles), but the mean age the radiocarbon then imposes is 9.5–11 times the fits', far outside their range. The site keeps even less carbon than imposed, so the RMSE goes from 0.150 and 0.112 to 0.196 and 0.168. The slope barely moves and stays too shallow.
 - **Grignon: the miss shrinks.** The RMSE falls from 0.066 and 0.124 to 0.024 and 0.057, and one shift leaves 0.018–0.019. T_rain is still below the fits' 95% turnover range (1st and 0.05th percentile) and the mean age above it, so (T_rain, A) stays just outside the region for the lognormal and well outside for the power law.
@@ -454,7 +455,7 @@ Imposed as (T_rain, products Fm), both models, labelled "rainfall T, products Fm
 
 Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,level_slope,inputs}.{png,svg}`.
 
-- **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines.
+- **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines, drawn only with `--balesdent` (from that folder's predictions; without it the legend says none is drawn).
 - **`summary_level_slope`: level against slope.** Top: per series, the observed slope ± 2 SE against the imposed one for each model and input. Bottom: per group and model, products, the RMSE imposed, after one shift, after the slope also matches, and of the reset free-fit shape.
 - **`summary_inputs`: do the measured inputs apply?** Item 36's layout: per series, the free fits' draws and 95% ellipse in (T, mean age), log axes 10⁻²–300 years and 30–10⁸ years, with the imposed (T, A) for products (filled circle), site data (hollow square) and the rainfall T (diamond).
 
