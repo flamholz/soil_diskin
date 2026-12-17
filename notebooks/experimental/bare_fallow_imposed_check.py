@@ -1,6 +1,7 @@
 """Bare-fallow decline predicted from imposed turnover and radiocarbon, against the data and the free fits (item 45).
 
 Run: python -m notebooks.experimental.bare_fallow_imposed_check [--n-jobs 8] [--balesdent DIR] [--wave1 CSV]
+     [--summary-only]
 Decision note: docs/decisions/0003-bare-fallow-imposed-AT-check.md (wave 2).
 
 Reads the series of bare_fallow_log_time.py; the turnover T and fraction modern Fm of each source from
@@ -10,7 +11,15 @@ bare_fallow_grassland_ensembles.py for both priors; the radiocarbon measured bef
 data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv
-and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}.
+and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then three
+summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,
+level_slope,inputs}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's;
+the predicted against the observed log-time slope, with the pooled RMSE before and after the shift and the
+slope; and the measured (T, A) against each free fit's 95% ellipse of posterior draws.
+
+A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
+Fm, as rows of series.csv, posterior.csv and radiocarbon.csv and a curve on their figures, outside the pooled
+tables.
 
 Imposed model: each model calibrated to a (T, Fm) pair with the calibration of the Balesdent sites
 (lognormal: soil_diskin.experimental.lognormal.fit_observation; power law with alpha = 1:
@@ -84,11 +93,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from notebooks.experimental.bare_fallow_fl_collapse import sources_of_t_and_fm  # noqa: E402
-from notebooks.experimental.bare_fallow_grassland_ensembles import PRIORS, draws_table, mean_age  # noqa: E402
+from notebooks.experimental.bare_fallow_grassland_ensembles import (  # noqa: E402
+    AGE_LIMITS, LEVEL, PRIORS, TURNOVER_LIMITS, draws_table, ellipse, mean_age, plain_log_ticks)
 from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
 from notebooks.experimental.bare_fallow_prediction_tests import estimates  # noqa: E402
 from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
-    BANDS, GRID, INK, SEARCH, TABLE, save)
+    BANDS, GRID, INK, MUTED, SEARCH, STYLES, TABLE, save)
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal import cached_radiocarbon, fit_observation as fit_lognormal  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
@@ -111,6 +121,14 @@ PRE_BOMB_HEADLINE = {'rothamsted_ltbf': "authors' correction for coal",
                      'askov_ltbf': 'B3 bare fallow',
                      'bad_lauchstadt_ltbf': 'treatment 5'}
 LIBBY_MEAN_LIFE, MEAN_LIFE = 8033., 8267.
+# A third turnover at the two French grassland sites without a site input (item 47): rainfall-based plant
+# growth, Mg C/ha/yr, from Farina et al. (2021, Global Change Biology, doi:10.1111/gcb.15441), Table 2,
+# recomputed with Del Grosso's non-tree equation from the table's 608 and 584 mm/yr because the table's unit
+# heading is off by a factor of 100. All growth is taken to enter the sampled layer: an upper bound on the
+# input, so T = first fallow stock (the stock the products' T divides) / input is a lower bound. A side test,
+# like the early radiocarbon: it is not in the pooled tables.
+RAINFALL = 'rainfall T, products Fm'
+RAINFALL_INPUT_T_HA_YR = {'Versailles': 2.21, 'Grignon': 2.12}
 SCAN = np.log(1e3)  # factors are searched within 1000-fold either way
 
 
@@ -421,7 +439,8 @@ def early_label(year):
     return 'pre-bomb' if year < RISE_YEAR else 'before the rise in this atmospheric series'
 
 
-COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d'}
+COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d',
+          RAINFALL: '#8e44ad'}
 DASHES = {'lognormal': '-', 'powerlaw': '--'}
 
 
@@ -448,6 +467,12 @@ def figure(series, table, bands_table):
             ax.plot(span, survival(row.imposed, span), color=COLORS['pre-bomb'], linestyle=DASHES[model_name],
                     linewidth=1.4, label=f'{model_name}, {row.fm_year:.0f} radiocarbon, {early_label(row.fm_year)} '
                                          f'(products T, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
+        rain = rows[(rows.model == model_name) & (rows.source == RAINFALL)]
+        if not rain.empty:
+            row = rain.iloc[0]
+            ax.plot(span, survival(row.imposed, span), color=COLORS[RAINFALL], linestyle=DASHES[model_name],
+                    linewidth=1.4, label=f'{model_name}, rainfall T {row.turnover_years:.3g} y, products Fm '
+                                         f'{row.fm:.3f}: RMSE {row.rmse:.3f}')
         curve = bands_table[(bands_table.name == name) & (bands_table.model == model_name)]
         curve = curve[curve.years <= last * 1.15]
         free = rows[rows.model == model_name].iloc[0] if len(rows[rows.model == model_name]) else None
@@ -465,6 +490,162 @@ def figure(series, table, bands_table):
     ax.legend(fontsize=6.6, frameon=False, loc='upper left', bbox_to_anchor=(0, -0.14))
     save(fig, ROOT / f"figures/experimental/bare_fallow_imposed_check_{name.lower().replace(' ', '_')}")
     plt.close(fig)
+
+
+# ---------------------------------------------------------------- summary figures
+
+MARKERS = {'lognormal': 'o', 'powerlaw': '^'}
+MODEL_LABELS = {'lognormal': 'lognormal', 'powerlaw': 'power law'}
+
+
+def saved(key):
+    return read_output(RESULTS / f'bare_fallow_imposed_check_{key}.csv')
+
+
+def tidy(ax):
+    ax.grid(color=GRID, linewidth=.8)
+    ax.set_axisbelow(True)
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.tick_params(labelsize=8)
+
+
+def own_site_data(rows):
+    """Site-data rows that differ from products (a site value for T or Fm)."""
+    return rows[(rows.source == 'site data') & (rows.used != 'products')]
+
+
+def summary_rmse(series_table, balesdent_table, names):
+    """(a) RMSE per series, grouped by prior use, with Balesdent's RMSE as reference lines."""
+    fig, ax = plt.subplots(figsize=(8, 4.4), layout='constrained')
+    position = {name: i + (i >= 4) * .8 for i, name in enumerate(names)}
+    offsets = {('lognormal', 'products'): -.24, ('lognormal', 'site data'): -.08,
+               ('powerlaw', 'products'): .08, ('powerlaw', 'site data'): .24}
+    for (model_name, source), offset in offsets.items():
+        rows = series_table[(series_table.model == model_name) & (series_table.source == source)]
+        if source == 'site data':
+            rows = own_site_data(rows)
+        filled = source == 'products'
+        ax.scatter([position[n] + offset for n in rows.name], rows.rmse, marker=MARKERS[model_name], s=46,
+                   color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.4, zorder=3,
+                   label=f'{MODEL_LABELS[model_name]}, {source}')
+    for model_name, file_style in [('lognormal', '-'), ('powerlaw', '--')]:
+        value = balesdent_table[(balesdent_table.model == model_name)
+                                & (balesdent_table.source == 'Balesdent, all sites')].rmse.iloc[0]
+        ax.axhline(value, color=MUTED, linestyle=file_style, linewidth=1.2,
+                   label=f'Balesdent 101 sites, {MODEL_LABELS[model_name]}: {value:.3f}')
+    ax.axvline(3.9, color=GRID, linewidth=1.5)
+    for text, x in [('grassland-prior', 1.5), ('arable-prior', 6.8)]:
+        ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=9, color=INK)
+    ax.set_xticks(list(position.values()), [n.replace(' ', '\n', 1) if len(n) > 9 else n for n in names],
+                  fontsize=8)
+    ax.set(ylabel='RMSE of C(t)/C(0), imposed T and Fm', ylim=(0, None))
+    tidy(ax)
+    ax.legend(fontsize=7.5, frameon=False, loc='upper right', ncols=2)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_rmse')
+    plt.close(fig)
+
+
+def summary_level_slope(series_table, pooled_table, names):
+    """(b) Predicted against observed log-time slope per series; pooled RMSE before and after the shift."""
+    fig = plt.figure(figsize=(8.6, 8.2), layout='constrained')
+    grid = fig.add_gridspec(2, 2, height_ratios=[1.15, 1])
+    groups = {'grassland': 'grassland-prior', 'arable': 'arable-prior'}
+    low = min(series_table.obs_slope - 2 * series_table.obs_slope_se) - .02
+    for column, (group, label) in enumerate(groups.items()):
+        ax = fig.add_subplot(grid[0, column])
+        rows = series_table[(series_table.group == group) & series_table.source.isin(SOURCES)]
+        ax.fill_between([low, 0], [low, 0], [0, 0], color='#fbeee6', linewidth=0, zorder=0,
+                        label='predicted shallower than observed')
+        ax.plot([low, 0], [low, 0], color=MUTED, linewidth=1, label='predicted = observed')
+        for model_name in MODELS:
+            for source in SOURCES:
+                part = rows[(rows.model == model_name) & (rows.source == source)]
+                if source == 'site data':
+                    part = own_site_data(part)
+                filled = source == 'products'
+                ax.errorbar(part.obs_slope, part.imposed_slope, xerr=2 * part.obs_slope_se, fmt='none',
+                            ecolor=COLORS[source], elinewidth=.8, alpha=.6)
+                ax.scatter(part.obs_slope, part.imposed_slope, marker=MARKERS[model_name], s=40, zorder=3,
+                           color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.3,
+                           label=f'{MODEL_LABELS[model_name]}, {source}')
+        for name, g in rows[rows.source == 'products'].groupby('name', sort=False):
+            ax.annotate(name, (g.obs_slope.iloc[0], g.imposed_slope.min()), textcoords='offset points',
+                        xytext=(0, -12), ha='center', fontsize=7, color=INK)
+        ax.set(xlim=(low, 0), ylim=(low, 0), xlabel='observed slope (± 2 SE), per tenfold time',
+               ylabel='predicted slope', title=label)
+        ax.title.set(fontsize=10, color=INK)
+        ax.set_aspect('equal')
+        tidy(ax)
+        if column == 0:
+            ax.legend(fontsize=6.8, frameon=False, loc='upper left')
+    ax = fig.add_subplot(grid[1, :])
+    rows = pooled_table[pooled_table.source == 'products']
+    stages = [('rmse_series', 'imposed', '#c0392b'), ('rmse_after_shift', 'after one level shift', '#e59866'),
+              ('rmse_after_shift_and_slope', 'after the slope also matches', '#f5cba7'),
+              ('free_rmse_anchored', 'reset free-fit shape', '#7f8c8d')]
+    clusters = [(g, m) for g in GROUPS.values() for m in MODELS]
+    width = .2
+    for k, (column, label, color) in enumerate(stages):
+        values = [rows[(rows.group == g) & (rows.model == m)][column].iloc[0] for g, m in clusters]
+        ax.bar(np.arange(len(clusters)) + (k - 1.5) * width, values, width, color=color, label=label)
+    ax.set_xticks(np.arange(len(clusters)), [f'{g}\n{MODEL_LABELS[m]}' for g, m in clusters], fontsize=8)
+    ax.set(ylabel='RMSE, series equally (products)')
+    tidy(ax)
+    ax.legend(fontsize=7.5, frameon=False, ncols=4, loc='upper center', bbox_to_anchor=(.5, 1.12))
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_level_slope')
+    plt.close(fig)
+
+
+def summary_inputs(series_table, names):
+    """(c) Measured (T, A) per series against each free fit's 95% ellipse of posterior draws (item 36's axes)."""
+    draws = pd.concat([read_output(draws_table(prior)) for prior in PRIORS])
+    fig, axes = plt.subplots(3, 3, figsize=(9.6, 9.6), layout='constrained', sharex=True, sharey=True)
+    marks = {'products': ('o', 'measured, products'), 'site data': ('s', 'measured, site data'),
+             RAINFALL: ('D', 'rainfall T, products Fm')}
+    for ax, name in zip(axes.flat, names):
+        for model_name, style in STYLES.items():
+            site = draws[(draws.name == name) & (draws.model == model_name)]
+            x, y = np.log10(site.turnover_years.to_numpy()), np.log10(mean_age(site, model_name))
+            outline = ellipse(x, y)
+            ax.scatter(10**x, 10**y, s=1.5, color=style['color'], alpha=.1, linewidth=0, rasterized=True)
+            ax.fill(10**outline[:, 0], 10**outline[:, 1], color=style['color'], alpha=.25, linewidth=0,
+                    label=f"{style['label']} fit: {LEVEL:.0%} ellipse")
+            ax.plot(10**outline[:, 0], 10**outline[:, 1], color=style['color'], linewidth=1,
+                    linestyle=style['linestyle'])
+            rows = series_table[(series_table.name == name) & (series_table.model == model_name)]
+            for source, (marker, label) in marks.items():
+                part = rows[rows.source == source]
+                if source == 'site data':
+                    part = own_site_data(part)
+                ax.scatter(part.turnover_years, part.mean_age_years, marker=marker, s=48, zorder=4,
+                           color=style['color'], edgecolor=INK, linewidth=.9,
+                           label=f"{label} ({style['label']})")
+        ax.set(xscale='log', yscale='log', xlim=TURNOVER_LIMITS, ylim=AGE_LIMITS)
+        ax.set_title(name, fontsize=9, color=INK)
+        tidy(ax)
+        plain_log_ticks(ax.xaxis)
+        plain_log_ticks(ax.yaxis)
+        ax.yaxis.set_major_formatter(ticker.LogFormatterMathtext())
+    for ax in axes[-1]:
+        ax.set_xlabel('turnover time (years)', fontsize=8)
+    for ax in axes[:, 0]:
+        ax.set_ylabel('mean age (years)', fontsize=8)
+    shown = {}
+    for ax in axes.flat:
+        for handle, label in zip(*ax.get_legend_handles_labels()):
+            shown.setdefault(label, handle)
+    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=3, fontsize=7.5, frameon=False)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_inputs')
+    plt.close(fig)
+
+
+def summary_figures():
+    """The three summary figures, from the saved tables (and, for the third, the posterior draws)."""
+    series_table, pooled_table, balesdent_table = saved('series'), saved('pooled'), saved('balesdent')
+    names = list(series_table.name.drop_duplicates())
+    summary_rmse(series_table[series_table.source.isin(SOURCES)], balesdent_table, names)
+    summary_level_slope(series_table, pooled_table, names)
+    summary_inputs(series_table, names)
 
 
 # ---------------------------------------------------------------- checks
@@ -524,7 +705,12 @@ def main():
     parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
+    parser.add_argument('--summary-only', action='store_true', help='redraw the three summary figures from the '
+                        'saved tables and posterior draws')
     args = parser.parse_args()
+    if args.summary_only:
+        summary_figures()
+        return
 
     data = series_data()
     if args.only:
@@ -549,6 +735,18 @@ def main():
                                  band=None, free_row=free_row,
                                  extra=dict(used=measurement.used, headline=measurement.headline)))
 
+    for name, series in data.items():
+        if name not in RAINFALL_INPUT_T_HA_YR:
+            continue
+        turnover = series['stocks'][0] / RAINFALL_INPUT_T_HA_YR[name]
+        for model_name in MODELS:
+            jobs.append(dict(series=series, model_name=model_name, source=RAINFALL, turnover=turnover,
+                             fm=bands[('products', name)]['fm'][0], year=2000., band=None,
+                             free_row=fits.loc[(model_name, name)],
+                             extra=dict(used=f'rainfall input {RAINFALL_INPUT_T_HA_YR[name]} Mg C/ha/yr '
+                                             f'into a first stock of {series["stocks"][0]:.4g} Mg C/ha',
+                                        headline=True)))
+
     # Workers import this module by name: run as __main__, its functions would not unpickle there.
     run = import_module('notebooks.experimental.bare_fallow_imposed_check').run_job
     results = Parallel(n_jobs=args.n_jobs)(delayed(run)(job) for job in jobs)
@@ -565,7 +763,7 @@ def main():
         series=table.drop(columns='imposed'),
         pooled=pooled(main_rows),
         factors=factor_table,
-        posterior=posterior(main_rows, pd.concat([
+        posterior=posterior(table[table.source.isin(SOURCES + (RAINFALL,))], pd.concat([
             read_output(draws_table(prior)).pipe(lambda d: pd.concat(
                 [g.assign(mean_age_years=mean_age(g, m)) for m, g in d.groupby('model', sort=False)]))
             for prior in PRIORS])),
@@ -578,6 +776,8 @@ def main():
     bands_table = read_output(BANDS)
     for series in data.values():
         figure(series, table, bands_table)
+    if not args.only:
+        summary_figures()
 
 
 if __name__ == '__main__':
