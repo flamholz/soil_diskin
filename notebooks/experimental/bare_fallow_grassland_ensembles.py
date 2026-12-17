@@ -1,13 +1,14 @@
-"""Bare fallows that were grassland: both models' fits, and how turnover and mean age covary across them.
+"""Bare fallows by prior land use: both models' fits, and how turnover and mean age covary across them.
 
-Run: python -m notebooks.experimental.bare_fallow_grassland_ensembles [--plot-only] [--n-jobs 4]
+Run: python -m notebooks.experimental.bare_fallow_grassland_ensembles [--prior grassland|arable] [--plot-only] [--n-jobs 4]
 Reads results/experimental/bare_fallow_rate_fits{,_bands}.csv (bare_fallow_rate_fits.py) and the
-series of bare_fallow_log_time.py; writes results/experimental/bare_fallow_grassland_ensemble.csv
-(the draws) and figures/experimental/bare_fallow_grassland.{png,svg}.
+series of bare_fallow_log_time.py; writes results/experimental/bare_fallow_<prior>_ensemble.csv
+(the draws) and figures/experimental/bare_fallow_<prior>.{png,svg}.
 --plot-only redraws the figure from the saved draws.
 
-Sites: every series whose site had grassland before the fallow (previous_lu in the site metadata
-of Fujisaki et al. 2026): Rothamsted, Versailles, Grignon and Fagnieres.
+Sites: every series whose site had the --prior land use before the fallow (previous_lu in the site
+metadata of Fujisaki et al. 2026). grassland (the default): Rothamsted, Versailles, Grignon and
+Fagnieres; arable: Ultuna, Askov B3 and B4, Bad Lauchstaedt and Colmar.
 
 Top row: the stock divided by the first measurement (bars: its standard error), with each model's
 best fit and 95% profile band from bare_fallow_rate_fits.py, read from its tables.
@@ -51,8 +52,7 @@ from soil_diskin.continuum_models import PowerLawDisKin  # noqa: E402
 from soil_diskin.experimental.lognormal_quadrature import LognormalQuadrature  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
 
-DRAWS_TABLE = ROOT / 'results/experimental/bare_fallow_grassland_ensemble.csv'
-FIGURE = ROOT / 'figures/experimental/bare_fallow_grassland'
+PRIORS = ('grassland', 'arable')
 DRAWS, ZOOM_LOG_DENSITY, ROUNDS = 2000, 9., 3
 LEVEL = .95  # probability content of each model's ellipse
 # Bottom-row limits shared by every panel (Yinon, 2026-12-16), years; what falls outside is clipped.
@@ -61,8 +61,12 @@ TURNOVER_LIMITS, AGE_LIMITS = (1e-2, 300.), (30., 1e8)
 QUADRATURE = dict(mu_bounds=(-16., 27.), sigma_bounds=(.05, 5.))
 
 
-def grassland_series():
-    return [series for series in load_series() if series['previous_lu'] == 'grassland']
+def draws_table(prior):
+    return ROOT / f'results/experimental/bare_fallow_{prior}_ensemble.csv'
+
+
+def prior_series(prior):
+    return [series for series in load_series() if series['previous_lu'] == prior]
 
 
 def posterior_cells(series, model_name):
@@ -145,7 +149,7 @@ def plain_log_ticks(axis):
     axis.set_minor_formatter(ticker.NullFormatter())
 
 
-def plot(all_series, draws, fits, bands):
+def plot(all_series, draws, fits, bands, prior):
     starts = fujisaki_table('site_metadata.csv').set_index('site_name')['start_date']
     fig, axes = plt.subplots(2, len(all_series), figsize=(3.4 * len(all_series), 7.6),
                              layout='constrained', squeeze=False)
@@ -203,26 +207,28 @@ def plot(all_series, draws, fits, bands):
             shown.setdefault(label, handle)
     fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=len(shown), fontsize=8,
                frameon=False)
-    fig.suptitle('Lognormal and power-law fits to the grassland-prior bare fallows\n'
+    fig.suptitle(f'Lognormal and power-law fits to the {prior}-prior bare fallows\n'
                  'Top: best fits with 95% bands.  Bottom: turnover time against mean age, '
                  f'the {LEVEL:.0%} ellipse of {DRAWS} posterior draws per fit (mean and covariance)',
                  fontsize=11, color=INK)
-    save(fig, FIGURE)
+    save(fig, ROOT / f'figures/experimental/bare_fallow_{prior}')
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--plot-only', action='store_true', help='redraw from the saved draws')
     parser.add_argument('--n-jobs', type=int, default=4)
+    parser.add_argument('--prior', choices=PRIORS, default='grassland', help='land use before the fallow')
     args = parser.parse_args()
-    all_series = grassland_series()
+    all_series = prior_series(args.prior)
+    table = draws_table(args.prior)
     if args.plot_only:
-        draws = read_output(DRAWS_TABLE)
+        draws = read_output(table)
     else:
         jobs = [(series, model_name) for series in all_series for model_name in SEARCH]
         draws = pd.concat(Parallel(n_jobs=args.n_jobs)(delayed(ensemble)(*job) for job in jobs))
-        draws.to_csv(DRAWS_TABLE, index=False)
-        print(f'Saved {DRAWS_TABLE}')
+        draws.to_csv(table, index=False)
+        print(f'Saved {table}')
     fits = read_output(TABLE).set_index(['model', 'name'], verify_integrity=True)
     bands = read_output(BANDS)
     draws = pd.concat([group.assign(mean_age_years=mean_age(group, model_name))
@@ -230,7 +236,7 @@ def main():
     summary = draws.groupby(['model', 'name'], sort=False)
     print(summary[['turnover_years', 'mean_age_years']].quantile([.025, .5, .975]).unstack()
           .to_string(float_format=lambda v: f'{v:.3g}'))
-    plot(all_series, draws, fits, bands)
+    plot(all_series, draws, fits, bands, args.prior)
 
 
 if __name__ == '__main__':
