@@ -214,6 +214,8 @@ STEPS = [
     py('bare_fallow_prediction_scatter', reads=(RATE_FITS, GRASS)),  # :141,159
     py('bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_scatter', '--inert',
        reads=(RATE_FITS, INERT_FITS, GRASS)),  # :142-144
+    py('bare_fallow_prediction_scatter_grassland', 'bare_fallow_prediction_scatter', '--prior', 'grassland',
+       reads=(RATE_FITS, GRASS)),
     py('bare_fallow_prediction_tests', reads=(GRASS, RATE_FITS, INERT_FITS)),  # :50,94-95
     # Rothamsted (model selection takes about 15 minutes). Model selection reads the grassland
     # inputs when imported (rothamsted_model_selection:84, site_observations), and so does its report.

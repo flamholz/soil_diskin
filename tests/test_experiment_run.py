@@ -238,6 +238,7 @@ TRUE_READS = {
     'bare_fallow_age_turnover': {RATE, GRASS},  # :107-108
     'bare_fallow_prediction_scatter': {RATE, GRASS},  # :141,159; the inert fits only with --inert
     'bare_fallow_prediction_scatter_inert': {RATE, INERT, GRASS},  # :142-144
+    'bare_fallow_prediction_scatter_grassland': {RATE, GRASS},
     'bare_fallow_prediction_tests': {GRASS, RATE, INERT},  # :50,94-95
     'rothamsted_model_selection': {GRASS},  # :84, on import
     'rothamsted_model_selection_report': {GRASS} | SELECTION,  # imports the selection module; :132-133
@@ -344,15 +345,16 @@ def test_a_failed_producer_stops_exactly_its_real_readers_before_they_start(run_
      {'plot_powerlaw_alpha_rmse', 'plot_powerlaw_exact_scaling_optima'}),
     # Only the inert scatter and the prediction tests read the inert fits.
     ('bare_fallow_lognormal_inert_fits', {'bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_tests'},
-     {'bare_fallow_prediction_scatter', 'bare_fallow_fl_collapse', 'bare_fallow_lognormal_collapse',
-      'bare_fallow_age_turnover', 'bare_fallow_pool_plus_inert'}),
+     {'bare_fallow_prediction_scatter', 'bare_fallow_prediction_scatter_grassland', 'bare_fallow_fl_collapse',
+      'bare_fallow_lognormal_collapse', 'bare_fallow_age_turnover', 'bare_fallow_pool_plus_inert'}),
     # Model selection reads the grassland inputs when imported.
     ('bare_fallow_grassland_inputs', {'rothamsted_model_selection', 'rothamsted_model_selection_report',
                                       'rothamsted_site_calibration', 'rothamsted_site_calibration_turnover10',
                                       'rothamsted_calibration_diagnosis', 'bare_fallow_pool_plus_inert',
                                       'bare_fallow_fl_collapse', 'bare_fallow_lognormal_collapse',
                                       'bare_fallow_age_turnover', 'bare_fallow_prediction_scatter',
-                                      'bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_tests'},
+                                      'bare_fallow_prediction_scatter_inert', 'bare_fallow_prediction_scatter_grassland',
+                                      'bare_fallow_prediction_tests'},
      {'bare_fallow_rate_fits', 'bare_fallow_log_time', 'bare_fallow_weighted_fits'}),
     # Controls round 2 found right: the shuffle and the site calibration.
     ('bulk_log_rate_shuffle', {'plot_lognormal_constraint_slopes', 'plot_lognormal_constraint_isolines'},

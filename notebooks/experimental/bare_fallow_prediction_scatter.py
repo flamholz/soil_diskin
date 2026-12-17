@@ -1,6 +1,9 @@
 """Scatter of bare-fallow model predictions against independent estimates.
 
-Run: python notebooks/experimental/bare_fallow_prediction_scatter.py [--inert]
+Run: python notebooks/experimental/bare_fallow_prediction_scatter.py [--inert] [--prior grassland|arable]
+With --prior only the series whose plot was under that land use before the
+fallow (previous_lu of the site products) are drawn, with axis limits fitted to
+them, in figures/experimental/bare_fallow_prediction_scatter_<prior>.{png,svg}.
 With --inert the two models are the lognormal and the lognormal plus an inert
 share (bare_fallow_lognormal_inert_fits.py), drawn in
 figures/experimental/bare_fallow_prediction_scatter_inert.{png,svg}. That model gives only
@@ -43,6 +46,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
+from matplotlib.ticker import LogFormatter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -132,17 +136,38 @@ def site_estimates(products, values):
     return by_site.loc[series].set_index(series.index)
 
 
+def interval_ends(fits, key):
+    """The lower and upper interval ends of `key`, without lower ends that continue past the search bound."""
+    continues = fits['open_ends'].fillna('').map(lambda ends: f'{key}_lo' in ends.split('; '))
+    return pd.concat([fits[key + '_lo'].mask(continues), fits[key + '_hi']])
+
+
+def fitted_limits(values, log):
+    """Axis limits around the values, padded by a tenth of their span (on a log scale if log)."""
+    values = np.log10(values) if log else np.asarray(values)
+    low, high = np.nanmin(values), np.nanmax(values)
+    pad = (high - low) / 10
+    limits = np.array([low - pad, high + pad])
+    return tuple(10 ** limits) if log else tuple(limits)
+
+
 def main(argv=None):
     global SHOWN
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--inert', action='store_true', help='lognormal and lognormal + inert instead of the power law')
-    inert = parser.parse_args(argv).inert
+    parser.add_argument('--prior', choices=['grassland', 'arable'],
+                        help='only the series with this land use before the fallow')
+    args = parser.parse_args(argv)
+    inert, prior = args.inert, args.prior
     SHOWN = ['lognormal', 'lognormal + inert'] if inert else ['lognormal', 'powerlaw']
     fits = read_output(RESULTS / 'bare_fallow_rate_fits.csv')
     if inert:
         fits = pd.concat([fits[fits.model == 'lognormal'],
                           read_output(RESULTS / 'bare_fallow_lognormal_inert_fits.csv')], ignore_index=True)
     products = read_output(RESULTS / 'bare_fallow_site_products.csv').set_index('name')
+    if prior:
+        products = products[products.previous_lu == prior]
+        fits = fits[fits.name.isin(products.index)]
     inputs = read_output(RESULTS / 'bare_fallow_site_inputs.csv')
     literature = read_output(LITERATURE)
     literature = literature[literature.use_in_scatter]
@@ -151,33 +176,58 @@ def main(argv=None):
     fig, (left, right) = plt.subplots(1, 2, figsize=(12.5, 6), layout='constrained')
 
     # Turnover time.
-    left.set(xscale='log', yscale='log', xlim=(3, 220), ylim=(.2, 300))
-    left.plot([.2, 300], [.2, 300], color=MUTED, linewidth=1, linestyle='--', zorder=1)
-    left.annotate('1:1', (150, 150), xytext=(-4, 6), textcoords='offset points', fontsize=8.5,
-                  color=MUTED, ha='right')
-    draw(left, products.layer_turnover_years, fits, 'turnover_years')
     grassland = read_output(RESULTS / 'bare_fallow_grassland_inputs.csv')
     measured_inputs = pd.concat([
         inputs.assign(value=inputs.turnover_years, figure_note='cropped plots'),
         grassland.assign(value=grassland.turnover_prefallow_years, figure_note='grassland inputs'),
         literature[literature.quantity == 'turnover_years']])
-    draw_site_data(left, site_estimates(products, measured_inputs), products.layer_turnover_years, fits,
+    turnover_sites = site_estimates(products, measured_inputs)
+    shown = fits[fits.model.isin(SHOWN)]
+    if prior:  # limits fitted to the series shown; labels in a column left of the markers
+        xlim = fitted_limits(pd.concat([products.layer_turnover_years, turnover_sites['min'], turnover_sites['max']]), True)
+        xlim = (xlim[0] / 2, xlim[1])
+        ylim = fitted_limits(interval_ends(shown, 'turnover_years'), True)
+        one_to_one, column = min(xlim[1], ylim[1]) / 1.3, products.layer_turnover_years.min() / 1.3
+    else:
+        xlim, ylim, one_to_one, column = (3, 220), (.2, 300), 150, 5.6
+    left.set(xscale='log', yscale='log', xlim=xlim, ylim=ylim)
+    if prior:  # a narrow log axis labels some minor ticks: plain numbers, not 4×10⁰
+        left.xaxis.set_major_formatter(LogFormatter())
+        left.xaxis.set_minor_formatter(LogFormatter(labelOnlyBase=False))
+    left.plot([min(xlim[0], ylim[0]), max(xlim[1], ylim[1])], [min(xlim[0], ylim[0]), max(xlim[1], ylim[1])],
+              color=MUTED, linewidth=1, linestyle='--', zorder=1)
+    left.annotate('1:1', (one_to_one, one_to_one), xytext=(-4, 6), textcoords='offset points', fontsize=8.5,
+                  color=MUTED, ha='right')
+    draw(left, products.layer_turnover_years, fits, 'turnover_years')
+    draw_site_data(left, turnover_sites, products.layer_turnover_years, fits,
                    'turnover_years', far=lambda site, product: site > 2 * product)
-    label_sites(left, products.layer_turnover_years, lognormal.turnover_years, 5.6, 'right')
+    label_sites(left, products.layer_turnover_years, lognormal.turnover_years, column, 'right')
     finish(left, 'Turnover time of the sampled layer',
            'Independent estimate: stock / carbon input (years)',
            'Predicted from the bare-fallow fit (years)')
 
     # Radiocarbon.
-    bottom = .12 if inert else .33  # the inert model's radiocarbon ranges reach far down
-    right.set(xlim=(.79, 1.075), ylim=(bottom, 1.24))
-    right.plot([bottom, 1.24], [bottom, 1.24], color=MUTED, linewidth=1, linestyle='--', zorder=1)
-    right.annotate('1:1', (.87, .87), xytext=(4, -12), textcoords='offset points', fontsize=8.5, color=MUTED)
+    fm_sites = site_estimates(products, literature[literature.quantity == 'fraction_modern'])
+    if prior:  # labels in a column right of the markers
+        xlim = fitted_limits(pd.concat([products.layer_fm, fm_sites['min'], fm_sites['max']]), False)
+        span = xlim[1] - xlim[0]
+        column = xlim[1] + span / 8
+        xlim = (xlim[0] - span / 3, xlim[1] + span / 2)  # room for the names on both sides
+        ylim = fitted_limits(interval_ends(shown, 'fm'), False)
+        one_to_one = max(xlim[0], ylim[0]) + (min(xlim[1], ylim[1]) - max(xlim[0], ylim[0])) / 4
+    else:
+        bottom = .12 if inert else .33  # the inert model's radiocarbon ranges reach far down
+        xlim, ylim, one_to_one, column = (.79, 1.075), (bottom, 1.24), .87, 1.03
+    right.set(xlim=xlim, ylim=ylim)
+    right.plot([min(xlim[0], ylim[0]), max(xlim[1], ylim[1])], [min(xlim[0], ylim[0]), max(xlim[1], ylim[1])],
+               color=MUTED, linewidth=1, linestyle='--', zorder=1)
+    right.annotate('1:1', (one_to_one, one_to_one), xytext=(4, -12), textcoords='offset points', fontsize=8.5,
+                   color=MUTED)
     draw(right, products.layer_fm, fits, 'fm')
-    draw_site_data(right, site_estimates(products, literature[literature.quantity == 'fraction_modern']),
-                   products.layer_fm, fits, 'fm', far=lambda site, product: abs(site - product) > .02,
+    draw_site_data(right, fm_sites, products.layer_fm, fits, 'fm', far=lambda site, product: abs(site - product) > .02,
                    label_left=['Rothamsted'])
-    label_sites(right, products.layer_fm, lognormal.fm, 1.03, 'left', beside=['Ultuna'])
+    label_sites(right, products.layer_fm, lognormal.fm, column, 'left',
+                beside=[name for name in ['Ultuna'] if name in products.index])
     finish(right, 'Fraction modern in 2000 of the sampled layer',
            'Independent estimate: fraction modern of the same layer',
            'Predicted from the bare-fallow fit')
@@ -197,7 +247,10 @@ def main(argv=None):
          'estimate from gridded products (MODIS NPP, Shi et al. 2020)',
          'estimate from site data on vegetated plots (bar: range)'],
         loc='outside lower center', ncols=2, fontsize=8.5, frameon=False)
-    save(fig, ROOT / ('figures/experimental/bare_fallow_prediction_scatter' + ('_inert' if inert else '')))
+    if prior:
+        fig.suptitle(f'{prior.capitalize()}-prior bare fallows', fontsize=12, color=INK)
+    save(fig, ROOT / ('figures/experimental/bare_fallow_prediction_scatter' + ('_inert' if inert else '')
+                      + (f'_{prior}' if prior else '')))
 
 
 if __name__ == '__main__':
