@@ -547,38 +547,34 @@ def summary_rmse(series_table, balesdent_table, names):
 
 def summary_level_slope(series_table, pooled_table, names):
     """(b) Predicted against observed log-time slope per series; pooled RMSE before and after the shift."""
-    fig = plt.figure(figsize=(8.6, 8.2), layout='constrained')
-    grid = fig.add_gridspec(2, 2, height_ratios=[1.15, 1])
-    groups = {'grassland': 'grassland-prior', 'arable': 'arable-prior'}
-    low = min(series_table.obs_slope - 2 * series_table.obs_slope_se) - .02
-    for column, (group, label) in enumerate(groups.items()):
-        ax = fig.add_subplot(grid[0, column])
-        rows = series_table[(series_table.group == group) & series_table.source.isin(SOURCES)]
-        ax.fill_between([low, 0], [low, 0], [0, 0], color='#fbeee6', linewidth=0, zorder=0,
-                        label='predicted shallower than observed')
-        ax.plot([low, 0], [low, 0], color=MUTED, linewidth=1, label='predicted = observed')
-        for model_name in MODELS:
-            for source in SOURCES:
-                part = rows[(rows.model == model_name) & (rows.source == source)]
-                if source == 'site data':
-                    part = own_site_data(part)
-                filled = source == 'products'
-                ax.errorbar(part.obs_slope, part.imposed_slope, xerr=2 * part.obs_slope_se, fmt='none',
-                            ecolor=COLORS[source], elinewidth=.8, alpha=.6)
-                ax.scatter(part.obs_slope, part.imposed_slope, marker=MARKERS[model_name], s=40, zorder=3,
-                           color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.3,
-                           label=f'{MODEL_LABELS[model_name]}, {source}')
-        for name, g in rows[rows.source == 'products'].groupby('name', sort=False):
-            ax.annotate(name, (g.obs_slope.iloc[0], g.imposed_slope.min()), textcoords='offset points',
-                        xytext=(0, -12), ha='center', fontsize=7, color=INK)
-        ax.set(xlim=(low, 0), ylim=(low, 0), xlabel='observed slope (± 2 SE), per tenfold time',
-               ylabel='predicted slope', title=label)
-        ax.title.set(fontsize=10, color=INK)
-        ax.set_aspect('equal')
-        tidy(ax)
-        if column == 0:
-            ax.legend(fontsize=6.8, frameon=False, loc='upper left')
-    ax = fig.add_subplot(grid[1, :])
+    fig = plt.figure(figsize=(8.6, 9.4), layout='constrained')
+    grid = fig.add_gridspec(2, 1, height_ratios=[1.25, 1])
+    ax = fig.add_subplot(grid[0])
+    rows = series_table[series_table.source.isin(SOURCES)]
+    level = {name: -(i + (i >= 4) * .6) for i, name in enumerate(names)}
+    observed = rows.drop_duplicates('name').set_index('name')
+    ax.errorbar(observed.obs_slope, [level[n] for n in observed.index], xerr=2 * observed.obs_slope_se, fmt='s',
+                color=INK, markersize=5, elinewidth=2.4, capsize=0, zorder=4, label='observed (± 2 SE)')
+    offsets = {('lognormal', 'products'): .27, ('lognormal', 'site data'): .09,
+               ('powerlaw', 'products'): -.09, ('powerlaw', 'site data'): -.27}
+    for (model_name, source), offset in offsets.items():
+        part = rows[(rows.model == model_name) & (rows.source == source)]
+        if source == 'site data':
+            part = own_site_data(part)
+        filled = source == 'products'
+        ax.scatter(part.imposed_slope, [level[n] + offset for n in part.name], marker=MARKERS[model_name], s=40,
+                   zorder=3, color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.3,
+                   label=f'predicted: {MODEL_LABELS[model_name]}, {source}')
+    ax.axhline(-3.8, color=MUTED, linewidth=.8)
+    for text, y in [('grassland-prior', -1.5), ('arable-prior', -6.6)]:
+        ax.text(1.01, y, text, transform=ax.get_yaxis_transform(), rotation=270, va='center', fontsize=9,
+                color=INK)
+    ax.set_yticks(list(level.values()), names, fontsize=8)
+    ax.set_ylim(min(level.values()) - .6, .6)
+    ax.set_xlabel('slope of C(t)/C(0) per tenfold time; a prediction right of the observed one is too shallow')
+    tidy(ax)
+    ax.legend(fontsize=7.2, frameon=False, loc='lower center', bbox_to_anchor=(.5, 1.), ncols=3)
+    ax = fig.add_subplot(grid[1])
     rows = pooled_table[pooled_table.source == 'products']
     stages = [('rmse_series', 'imposed', '#c0392b'), ('rmse_after_shift', 'after one level shift', '#e59866'),
               ('rmse_after_shift_and_slope', 'after the slope also matches', '#f5cba7'),
@@ -617,8 +613,10 @@ def summary_inputs(series_table, names):
                 part = rows[rows.source == source]
                 if source == 'site data':
                     part = own_site_data(part)
-                ax.scatter(part.turnover_years, part.mean_age_years, marker=marker, s=48, zorder=4,
-                           color=style['color'], edgecolor=INK, linewidth=.9,
+                hollow = source == 'site data'  # drawn behind products, which it can coincide with
+                ax.scatter(part.turnover_years, part.mean_age_years, marker=marker, s=90 if hollow else 44,
+                           zorder=3 if hollow else 4, color='white' if hollow else style['color'],
+                           edgecolor=style['color'] if hollow else INK, linewidth=1.6 if hollow else .9,
                            label=f"{label} ({style['label']})")
         ax.set(xscale='log', yscale='log', xlim=TURNOVER_LIMITS, ylim=AGE_LIMITS)
         ax.set_title(name, fontsize=9, color=INK)
