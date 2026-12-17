@@ -6,7 +6,7 @@ Decision note: docs/decisions/0003-bare-fallow-imposed-AT-check.md (wave 2).
 Reads the series of bare_fallow_log_time.py; the turnover T and fraction modern Fm of each source from
 bare_fallow_fl_collapse.sources_of_t_and_fm (with the site ranges of bare_fallow_prediction_tests.estimates);
 the free fits of bare_fallow_rate_fits.py (TABLE, BANDS); the posterior draws of
-bare_fallow_grassland_ensembles.py for both priors; the pre-bomb radiocarbon in
+bare_fallow_grassland_ensembles.py for both priors; the radiocarbon measured before 1958 in
 data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv
@@ -17,9 +17,10 @@ Imposed model: each model calibrated to a (T, Fm) pair with the calibration of t
 soil_diskin.powerlaw_calibration.fit_observation), Fm being the steady-state fraction modern in the
 radiocarbon's sampling year (2000 for products and site data) under data/14C_atm_annot.csv. The
 remaining stock is C(t)/C(0) = 1 - cdfA(t), with no free parameter. Sources: products (MODIS NPP turnover,
-Shi et al. 2020 Fm), site data (site values where there are any, products otherwise) and pre-bomb
-(products T, or the site T, with a radiocarbon measurement from before 1958 and the atmosphere counted back
-from its year, rounded to a whole year since the record is annual; a span of years by its middle).
+Shi et al. 2020 Fm), site data (site values where there are any, products otherwise) and early radiocarbon
+(source label 'pre-bomb': products T, or the site T, with a radiocarbon measurement from before 1958 and the
+atmosphere counted back from its year, rounded to a whole year since the record is annual; a span of years
+by its middle). Figures call an early sample pre-bomb only before RISE_YEAR.
 
 Per series, model and source (series.csv), over the sampling times after year zero:
   rmse                   about the imposed curve
@@ -102,7 +103,10 @@ SOURCES = ('products', 'site data')
 GROUPS = {'grassland': 'grassland-prior', 'arable': 'arable-prior', 'all': 'all nine'}
 PRODUCT_T_FACTOR, PRODUCT_FM_HALF_WIDTH = 2., .05
 PRE_BOMB_BEFORE = 1958.
-# The pre-bomb measurement each site's headline uses; the others are kept as variants.
+# The atmospheric radiocarbon rise began in 1955 (Hua et al. 2022, doi:10.1017/RDC.2021.95): an early sample
+# from before then is pre-bomb; one from 1955 to 1957 is only before the rise in this atmospheric series.
+RISE_YEAR = 1955.
+# The early measurement each site's headline uses; the others are kept as variants.
 PRE_BOMB_HEADLINE = {'rothamsted_ltbf': "authors' correction for coal",
                      'askov_ltbf': 'B3 bare fallow',
                      'bad_lauchstadt_ltbf': 'treatment 5'}
@@ -213,7 +217,7 @@ def input_bands():
 
 
 def pre_bomb_inputs(data, bands):
-    """Pre-bomb radiocarbon measurements, each with the products T and the site T of its series."""
+    """Radiocarbon measured before 1958 (source 'pre-bomb'), each with the products T and the site T of its series."""
     literature = read_output(LITERATURE)
     rows = literature[literature.quantity == 'fraction_modern'].copy()
     rows['year_mid'] = rows.year.astype(str).map(lambda y: np.mean([float(v) for v in y.split('-')]))
@@ -413,6 +417,10 @@ def radiocarbon_ages(table, fits):
 
 # ---------------------------------------------------------------- figures
 
+def early_label(year):
+    return 'pre-bomb' if year < RISE_YEAR else 'before the rise in this atmospheric series'
+
+
 COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d'}
 DASHES = {'lognormal': '-', 'powerlaw': '--'}
 
@@ -438,8 +446,8 @@ def figure(series, table, bands_table):
         if not pre.empty:
             row = pre.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=COLORS['pre-bomb'], linestyle=DASHES[model_name],
-                    linewidth=1.4, label=f'{model_name}, pre-bomb {row.fm_year:.0f} (products T, Fm {row.fm:.3f}): '
-                                         f'RMSE {row.rmse:.3f}')
+                    linewidth=1.4, label=f'{model_name}, {row.fm_year:.0f} radiocarbon, {early_label(row.fm_year)} '
+                                         f'(products T, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
         curve = bands_table[(bands_table.name == name) & (bands_table.model == model_name)]
         curve = curve[curve.years <= last * 1.15]
         free = rows[rows.model == model_name].iloc[0] if len(rows[rows.model == model_name]) else None
