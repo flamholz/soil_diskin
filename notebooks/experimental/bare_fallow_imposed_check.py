@@ -427,7 +427,7 @@ DASHES = {'lognormal': '-', 'powerlaw': '--'}
 
 def figure(series, table, bands_table):
     name = series['name']
-    fig, ax = plt.subplots(figsize=(6.4, 4.4), layout='constrained')
+    fig, ax = plt.subplots(figsize=(6.4, 5.8), layout='constrained')
     last = series['t'].max()
     span = np.geomspace(min(1., series['t'].min()), last * 1.15, 80)
     ax.errorbar(series['t'], series['ratio'], yerr=np.nan_to_num(1.96 * series['se']), fmt='o', color=INK,
@@ -461,7 +461,8 @@ def figure(series, table, bands_table):
     ax.grid(color=GRID, linewidth=.8)
     ax.set_axisbelow(True)
     ax.spines[['top', 'right']].set_visible(False)
-    ax.legend(fontsize=6.6, frameon=False, loc='lower left')
+    # Below the axes: the early-radiocarbon labels are long enough to cover the data inside them.
+    ax.legend(fontsize=6.6, frameon=False, loc='upper left', bbox_to_anchor=(0, -0.14))
     save(fig, ROOT / f"figures/experimental/bare_fallow_imposed_check_{name.lower().replace(' ', '_')}")
     plt.close(fig)
 
