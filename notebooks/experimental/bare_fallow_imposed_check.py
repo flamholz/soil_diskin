@@ -1,0 +1,560 @@
+"""Bare-fallow decline predicted from imposed turnover and radiocarbon, against the data and the free fits (item 45).
+
+Run: python -m notebooks.experimental.bare_fallow_imposed_check [--n-jobs 8] [--balesdent DIR] [--wave1 CSV]
+Decision note: docs/decisions/0003-bare-fallow-imposed-AT-check.md (wave 2).
+
+Reads the series of bare_fallow_log_time.py; the turnover T and fraction modern Fm of each source from
+bare_fallow_fl_collapse.sources_of_t_and_fm (with the site ranges of bare_fallow_prediction_tests.estimates);
+the free fits of bare_fallow_rate_fits.py (TABLE, BANDS); the posterior draws of
+bare_fallow_grassland_ensembles.py for both priors; the pre-bomb radiocarbon in
+data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
+DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
+Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv
+and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}.
+
+Imposed model: each model calibrated to a (T, Fm) pair with the calibration of the Balesdent sites
+(lognormal: soil_diskin.experimental.lognormal.fit_observation; power law with alpha = 1:
+soil_diskin.powerlaw_calibration.fit_observation), Fm being the steady-state fraction modern in the
+radiocarbon's sampling year (2000 for products and site data) under data/14C_atm_annot.csv. The
+remaining stock is C(t)/C(0) = 1 - cdfA(t), with no free parameter. Sources: products (MODIS NPP turnover,
+Shi et al. 2020 Fm), site data (site values where there are any, products otherwise) and pre-bomb
+(products T, or the site T, with a radiocarbon measurement from before 1958 and the atmosphere counted back
+from its year, rounded to a whole year since the record is annual; a span of years by its middle).
+
+Per series, model and source (series.csv), over the sampling times after year zero:
+  rmse                   about the imposed curve
+  rmse_after_shift       after one additive shift (the mean residual) is removed
+  rmse_after_scale       after one least-squares factor on the curve (a fitted starting stock)
+  free_rmse_anchored     the free fit's curve 1 - cdfA, without its fitted C0, at the same times
+  obs_slope, _se         OLS slope of the data against log10(years), and its standard error
+  obs_slope_wls, _se     the same weighted by 1/SE^2 of each mean (SD / sqrt(n) / first stock), where every
+                         date reports a spread; the first stock's own error is left out
+  imposed_slope          OLS slope of the imposed curve at the same times
+  imposed_slope_lo, _hi  its range over a 3 x 3 grid of (T, Fm) spanning their uncertainty: site values,
+                         their range (Fm: the 95% intervals of bare_fallow_prediction_tests); products,
+                         T x/÷ PRODUCT_T_FACTOR and Fm ± PRODUCT_FM_HALF_WIDTH (my choice: no stated error);
+                         grid points the calibration cannot reach are counted in n_uncalibrated
+The free fit (rate_fits) is checked here: its saved parameters and C0 must give back its saved rmse, which
+is sqrt(SSE / (n - 3)) over all n dates (the residual standard error); free_rmse is sqrt(SSE / n).
+
+factors.csv: how far T or A must move, as a factor, for the imposed curve to fit the data best: the factor
+on T with A held, and on A with T held (lognormal and power law alike: the shape fixes A/T, the time scale
+both), each with the RMSE it reaches; and the free fit's T and A over the imposed ones.
+
+posterior.csv: whether the imposed (T, A) and (T, Fm) lie inside each free fit's 95% region: the squared
+Mahalanobis distance from the posterior draws' mean in (log10 T, log10 A) and in (log10 T, Fm), against the
+chi-square(2) 95% quantile (the ellipse of bare_fallow_grassland_ensembles.py), and the percentile of the
+imposed T, A and Fm among the draws.
+
+radiocarbon.csv: for every Fm used, the conventional radiocarbon age, -8033 ln F14C with
+F14C = Fm exp((year - 1950) / 8267) (Stuiver and Polach 1977), where F14C < 1, and the imposed models' mean
+age A beside it; post-bomb ages are marked, since bomb carbon makes them too young.
+
+pooled.csv: per group (grassland-prior, arable-prior, all nine series), model and source: RMSE with series
+weighted equally (the headline) and with points weighted equally; after the shift and after the factor;
+counts of slopes shallower than observed and of gaps beyond 2 SE of the observed slope, and beyond both the
+2 SE and the imposed range. balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
+for at most the longest fallow) beside the fallow RMSE (all times, and times no shorter than the shortest
+Balesdent labelling of the 5% quantile).
+"""
+
+import argparse
+from functools import cache
+from importlib import import_module
+from pathlib import Path
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from joblib import Parallel, delayed
+from matplotlib import ticker
+from scipy.optimize import brentq, minimize_scalar
+from scipy.stats import chi2, linregress
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from notebooks.experimental.bare_fallow_fl_collapse import sources_of_t_and_fm  # noqa: E402
+from notebooks.experimental.bare_fallow_grassland_ensembles import PRIORS, draws_table, mean_age  # noqa: E402
+from notebooks.experimental.bare_fallow_log_time import load_series  # noqa: E402
+from notebooks.experimental.bare_fallow_prediction_tests import estimates  # noqa: E402
+from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
+    BANDS, GRID, INK, SEARCH, TABLE, save)
+from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
+from soil_diskin.experimental.lognormal import cached_radiocarbon, fit_observation as fit_lognormal  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
+from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, fit_observation as fit_powerlaw  # noqa: E402
+from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
+
+RESULTS = ROOT / 'results/experimental'
+LITERATURE = ROOT / 'data/bare_fallow_literature/site_measurements.csv'
+ATMOSPHERE_CSV = str(ROOT / 'data/14C_atm_annot.csv')
+MODELS = ('lognormal', 'powerlaw')
+SOURCES = ('products', 'site data')
+GROUPS = {'grassland': 'grassland-prior', 'arable': 'arable-prior', 'all': 'all nine'}
+PRODUCT_T_FACTOR, PRODUCT_FM_HALF_WIDTH = 2., .05
+PRE_BOMB_BEFORE = 1958.
+# The pre-bomb measurement each site's headline uses; the others are kept as variants.
+PRE_BOMB_HEADLINE = {'rothamsted_ltbf': "authors' correction for coal",
+                     'askov_ltbf': 'B3 bare fallow',
+                     'bad_lauchstadt_ltbf': 'treatment 5'}
+LIBBY_MEAN_LIFE, MEAN_LIFE = 8033., 8267.
+SCAN = np.log(1e3)  # factors are searched within 1000-fold either way
+
+
+# ---------------------------------------------------------------- models
+
+@cache
+def radiocarbon_tools(year):
+    """Atmosphere counted back from `year`, with each calibration's evaluator."""
+    atmosphere = load_atm14c(ATMOSPHERE_CSV, reference_year=year)
+    return atmosphere, cached_radiocarbon(atmosphere), PowerLawAtmosphere(atmosphere)
+
+
+def calibrate(model_name, turnover, fm, year=2000.):
+    """The model matching T and Fm in `year`, or the calibration status when there is no exact match."""
+    atmosphere, lognormal_fm, powerlaw_fm = radiocarbon_tools(float(year))
+    if model_name == 'powerlaw':
+        fit = fit_powerlaw(powerlaw_fm, turnover, fm)
+        model = PowerLawDisKin(fit['t_min'], fit['t_max']) if fit['calibration_status'] == 'calibrated' else None
+    else:
+        fit = fit_lognormal(atmosphere, lognormal_fm, turnover, fm)
+        model = LognormalDisKin(fit['mu'], fit['sigma']) if fit['calibration_status'] == 'calibrated' else None
+    return model, fit['calibration_status']
+
+
+def free_model(model_name, row):
+    """The free fit's best model from its saved parameters."""
+    if model_name == 'powerlaw':
+        return PowerLawDisKin(row.t_min_years, row.t_max_years)
+    return LognormalDisKin(row.mu, row.sigma)
+
+
+def survival(model, years):
+    return 1 - np.asarray(model.cdfA(np.asarray(years, dtype=float)), dtype=float)
+
+
+def with_t_and_a(model_name, turnover, age):
+    """The model of this family with turnover T and mean age A, or None outside its domain."""
+    spec = SEARCH[model_name]
+    build, low, high = spec['build'], spec['lower'][1], spec['upper'][1]
+
+    def log_ratio(shape):
+        unit = build(0., shape)
+        return np.log(unit.A / unit.T)
+
+    target = np.log(age / turnover)
+    ends = log_ratio(low), log_ratio(high)
+    if not ends[0] <= target <= ends[1]:
+        return None
+    shape = brentq(lambda s: log_ratio(s) - target, low, high, xtol=1e-12)
+    shift = np.log(turnover / build(0., shape).T)
+    # Lognormal: the first coordinate is the mean ln k, so times scale by exp(-change);
+    # power law: it is ln t_min, so times scale by exp(change).
+    return build(-shift if model_name == 'lognormal' else shift, shape)
+
+
+def slope(years, values):
+    fit = linregress(np.log10(years), values)
+    return fit.slope, fit.stderr
+
+
+def weighted_slope(years, values, errors):
+    if not (np.isfinite(errors).all() and (errors > 0).all()):
+        return np.nan, np.nan
+    design = np.column_stack([np.ones_like(years), np.log10(years)])
+    weights = 1 / errors**2
+    covariance = np.linalg.inv(design.T @ (design * weights[:, None]))
+    coefficients = covariance @ design.T @ (weights * values)
+    return coefficients[1], np.sqrt(covariance[1, 1])
+
+
+# ---------------------------------------------------------------- inputs
+
+def series_data():
+    """Per series: positive times, stock / first stock, its SE, year zero included separately."""
+    out = {}
+    for series in load_series():
+        first = series['stocks'][0]
+        out[series['name']] = dict(
+            series, group=series['previous_lu'], all_years=series['years'], all_ratio=series['stocks'] / first,
+            t=series['years'][1:], ratio=series['stocks'][1:] / first, se=series['stock_errors'][1:] / first)
+    return out
+
+
+def input_bands():
+    """Per source, per series: T and Fm with their (low, high) uncertainty."""
+    sources = sources_of_t_and_fm()
+    est = estimates()
+    site = est[est.estimate.str.startswith('site')].set_index(['name', 'quantity'])
+    bands = {}
+    for source in SOURCES:
+        table = sources[source]
+        for name, row in table.iterrows():
+            band = {}
+            for key, value in [('turnover_years', row.turnover_years), ('fm', row.fm)]:
+                if source == 'site data' and (name, key) in site.index:
+                    low, high = site.loc[(name, key), ['low', 'high']]
+                elif key == 'turnover_years':
+                    low, high = value / PRODUCT_T_FACTOR, value * PRODUCT_T_FACTOR
+                else:
+                    low, high = value - PRODUCT_FM_HALF_WIDTH, value + PRODUCT_FM_HALF_WIDTH
+                band[key] = (value, low, high)
+            bands[(source, name)] = dict(band, used=row.note, year=2000.)
+    return bands
+
+
+def pre_bomb_inputs(data, bands):
+    """Pre-bomb radiocarbon measurements, each with the products T and the site T of its series."""
+    literature = read_output(LITERATURE)
+    rows = literature[literature.quantity == 'fraction_modern'].copy()
+    rows['year_mid'] = rows.year.astype(str).map(lambda y: np.mean([float(v) for v in y.split('-')]))
+    rows = rows[rows.year_mid < PRE_BOMB_BEFORE]
+    out = []
+    for name, series in data.items():
+        for measurement in rows[rows.site_name == series['site_name']].itertuples():
+            headline = PRE_BOMB_HEADLINE[series['site_name']] in f'{measurement.plot} {measurement.derivation}'
+            for t_source in SOURCES:
+                turnover = bands[(t_source, name)]['turnover_years'][0]
+                out.append(dict(name=name, source=f'pre-bomb, {t_source} T', headline=headline,
+                                turnover_years=turnover, fm=measurement.value, year=float(round(measurement.year_mid)),
+                                used=f'{measurement.plot}; {measurement.derivation}'))
+    return pd.DataFrame(out)
+
+
+# ---------------------------------------------------------------- per series
+
+def series_metrics(series, model_name, source, turnover, fm, year, band, free_row):
+    t, ratio, se = series['t'], series['ratio'], series['se']
+    model, status = calibrate(model_name, turnover, fm, year)
+    row = dict(name=series['name'], group=series['group'], model=model_name, source=source,
+               turnover_years=turnover, fm=fm, fm_year=year, calibration_status=status, n=len(t))
+    observed, observed_se = slope(t, ratio)
+    weighted, weighted_se = weighted_slope(t, ratio, se)
+    row |= dict(obs_slope=observed, obs_slope_se=observed_se, obs_slope_wls=weighted, obs_slope_wls_se=weighted_se)
+    free_curve = survival(free_model(model_name, free_row), t)
+    free_residual = ratio - free_curve
+    row |= dict(free_rmse_anchored=np.sqrt(np.mean(free_residual**2)), free_mean_residual=free_residual.mean(),
+                free_rmse_anchored_after_shift=free_residual.std(), free_slope_anchored=slope(t, free_curve)[0],
+                free_slope=slope(t, free_row.scale * free_curve)[0])
+    if model is None:
+        return row
+    curve = survival(model, t)
+    residual = ratio - curve
+    factor = curve @ ratio / (curve @ curve)
+    row |= dict(mean_age_years=float(model.A), rmse=np.sqrt(np.mean(residual**2)), mean_residual=residual.mean(),
+                rmse_after_shift=residual.std(), level_factor=factor,
+                rmse_after_scale=np.sqrt(np.mean((ratio - factor * curve)**2)),
+                imposed_slope=slope(t, curve)[0])
+    if band is not None:
+        slopes, failed = [], 0
+        for turnover_k in np.geomspace(band['turnover_years'][1], band['turnover_years'][2], 3):
+            for fm_k in np.linspace(band['fm'][1], band['fm'][2], 3):
+                corner, _ = calibrate(model_name, turnover_k, fm_k, year)
+                if corner is None:
+                    failed += 1
+                else:
+                    slopes.append(slope(t, survival(corner, t))[0])
+        row |= dict(imposed_slope_lo=min(slopes, default=np.nan), imposed_slope_hi=max(slopes, default=np.nan),
+                    n_uncalibrated=failed)
+    row['imposed'] = model
+    return row
+
+
+def factor_scan(series, model_name, turnover, age, which):
+    """Best factor on T (A held) or on A (T held), by RMSE about the data; returns factor, RMSE, at bound."""
+    t, ratio = series['t'], series['ratio']
+
+    def rmse(log_factor):
+        f = np.exp(log_factor)
+        model = with_t_and_a(model_name, turnover * f, age) if which == 'T' else \
+            with_t_and_a(model_name, turnover, age * f)
+        return np.inf if model is None else np.sqrt(np.mean((ratio - survival(model, t))**2))
+
+    grid = np.linspace(-SCAN, SCAN, 81)
+    values = np.array([rmse(g) for g in grid])
+    i = int(np.argmin(values))
+    lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, len(grid) - 1)]
+    best = minimize_scalar(rmse, bounds=(lo, hi), method='bounded', options=dict(xatol=1e-4))
+    log_factor, value = (best.x, best.fun) if best.fun <= values[i] else (grid[i], values[i])
+    return np.exp(log_factor), value, bool(abs(log_factor) > SCAN - 2 * (grid[1] - grid[0]))
+
+
+def factors(series, row, free_row):
+    if row.get('imposed') is None:
+        return None
+    model = row['imposed']
+    out = dict(name=row['name'], group=row['group'], model=row['model'], source=row['source'],
+               imposed_turnover_years=float(model.T), imposed_mean_age_years=float(model.A), rmse=row['rmse'],
+               free_turnover_over_imposed=free_row.turnover_years / float(model.T),
+               free_mean_age_over_imposed=free_row.mean_age_years / float(model.A),
+               free_rmse_anchored=row['free_rmse_anchored'])
+    for which in ['T', 'A']:
+        factor, value, at_bound = factor_scan(series, row['model'], float(model.T), float(model.A), which)
+        out |= {f'{which}_factor': factor, f'rmse_best_{which}': value, f'{which}_factor_at_bound': at_bound}
+    return out
+
+
+# ---------------------------------------------------------------- pooled tables
+
+def pooled(table):
+    rows = []
+    for group, label in GROUPS.items():
+        part = table if group == 'all' else table[table.group == group]
+        for (model_name, source), g in part.groupby(['model', 'source'], sort=False):
+            g = g.dropna(subset=['rmse'])
+            gap = g.obs_slope - g.imposed_slope
+            beyond = gap.abs() > 2 * g.obs_slope_se
+            outside = (g.obs_slope + 2 * g.obs_slope_se < g.imposed_slope_lo) | \
+                      (g.obs_slope - 2 * g.obs_slope_se > g.imposed_slope_hi)
+            rows.append(dict(
+                group=label, model=model_name, source=source, n_series=len(g), n_points=g.n.sum(),
+                rmse_series=np.sqrt(np.mean(g.rmse**2)), rmse_points=np.sqrt(np.sum(g.rmse**2 * g.n) / g.n.sum()),
+                rmse_after_shift=np.sqrt(np.mean(g.rmse_after_shift**2)),
+                rmse_after_scale=np.sqrt(np.mean(g.rmse_after_scale**2)),
+                free_rmse_anchored=np.sqrt(np.mean(g.free_rmse_anchored**2)),
+                n_shallower=int((gap < 0).sum()), n_gap_beyond_2se=int(beyond.sum()),
+                n_gap_beyond_2se_and_range=int(outside.sum()), median_gap=gap.median(),
+                median_obs_slope=g.obs_slope.median(), median_imposed_slope=g.imposed_slope.median(),
+                n_mean_residual_positive=int((g.mean_residual > 0).sum())))
+    return pd.DataFrame(rows)
+
+
+def balesdent(table, data, directory):
+    if directory is None:
+        return None
+    longest = max(s['t'].max() for s in data.values())
+    rows = []
+    for model_name, file in [('lognormal', 'lognormal'), ('powerlaw', 'power_law')]:
+        sites = read_output(Path(directory) / f'04_model_predictions/{file}_model_predictions.csv')
+        error = sites.total_fnew - sites.predicted_fnew
+        short = sites.Duration_labeling <= longest
+        shortest = sites.Duration_labeling.quantile(.05)
+        rows.append(dict(model=model_name, source='Balesdent, all sites', n=len(sites),
+                         rmse=np.sqrt(np.mean(error**2)), mean_error=error.mean()))
+        rows.append(dict(model=model_name, source=f'Balesdent, labelled <= {longest:g} years', n=int(short.sum()),
+                         rmse=np.sqrt(np.mean(error[short]**2)), mean_error=error[short].mean()))
+        for source in SOURCES:
+            for group, label in GROUPS.items():
+                part = table[(table.model == model_name) & (table.source == source)]
+                if group != 'all':
+                    part = part[part.group == group]
+                errors = []
+                for row in part.itertuples():
+                    series = data[row.name]
+                    keep = series['t'] >= shortest
+                    errors.append((series['ratio'] - survival(row.imposed, series['t']))[keep])
+                rows.append(dict(model=model_name, source=f'fallow {label}, {source}, t >= {shortest:g} years',
+                                 n=sum(len(e) for e in errors),
+                                 rmse=np.sqrt(np.mean([np.mean(e**2) for e in errors if len(e)])),
+                                 mean_error=np.mean([e.mean() for e in errors if len(e)])))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- posterior and radiocarbon
+
+def posterior(table, draws):
+    rows = []
+    for row in table.itertuples():
+        if row.calibration_status != 'calibrated':
+            continue
+        site = draws[(draws.name == row.name) & (draws.model == row.model)]
+        if site.empty:
+            continue
+        log_t, log_a = np.log10(site.turnover_years), np.log10(site.mean_age_years)
+        point_t, point_a = np.log10(row.turnover_years), np.log10(row.mean_age_years)
+        out = dict(name=row.name, group=row.group, model=row.model, source=row.source, n_draws=len(site),
+                   turnover_years=row.turnover_years, mean_age_years=row.mean_age_years, fm=row.fm)
+        for label, (x, y, px, py) in {'TA': (log_t, log_a, point_t, point_a),
+                                      'TFm': (log_t, site.fm, point_t, row.fm)}.items():
+            centred = np.array([px - x.mean(), py - y.mean()])
+            distance = centred @ np.linalg.inv(np.cov(x, y)) @ centred
+            out |= {f'mahalanobis2_{label}': distance, f'inside_95_{label}': distance <= chi2.ppf(.95, 2)}
+        out |= dict(turnover_percentile=100 * np.mean(site.turnover_years < row.turnover_years),
+                    mean_age_percentile=100 * np.mean(site.mean_age_years < row.mean_age_years),
+                    fm_percentile=100 * np.mean(site.fm < row.fm),
+                    draws_turnover_q025=site.turnover_years.quantile(.025),
+                    draws_turnover_q975=site.turnover_years.quantile(.975),
+                    draws_mean_age_q025=site.mean_age_years.quantile(.025),
+                    draws_mean_age_q975=site.mean_age_years.quantile(.975))
+        rows.append(out)
+    return pd.DataFrame(rows)
+
+
+def radiocarbon_ages(table, fits):
+    rows = []
+    for (name, source), g in table.groupby(['name', 'source'], sort=False):
+        first = g.iloc[0]
+        f14c = first.fm * np.exp((first.fm_year - 1950) / MEAN_LIFE)
+        age = -LIBBY_MEAN_LIFE * np.log(f14c) if f14c < 1 else np.nan
+        by_model = g.set_index('model')
+        rows.append(dict(name=name, group=first.group, source=source, fm=first.fm, fm_year=first.fm_year,
+                         radiocarbon_age_years=age, post_bomb=first.fm_year >= PRE_BOMB_BEFORE,
+                         **{f'mean_age_{m}': by_model.mean_age_years.get(m, np.nan) for m in MODELS},
+                         **{f'free_mean_age_{m}': fits.loc[(m, name), 'mean_age_years'] for m in MODELS}))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- figures
+
+COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d'}
+DASHES = {'lognormal': '-', 'powerlaw': '--'}
+
+
+def figure(series, table, bands_table):
+    name = series['name']
+    fig, ax = plt.subplots(figsize=(6.4, 4.4), layout='constrained')
+    last = series['t'].max()
+    span = np.geomspace(min(1., series['t'].min()), last * 1.15, 80)
+    ax.errorbar(series['t'], series['ratio'], yerr=np.nan_to_num(1.96 * series['se']), fmt='o', color=INK,
+                markersize=4, elinewidth=1, capsize=0, zorder=5, label='measured (± 1.96 SE)')
+    rows = table[(table.name == name) & table.calibration_status.eq('calibrated')]
+    for model_name in MODELS:
+        for source, color in [('products', COLORS['products']), ('site data', COLORS['site data'])]:
+            row = rows[(rows.model == model_name) & (rows.source == source)]
+            if row.empty or (source == 'site data' and row.iloc[0].used == 'products'):
+                continue
+            row = row.iloc[0]
+            ax.plot(span, survival(row.imposed, span), color=color, linestyle=DASHES[model_name], linewidth=1.6,
+                    label=f'{model_name}, {source} (T {row.turnover_years:.3g} y, Fm {row.fm:.3f}): '
+                          f'RMSE {row.rmse:.3f}')
+        pre = rows[(rows.model == model_name) & rows.source.str.startswith('pre-bomb, products') & rows.headline]
+        if not pre.empty:
+            row = pre.iloc[0]
+            ax.plot(span, survival(row.imposed, span), color=COLORS['pre-bomb'], linestyle=DASHES[model_name],
+                    linewidth=1.4, label=f'{model_name}, pre-bomb {row.fm_year:.0f} (products T, Fm {row.fm:.3f}): '
+                                         f'RMSE {row.rmse:.3f}')
+        curve = bands_table[(bands_table.name == name) & (bands_table.model == model_name)]
+        curve = curve[curve.years <= last * 1.15]
+        free = rows[rows.model == model_name].iloc[0] if len(rows[rows.model == model_name]) else None
+        ax.plot(curve.years, curve.best, color=COLORS['free fit'], linestyle=DASHES[model_name], linewidth=1.2,
+                label=f'{model_name}, free fit' + (f': RMSE {free.free_rmse:.3f}' if free is not None else ''))
+    ax.set(xscale='log', xlabel='years since fallow start', ylabel='SOC stock / first measurement',
+           xlim=(span[0], span[-1]))
+    ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+    ax.set_title(f"{name} ({series['description']}), {len(series['t'])} dates after the start", fontsize=10,
+                 color=INK, loc='left')
+    ax.grid(color=GRID, linewidth=.8)
+    ax.set_axisbelow(True)
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.legend(fontsize=6.6, frameon=False, loc='lower left')
+    save(fig, ROOT / f"figures/experimental/bare_fallow_imposed_check_{name.lower().replace(' ', '_')}")
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------- checks
+
+def check_free_fits(fits, data):
+    """The free fits' saved parameters and C0 give back their saved rmse, sqrt(SSE / (n - 3))."""
+    out = {}
+    for (model_name, name), row in fits.iterrows():
+        series = data[name]
+        curve = row.scale * survival(free_model(model_name, row), series['all_years'])
+        sse = np.sum((series['all_ratio'] - curve)**2)
+        n = len(series['all_years'])
+        if not np.isclose(np.sqrt(sse / (n - 3)), row.rmse, rtol=1e-6, atol=0):
+            raise ArithmeticError(f'{model_name}, {name}: free fit gives {np.sqrt(sse / (n - 3))}, saved {row.rmse}')
+        out[(model_name, name)] = np.sqrt(sse / n)
+    print(f'Free fits: all {len(out)} reproduce their saved rmse (residual SE) to 1e-6')
+    return out
+
+
+def check_wave1(table, path):
+    """Every wave 1 number of note 0003 comes back."""
+    wave1 = read_output(path)
+    columns = ['turnover_years', 'fm', 'n', 'rmse', 'mean_residual', 'rmse_after_level', 'obs_slope',
+               'obs_slope_se', 'imposed_slope', 'free_rmse']
+    ours = table.drop(columns='free_rmse').rename(
+        columns={'rmse_after_shift': 'rmse_after_level', 'free_rmse_saved': 'free_rmse'})
+    # Wave 1's 'fallow fit' rows are the free fits' curves without C0.
+    free = ours.drop_duplicates(['model', 'name']).drop(columns=['turnover_years', 'fm'])
+    free = free.assign(source='fallow fit', rmse=free.free_rmse_anchored, mean_residual=free.free_mean_residual,
+                       rmse_after_level=free.free_rmse_anchored_after_shift, imposed_slope=free.free_slope_anchored)
+    merged = wave1.merge(pd.concat([ours, free]), on=['model', 'source', 'name'], suffixes=('_1', '_2'))
+    worst = {}
+    for column in columns:
+        part = merged[merged.source != 'fallow fit'] if column in ('turnover_years', 'fm') else merged
+        worst[column] = float(np.max(np.abs(part[f'{column}_1'] - part[f'{column}_2'])))
+    main = merged[merged.source != 'fallow fit']
+    worst['mean_age_years (relative)'] = float(np.max(np.abs(main.mean_age_years_2 / main.mean_age_years_1 - 1)))
+    if len(merged) != len(wave1) or max(worst.values()) > 1e-6:
+        raise ArithmeticError(f'wave 1 not reproduced: {len(merged)} of {len(wave1)} rows; {worst}')
+    print(f'Wave 1: all {len(wave1)} rows reproduced; largest differences {worst}')
+
+
+# ---------------------------------------------------------------- main
+
+def run_job(job):
+    """One series, model and source: its metrics row, and its factors when it has an uncertainty band."""
+    row = series_metrics(job['series'], job['model_name'], job['source'], job['turnover'], job['fm'],
+                         job['year'], job['band'], job['free_row'])
+    row |= job['extra']
+    found = factors(job['series'], row, job['free_row']) if job['band'] is not None else None
+    return row, found
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--n-jobs', type=int, default=1)
+    parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
+    parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
+    parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
+    args = parser.parse_args()
+
+    data = series_data()
+    if args.only:
+        data = {args.only: data[args.only]}
+    fits = read_output(TABLE).set_index(['model', 'name'], verify_integrity=True)
+    free_rmse = check_free_fits(fits[fits.index.get_level_values('name').isin(list(data))], data)
+    bands = input_bands()
+    pre_bomb = pre_bomb_inputs(data, bands)
+
+    jobs = []
+    for name, series in data.items():
+        for model_name in MODELS:
+            free_row = fits.loc[(model_name, name)]
+            for source in SOURCES:
+                band = bands[(source, name)]
+                jobs.append(dict(series=series, model_name=model_name, source=source,
+                                 turnover=band['turnover_years'][0], fm=band['fm'][0], year=2000.,
+                                 band=band, free_row=free_row, extra=dict(used=band['used'], headline=True)))
+            for measurement in pre_bomb[pre_bomb.name == name].itertuples():
+                jobs.append(dict(series=series, model_name=model_name, source=measurement.source,
+                                 turnover=measurement.turnover_years, fm=measurement.fm, year=measurement.year,
+                                 band=None, free_row=free_row,
+                                 extra=dict(used=measurement.used, headline=measurement.headline)))
+
+    # Workers import this module by name: run as __main__, its functions would not unpickle there.
+    run = import_module('notebooks.experimental.bare_fallow_imposed_check').run_job
+    results = Parallel(n_jobs=args.n_jobs)(delayed(run)(job) for job in jobs)
+    table = pd.DataFrame([row for row, _ in results])
+    table['free_rmse'] = [free_rmse[(m, n)] for m, n in zip(table.model, table.name)]
+    table['free_rmse_saved'] = [fits.loc[(m, n), 'rmse'] for m, n in zip(table.model, table.name)]
+    factor_table = pd.DataFrame([f for _, f in results if f is not None])
+
+    if args.wave1 and not args.only:
+        check_wave1(table, args.wave1)
+
+    main_rows = table[table.source.isin(SOURCES)]
+    tables = dict(
+        series=table.drop(columns='imposed'),
+        pooled=pooled(main_rows),
+        factors=factor_table,
+        posterior=posterior(main_rows, pd.concat([
+            read_output(draws_table(prior)).pipe(lambda d: pd.concat(
+                [g.assign(mean_age_years=mean_age(g, m)) for m, g in d.groupby('model', sort=False)]))
+            for prior in PRIORS])),
+        radiocarbon=radiocarbon_ages(table[table.headline], fits),
+        balesdent=balesdent(main_rows, data, args.balesdent))
+    for key, frame in tables.items():
+        if frame is not None:
+            frame.to_csv(RESULTS / f'bare_fallow_imposed_check_{key}.csv', index=False)
+            print(f'\n== {key}\n' + frame.to_string(index=False, float_format=lambda v: f'{v:.4g}'))
+    bands_table = read_output(BANDS)
+    for series in data.values():
+        figure(series, table, bands_table)
+
+
+if __name__ == '__main__':
+    main()
