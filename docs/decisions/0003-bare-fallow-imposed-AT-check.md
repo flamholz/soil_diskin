@@ -415,6 +415,49 @@ The data show that the measured turnover and radiocarbon are inconsistent with t
 - The weighted slope where some date reports no spread: Fagnières, Ultuna, Bad Lauchstädt and Colmar.
 - The posterior test for the early-radiocarbon inputs.
 
+## Additions after Yinon's review
+
+Yinon, 2026-12-17, after reading the page: "Do you have any figures to supplement the analysis?", and chose to add a turnover from rainfall-based input at the two French grassland sites that have no site input.
+
+**Code.** `bare_fallow_imposed_check.py`, commits 08e30ec (the rainfall side test and three summary figures) and 49dd9a6 (the slope panel redrawn as one row per series; site marks hollow so the products marks stay visible). A new flag, `--summary-only`, redraws the summary figures from the saved CSVs.
+
+**Runs, on oort** in `/home/yinonmb/projects/item45_wave2/repo`:
+
+- Job `j_ia20tf` (08e30ec): the wave 2 command. ruff clean; all 18 free fits give back their saved RMSE; wave 1's 53 rows reproduced; the five experiment test files, 106 passed. Against the round 2 CSVs, every existing row of all six CSVs came back identical. New rows only: 4 in `series.csv` and `posterior.csv`, 2 in `radiocarbon.csv`; `pooled.csv`, `factors.csv` and `balesdent.csv` unchanged.
+- Job `j_kfrqgk` (49dd9a6): `--summary-only`, the three summary figures redrawn. All three figures and the two changed series figures (Versailles, Grignon) were opened and checked.
+
+### Rainfall turnover at Versailles and Grignon (side test)
+
+**Input.** Plant growth from rainfall, Farina et al. (2021, Global Change Biology, [doi:10.1111/gcb.15441](https://doi.org/10.1111/gcb.15441)), Table 2 (item 47), recomputed with Del Grosso's non-tree equation from the table's 608 and 584 mm/yr: 2.21 Mg C/ha/yr at Versailles and 2.12 at Grignon. All of it is taken to enter the sampled layer, so the input is an upper bound and T a lower bound.
+
+**Turnover.** T_rain = the first fallow stock, the one the products' T already divides (`layer_stock_t_ha` of `bare_fallow_site_products`), ÷ that input:
+
+| Series | First stock, layer | T_rain | Products T | Free fit T, draws 2.5–97.5% (lognormal / power law) |
+|---|---|---|---|---|
+| Versailles | 65.5 Mg C/ha, 0–25 cm, ESM | 29.6 y | 12.0 y | 14–40 / 19–41 |
+| Grignon | 41.7 Mg C/ha, 0–25 cm | 19.7 y | 8.2 y | 23–65 / 33–66 |
+
+Imposed as (T_rain, products Fm), both models, labelled "rainfall T, products Fm". A side test, like the early radiocarbon: these rows are in `series.csv`, `posterior.csv` and `radiocarbon.csv` and on the two series figures (purple), not in the pooled or claim numbers.
+
+| Series, model | RMSE (products) | Mean residual (products) | After one shift | Imposed slope (products); observed ± SE | Slope gap | Imposed mean age (free fit) | Inside the 95% region? |
+|---|---|---|---|---|---|---|---|
+| Versailles, lognormal | 0.196 (0.150) | −0.190 (−0.141) | 0.050 | −0.305 (−0.302); −0.476 | −0.171 | 1,807 (168) | no, Mahalanobis² 587 |
+| Versailles, power law | 0.168 (0.112) | −0.159 (−0.094) | 0.055 | −0.287 (−0.263); −0.476 | −0.189 | 1,096 (115) | no, 728 |
+| Grignon, lognormal | 0.024 (0.066) | +0.016 (+0.064) | 0.018 | −0.249 (−0.260); −0.287 | −0.038 | 1,466 (394) | no, 8.6 (threshold 5.99) |
+| Grignon, power law | 0.057 (0.124) | +0.054 (+0.122) | 0.019 | −0.256 (−0.250); −0.287 | −0.031 | 838 (267) | no, 29.9 |
+
+- **Versailles: the miss grows.** T_rain is inside the fits' turnover range (75th and 58th percentiles), but the mean age the radiocarbon then imposes is 9.5–11 times the fits', far outside their range. The site keeps even less carbon than imposed, so the RMSE goes from 0.150 and 0.112 to 0.196 and 0.168. The slope barely moves and stays too shallow.
+- **Grignon: the miss shrinks.** The RMSE falls from 0.066 and 0.124 to 0.024 and 0.057, and one shift leaves 0.018–0.019. T_rain is still below the fits' 95% turnover range (1st and 0.05th percentile) and the mean age above it, so (T_rain, A) stays just outside the region for the lognormal and well outside for the power law.
+- So a longer, site-based T helps one site and hurts the other. At both, A stays older than the fallows allow.
+
+### Summary figures
+
+Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,level_slope,inputs}.{png,svg}`.
+
+- **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines.
+- **`summary_level_slope`: level against slope.** Top: per series, the observed slope ± 2 SE against the imposed one for each model and input. Bottom: per group and model, products, the RMSE imposed, after one shift, after the slope also matches, and of the reset free-fit shape.
+- **`summary_inputs`: do the measured inputs apply?** Item 36's layout: per series, the free fits' draws and 95% ellipse in (T, mean age), log axes 10⁻²–300 years and 30–10⁸ years, with the imposed (T, A) for products (filled circle), site data (hollow square) and the rainfall T (diamond).
+
 ## Waves
 
 **Wave 2: done** (above). Its exit check passed.
