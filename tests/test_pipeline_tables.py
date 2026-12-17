@@ -289,6 +289,8 @@ NO_PRODUCER = {
     'fig3_presentation.png', 'fig3_presentation_colored_by_labeling_duration.png',
     'fig3_src_models.png', 'fig3_with_src_models.png', 'fig3_with_src_models.svg',
     'fig4_presentation.png', 'fig4_presentation_colored_by_labeling_duration.png', 'gen_powerlaw.png',
+    # Old numbering: the same figure is fig3 since 7d5493b.
+    'fig4.png', 'fig4.pdf', 'fig4.svg', 'fig4.csv',
 }
 
 

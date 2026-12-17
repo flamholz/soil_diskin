@@ -90,7 +90,6 @@ rule all:
         "figures/fig1.png",
         "figures/fig2.png",
         "figures/fig3.png",
-        "figures/fig4.png",
         "figures/fig2_old.png",
         "figures/figSX.png",
         "figures/figS1.png",
@@ -1072,23 +1071,6 @@ rule plot_fig3:
         "figures/fig3.csv",
     shell:
         "python -m notebooks.fig3"
-
-# Yinon's Figure 4: the same two panels as figure 3, at full page width, also as PDF and SVG.
-rule plot_fig4:
-    input:
-        "results/04_model_predictions/lognormal_model_predictions.csv",
-        "results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv",
-        "notebooks/fig4.py",
-        "notebooks/style.mpl",
-        "notebooks/viz.py",
-        "soil_diskin/utils.py",
-    output:
-        "figures/fig4.png",
-        "figures/fig4.pdf",
-        "figures/fig4.svg",
-        "figures/fig4.csv",
-    shell:
-        "python -m notebooks.fig4"
 
 rule depth_resolved_powerlaw:
     input:
