@@ -134,12 +134,12 @@ STEPS = [
     py('plot_median_mode_illustration', reads=(FROZEN_BULK,)),
     py('plot_lognormal_age_collapse', reads=(FROZEN_BULK,)),
     py('plot_age_vs_radiocarbon_age', reads=(FROZEN_BULK,)),  # load_moments, plot_bulk_log_rate_moments:25
-    py('plot_site_rate_distributions', None, '--site-row', 0, reads=(FROZEN_BULK,)),
-    py('plot_site_rate_distributions_log_density', 'plot_site_rate_distributions', '--site-row', 0, '--log-density',
+    py('plot_site_rate_distributions', None, '--site', 'N100', reads=(FROZEN_BULK,)),
+    py('plot_site_rate_distributions_log_density', 'plot_site_rate_distributions', '--site', 'N100', '--log-density',
        reads=(FROZEN_BULK,)),
-    py('plot_site_rate_distributions_log_y', 'plot_site_rate_distributions', '--site-row', 0, '--log-y',
+    py('plot_site_rate_distributions_log_y', 'plot_site_rate_distributions', '--site', 'N100', '--log-y',
        reads=(FROZEN_BULK,)),
-    py('plot_site_rate_distributions_log_density_log_y', 'plot_site_rate_distributions', '--site-row', 0,
+    py('plot_site_rate_distributions_log_density_log_y', 'plot_site_rate_distributions', '--site', 'N100',
        '--log-density', '--log-y', reads=(FROZEN_BULK,)),
     py('fig_age_distributions_fnew_quintiles', reads=(FROZEN_BULK,)),
     py('plot_bulk_log_rate_moments', reads=(FROZEN_BULK,)),
@@ -395,8 +395,12 @@ NAMED_VARIANTS = {
     'figures/experimental/site_rate_distributions_0_three_models_loglog':
         'tracked, but none of the four scheduled plot_site_rate_distributions variants writes it',
     'figures/experimental/powerlaw_radiocarbon_log_age': 'tracked (decision 0001); no scheduled producer',
-    'figures/experimental/site_soft_cutoff_alpha_scan_rates_0': 'plot_soft_cutoff_scan_rates writes only the _kge stem; '
-                                             'the unsuffixed and RMSE variants stay October\'s',
+    'figures/experimental/site_soft_cutoff_alpha_scan_rates_0': 'October\'s, named by row; plot_soft_cutoff_scan_rates '
+                                             'now writes the same site (N100) as site_soft_cutoff_alpha_scan_rates_N100_kge',
+    'figures/experimental/site_rate_distributions_0.': 'October\'s, named by row; the four variants now write the same '
+                                             'site as site_rate_distributions_N100* and site_log_rate_distributions_N100*',
+    'figures/experimental/median_mode/rate_approximations_record_': 'October\'s, named by row (3, 8, 54); '
+                                             'plot_rate_approximations now writes the same sites as _record_N004, _N062, _N073',
 }
 UNAVAILABLE = {'fig3_rate_models (PNG, SVG) and its table fig3_rate_models_calcs.csv':
                'no October output exists and main has no producer of its predictions: unavailable, omitted'}

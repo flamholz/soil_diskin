@@ -212,3 +212,35 @@ def describe_approximate(name, approximate, model_T, turnover, rows=None):
     errors = np.atleast_1d(model_T)[approximate] / np.broadcast_to(turnover, approximate.shape)[approximate] - 1
     listed = ', '.join(f'row {r} ({e:+.1e})' for r, e in zip(rows[approximate], errors))
     return f'{name}: {approximate.sum()} approximate fit(s), kept as the pipeline keeps them: T/turnover-1 at {listed}'
+
+
+# Example sites, by their site_id (step 01's stable record id: the Identifier_1 of the record's
+# first workbook row), so a change in the bulk table's rows leaves each figure on the same sites.
+# Each list is the records October's figures showed, by row then: October's 99-record table had
+# no site_id, so its rows were matched to records by location, labeling duration and total_fnew.
+EXAMPLE_SITES = {
+    'fig4_new': ['N035', 'N075', 'N090', 'N103', 'N095'],      # October rows 22, 52, 76, 41, 60
+    'plot_rate_approximations': ['N004', 'N062', 'N073'],      # October rows 3, 8, 54
+    'single_site': ['N100'],                                   # October row 0 (site_rate_distributions_0,
+                                                               # the soft-cutoff figures, figX)
+}
+
+
+def site_rows(site_ids, table=None):
+    """Zero-based rows of the bulk records named by their site_id.
+
+    Every bulk table (step 01's sites, step 02's turnover, the fits and predictions) keeps
+    step 01's row order, so a row found here indexes each of them; `table`, when given, must
+    be in that order (the same coordinates row by row), or this raises ValueError. An id not
+    in step 01's table raises KeyError.
+    """
+    path = ROOT / 'results/processed_balesdent_2018.csv'
+    sites = read_output(path)
+    if table is not None and (len(table) != len(sites) or not np.allclose(
+            table[['Latitude', 'Longitude']].to_numpy(float), sites[['Latitude', 'Longitude']].to_numpy(float))):
+        raise ValueError(f'the table is not in the row order of {path}, so a row there names another record in it')
+    ids = pd.Index(sites['site_id'])
+    missing = [site for site in site_ids if site not in ids]
+    if missing:
+        raise KeyError(f'{missing} are not site_ids in {path}')
+    return [ids.get_loc(site) for site in site_ids]

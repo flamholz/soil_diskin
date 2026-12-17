@@ -49,7 +49,7 @@ def test_every_step_is_unique_runnable_and_reads_only_what_an_earlier_step_makes
 
 def test_tracked_variants_are_made_and_producerless_figures_are_not_scheduled():
     commands = {' '.join(step.command[2:]) for step in er.STEPS}
-    assert 'notebooks.experimental.plot_site_rate_distributions --site-row 0 --log-density --log-y' in commands
+    assert 'notebooks.experimental.plot_site_rate_distributions --site N100 --log-density --log-y' in commands
     assert 'notebooks.experimental.plot_powerlaw_alpha_rmse --full-match' in commands
     for script in ('fig3_rate_models_calcs', 'fig3_rate_models', '03b_lognormal_age_scan'):
         assert not any(f'notebooks.experimental.{script}' == step.command[2] for step in er.STEPS)

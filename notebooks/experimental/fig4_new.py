@@ -29,7 +29,7 @@ if os.getcwd().endswith('notebooks'):
     os.chdir('..')
 
 import numpy as np
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import EXAMPLE_SITES, read_output
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 from numpy.polynomial.hermite_e import hermegauss
@@ -136,7 +136,7 @@ if not (lat_ok and lon_ok):
 
 df['t_c'] = meas['Duration_labeling'].values
 df['F_obs'] = meas['total_fnew'].values
-df['system_id'] = [f"site{i:03d}" for i in range(len(df))]
+df['system_id'] = meas['site_id'].values  # the record's stable id, not its row
 
 # %% ------------------------------------------------------------------
 # Validation: pred > turnover must hold (<A>/<T> = exp(sigma^2) >= 1).
@@ -255,11 +255,11 @@ fig, axs = plt.subplots(1, 3, figsize=(7.24, 2.49), constrained_layout=True,
 # --- Panel A: calibrated age CDFs (raw time, not z-transformed) for a few
 # sites spanning a wide range of mean age ---
 axRaw = axs[0]
-# Chosen for well-separated mean age; site041 additionally represents the
-# sites in the Balesdent et al. data with a land-use transition ~100-1000 yr
-# ago (t_c = 129 yr here), replacing an automatically-picked site (~site046)
+# Chosen for well-separated mean age; N103 (October's site041) additionally
+# represents the sites in the Balesdent et al. data with a land-use transition
+# ~100-1000 yr ago (t_c = 129 yr here), replacing an automatically-picked site
 # that would otherwise have been the only one in that class.
-example_ids = ['site022', 'site052', 'site076', 'site041', 'site060']
+example_ids = EXAMPLE_SITES['fig4_new']
 picked = df.set_index('system_id').loc[example_ids].reset_index()
 example_colors = [pal['dark_blue'], pal['blue'], pal['dark_green'], pal['red'], pal['dark_purple']]
 t_grid_lo = min(1.0, picked['t_c'].min() / 2.0)

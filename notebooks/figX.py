@@ -9,7 +9,7 @@ from the 03a calibration. Open markers flag alpha values where some sites could
 not be fit to turnover and radiocarbon (calibration_status not 'calibrated').
 
 Panels B and C: decay-rate distributions p(k), whose Laplace transforms are the
-survival functions s(t), at one site (PDF_SITE) for both cutoffs at alpha = 0.4
+survival functions s(t), at one site (PDF_SITE_ID) for both cutoffs at alpha = 0.4
 and 0.8, with the lognormal model calibrated at that site. With k_min = 1/t_max
 and k_max = 1/t_min:
   * soft cutoff: generalized inverse Gaussian, p(k) ~ k^(alpha-1) exp(-k/k_max - k_min/k)
@@ -59,7 +59,7 @@ from notebooks.fig3 import plot_panel
 
 N_ITERATIONS = 1000
 SEED = 42
-PDF_SITE = 0
+PDF_SITE_ID = 'N100'  # by site_id (step 01's stable record id), not by row
 PDF_ALPHAS = (0.4, 0.8)
 PDF_RATES = np.geomspace(1e-5, 1e4, 2000)
 
@@ -90,6 +90,7 @@ def load_sweep(predictions_path, calibration_path):
 
 
 sites = pd.read_csv('results/processed_balesdent_2018.csv')
+PDF_SITE = int(np.flatnonzero(sites['site_id'].eq(PDF_SITE_ID))[0])  # its row in every bulk table
 observed = sites['total_fnew'].to_numpy()
 
 soft = load_sweep('results/04_model_predictions/soft_cutoff_power_law_model_predictions_alpha_sweep.csv',
@@ -210,7 +211,7 @@ def plot_rate_panels(axs):
         ax.set_ylim(1e-4, 3)
         ax.set_xlabel('decay rate $k$ (yr$^{-1}$)')
         ax.set_ylabel('$k \\cdot p(k)$')
-        ax.set_title(f'$\\alpha = {alpha}$, site {PDF_SITE}')
+        ax.set_title(f'$\\alpha = {alpha}$, site {PDF_SITE_ID}')
     axs['C'].legend(loc='upper right', frameon=False, fontsize=6)
 
 
