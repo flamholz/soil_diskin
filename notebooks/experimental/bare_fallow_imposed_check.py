@@ -25,7 +25,9 @@ Per series, model and source (series.csv), over the sampling times after year ze
   rmse                   about the imposed curve
   rmse_after_shift       after one additive shift (the mean residual) is removed
   rmse_after_scale       after one least-squares factor on the curve (a fitted starting stock)
-  free_rmse_anchored     the free fit's curve 1 - cdfA, without its fitted C0, at the same times
+  rmse_after_shift_and_slope  after the shift and the residual's projection on centred log10(years)
+  free_rmse_anchored     a diagnostic, not a fit: the free-fit shape reset to 1 without refitting (its fitted C0
+                         dropped, the rest of its parameters kept), at the same times
   obs_slope, _se         OLS slope of the data against log10(years), and its standard error
   obs_slope_wls, _se     the same weighted by 1/SE^2 of each mean (SD / sqrt(n) / first stock), where every
                          date reports a spread; the first stock's own error is left out
@@ -46,14 +48,19 @@ Mahalanobis distance from the posterior draws' mean in (log10 T, log10 A) and in
 chi-square(2) 95% quantile (the ellipse of bare_fallow_grassland_ensembles.py), and the percentile of the
 imposed T, A and Fm among the draws.
 
-radiocarbon.csv: for every Fm used, the conventional radiocarbon age, -8033 ln F14C with
-F14C = Fm exp((year - 1950) / 8267) (Stuiver and Polach 1977), where F14C < 1, and the imposed models' mean
-age A beside it; post-bomb ages are marked, since bomb carbon makes them too young.
+radiocarbon.csv: for every Fm used, the positive conventional radiocarbon age BP, -8033 ln F14C with
+F14C = Fm exp((year - 1950) / 8267) (Stuiver and Polach 1977), given only where F14C < 1 (the age is positive);
+beside it the project's A_r = -8267 ln Fm (notebooks/04_export_calibration_results.py), which is not the same
+quantity, and the imposed models' mean age A. Ages from samples of 1958 or later are marked post-bomb, since
+bomb carbon makes them too young; 'pre-bomb' here means before the rise in this atmospheric series (it steps
+up in 1958), which alone does not rule out a bomb contribution to a 1956 or 1957 sample.
 
 pooled.csv: per group (grassland-prior, arable-prior, all nine series), model and source: RMSE with series
 weighted equally (the headline) and with points weighted equally; after the shift and after the factor;
-counts of slopes shallower than observed and of gaps beyond 2 SE of the observed slope, and beyond both the
-2 SE and the imposed range. balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
+the share of the mean square left after the shift that the slope explains (1 - after slope / after shift,
+mean squares averaged over series equally); counts of slopes shallower than observed and of gaps beyond 2 SE
+of the observed slope, and beyond both the 2 SE and the imposed range, each by either sign and in the
+direction 'observed steeper than imposed'. balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
 for at most the longest fallow) beside the fallow RMSE (all times, and times no shorter than the shortest
 Balesdent labelling of the 5% quantile).
 """
@@ -243,8 +250,12 @@ def series_metrics(series, model_name, source, turnover, fm, year, band, free_ro
     curve = survival(model, t)
     residual = ratio - curve
     factor = curve @ ratio / (curve @ curve)
+    log_t = np.log10(t) - np.log10(t).mean()
+    centred = residual - residual.mean()
+    after_slope = centred - (log_t @ centred) / (log_t @ log_t) * log_t
     row |= dict(mean_age_years=float(model.A), rmse=np.sqrt(np.mean(residual**2)), mean_residual=residual.mean(),
-                rmse_after_shift=residual.std(), level_factor=factor,
+                rmse_after_shift=residual.std(), rmse_after_shift_and_slope=np.sqrt(np.mean(after_slope**2)),
+                level_factor=factor,
                 rmse_after_scale=np.sqrt(np.mean((ratio - factor * curve)**2)),
                 imposed_slope=slope(t, curve)[0])
     if band is not None:
@@ -306,16 +317,20 @@ def pooled(table):
             g = g.dropna(subset=['rmse'])
             gap = g.obs_slope - g.imposed_slope
             beyond = gap.abs() > 2 * g.obs_slope_se
-            outside = (g.obs_slope + 2 * g.obs_slope_se < g.imposed_slope_lo) | \
-                      (g.obs_slope - 2 * g.obs_slope_se > g.imposed_slope_hi)
+            steeper_outside = g.obs_slope + 2 * g.obs_slope_se < g.imposed_slope_lo
+            outside = steeper_outside | (g.obs_slope - 2 * g.obs_slope_se > g.imposed_slope_hi)
+            after_shift, after_slope = np.mean(g.rmse_after_shift**2), np.mean(g.rmse_after_shift_and_slope**2)
             rows.append(dict(
                 group=label, model=model_name, source=source, n_series=len(g), n_points=g.n.sum(),
                 rmse_series=np.sqrt(np.mean(g.rmse**2)), rmse_points=np.sqrt(np.sum(g.rmse**2 * g.n) / g.n.sum()),
-                rmse_after_shift=np.sqrt(np.mean(g.rmse_after_shift**2)),
+                rmse_after_shift=np.sqrt(after_shift), rmse_after_shift_and_slope=np.sqrt(after_slope),
+                slope_share_after_shift=1 - after_slope / after_shift,
                 rmse_after_scale=np.sqrt(np.mean(g.rmse_after_scale**2)),
                 free_rmse_anchored=np.sqrt(np.mean(g.free_rmse_anchored**2)),
                 n_shallower=int((gap < 0).sum()), n_gap_beyond_2se=int(beyond.sum()),
-                n_gap_beyond_2se_and_range=int(outside.sum()), median_gap=gap.median(),
+                n_gap_beyond_2se_and_range=int(outside.sum()),
+                n_steeper_beyond_2se=int((gap < -2 * g.obs_slope_se).sum()),
+                n_steeper_beyond_2se_and_range=int(steeper_outside.sum()), median_gap=gap.median(),
                 median_obs_slope=g.obs_slope.median(), median_imposed_slope=g.imposed_slope.median(),
                 n_mean_residual_positive=int((g.mean_residual > 0).sum())))
     return pd.DataFrame(rows)
@@ -387,10 +402,10 @@ def radiocarbon_ages(table, fits):
     for (name, source), g in table.groupby(['name', 'source'], sort=False):
         first = g.iloc[0]
         f14c = first.fm * np.exp((first.fm_year - 1950) / MEAN_LIFE)
-        age = -LIBBY_MEAN_LIFE * np.log(f14c) if f14c < 1 else np.nan
+        age = -LIBBY_MEAN_LIFE * np.log(f14c) if f14c < 1 else np.nan  # positive conventional ages BP only
         by_model = g.set_index('model')
         rows.append(dict(name=name, group=first.group, source=source, fm=first.fm, fm_year=first.fm_year,
-                         radiocarbon_age_years=age, post_bomb=first.fm_year >= PRE_BOMB_BEFORE,
+                         f14c=f14c, radiocarbon_age_years=age, a_r_years=-MEAN_LIFE * np.log(first.fm), post_bomb=first.fm_year >= PRE_BOMB_BEFORE,
                          **{f'mean_age_{m}': by_model.mean_age_years.get(m, np.nan) for m in MODELS},
                          **{f'free_mean_age_{m}': fits.loc[(m, name), 'mean_age_years'] for m in MODELS}))
     return pd.DataFrame(rows)

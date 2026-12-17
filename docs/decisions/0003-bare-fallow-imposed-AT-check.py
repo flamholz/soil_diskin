@@ -31,7 +31,10 @@ for model in ['lognormal', 'fl']:
     points = pd.read_csv(results / f'bare_fallow_{model}_collapse_points.csv')
     for r in series.itertuples():
         if model == 'fl' and r.t_max_years / r.t_min_years < 1.01:
-            continue  # Askov B3's FL fit to the decline is a single pool (t_max/t_min = 1.001)
+            # Historical exclusion, kept so wave 1's table stays as it was: Askov B3's FL fit sits at the shape
+            # bound (t_max/t_min = 1.001; not a single exponential), where the collapse's approximate time
+            # coordinate needs log(t_max/t_min) > Euler's constant. Wave 2 keeps all nine series exactly.
+            continue
         part = points[(points.source == r.source) & (points.name == r.name)]
         years, ratio = part.years.to_numpy(), part.ratio.to_numpy()
         built = (LognormalDisKin(r.mu, r.sigma) if model == 'lognormal'
