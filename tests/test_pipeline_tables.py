@@ -1,6 +1,7 @@
 """Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
 from pathlib import PurePosixPath
 import shutil
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -277,3 +278,23 @@ def test_no_experiment_writes_a_file_a_pipeline_rule_makes():
         (ROOT / 'soil_diskin/experimental').glob('*.py'))
     found = {path.name: hits for path in scripts if (hits := rule_outputs_written(path.read_text()))}
     assert found == {}
+
+
+# Tracked figures directly under figures/ that no Snakefile rule makes. A rerun leaves each as
+# committed (October's, at 99 sites where it draws sites); decision note 0002 says why for each.
+NO_PRODUCER = {
+    'eppendorf_tube_reference_style.svg', 'eppendorf_tube_similar.svg', 'layered_tree.svg',
+    'maize-corn-stalk.svg', 'figure_2.svg', 'figure_3.png', 'figure_3.svg', 'figure_S3_v2.svg',
+    'fig1_presentation.png', 'fig1_presentation2.png', 'fig1_tmp.png', 'fig3.svg',
+    'fig3_presentation.png', 'fig3_presentation_colored_by_labeling_duration.png',
+    'fig3_src_models.png', 'fig3_with_src_models.png', 'fig3_with_src_models.svg',
+    'fig4_presentation.png', 'fig4_presentation_colored_by_labeling_duration.png', 'gen_powerlaw.png',
+}
+
+
+def test_every_tracked_figure_is_made_by_a_rule_or_named_as_made_by_none():
+    """A tracked figure no rule makes stays as committed on a rerun (Figure 4 stayed at 99 sites)."""
+    tracked = subprocess.run(['git', '-C', str(ROOT), 'ls-files', 'figures'], capture_output=True,
+                             text=True, check=True).stdout.split()
+    top = [PurePosixPath(path) for path in tracked if PurePosixPath(path).parent.name == 'figures']
+    assert {path.name for path in top if producer(ROOT / path) is None} == NO_PRODUCER
