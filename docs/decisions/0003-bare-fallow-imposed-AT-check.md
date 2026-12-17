@@ -54,9 +54,9 @@ Made by `docs/decisions/0003-bare-fallow-imposed-AT-check.py` from the saved out
 
 Nothing is refitted. The script rebuilds each imposed model from its saved parameters and evaluates the exact survival; it stops unless its lognormal survival matches the saved one (to 1e-6) and its 32 slopes match `bare_fallow_age_turnover.csv` (they match to 3e-16). The FL RMSE is therefore exact here, not the 1 − τ approximation the FL script prints.
 
-RMSE of C(t)/C(0) with imposed T and Fm, and the free fit's:
+RMSE of C(t)/C(0) with imposed T and Fm, and the free fit's residual SE:
 
-| Series | Lognormal: products | Lognormal: site | FL: products | FL: site | Free fit: lognormal / FL |
+| Series | Lognormal: products | Lognormal: site | FL: products | FL: site | Free fit residual SE: lognormal / FL |
 |---|---|---|---|---|---|
 | Rothamsted | 0.163 | 0.210 | 0.124 | 0.169 | 0.034 / 0.034 |
 | Versailles | 0.150 | = products | 0.112 | = products | 0.018 / 0.018 |
@@ -68,7 +68,7 @@ RMSE of C(t)/C(0) with imposed T and Fm, and the free fit's:
 | Bad Lauchstädt | 0.060 | 0.063 | 0.111 | 0.041 | 0.041 / 0.041 |
 | Colmar | 0.042 | 0.046 | 0.058 | 0.049 | 0.032 / 0.031 |
 
-The free fit's RMSE is from `bare_fallow_rate_fits.csv`: it fits C0 and includes year zero (one more point than the columns before it). (Wave 2 corrections: that column is the residual standard error, √(SSE/(n − 3)), not the RMSE; the RMSE over the same n dates is 0.011–0.039. Three of its cells were also rounded wrongly from the saved table and are corrected above: Grignon FL 0.013, Ultuna lognormal 0.022, Colmar FL 0.031. So is Askov B3's products lognormal RMSE, 0.067.) Wave 1's "fallow fit" rows are a diagnostic, not fits to those points: the free-fit shape reset to 1 without refitting (its fitted C0 dropped, its other parameters kept), at the same dates as the imposed curves. They give 0.013–0.041 (lognormal) and 0.013–0.040 (FL).
+The free fit's residual SE is `rmse` in `bare_fallow_rate_fits.csv`: it fits C0 and includes year zero (one more point than the columns before it). (Wave 2 corrections: wave 1 called that column the RMSE, but it is the residual standard error, √(SSE/(n − 3)); the RMSE over the same n dates is 0.011–0.039. Three of its cells were also rounded wrongly from the saved table and are corrected above: Grignon FL 0.013, Ultuna lognormal 0.022, Colmar FL 0.031. So is Askov B3's products lognormal RMSE, 0.067.) Wave 1's "fallow fit" rows are a diagnostic, not fits to those points: the free-fit shape reset to 1 without refitting (its fitted C0 dropped, its other parameters kept), at the same dates as the imposed curves. They give 0.013–0.041 (lognormal) and 0.013–0.040 (FL).
 
 Slopes against log10(years), observed (± its OLS standard error) and imposed:
 
@@ -125,7 +125,7 @@ The split uses the site metadata's `previous_lu`, as `bare_fallow_prediction_sca
 **Runs, on oort** in `/home/yinonmb/projects/item45_wave2/repo` (the branch from a bundle; the 101-site run's `.venv`; `PROVENANCE.txt` beside it):
 
 - Job `j_kffetx` (58208b4): `python -m notebooks.experimental.bare_fallow_grassland_ensembles --prior arable --n-jobs 10`. It wrote 2,000 posterior draws per arable series and model, and `figures/experimental/bare_fallow_arable.{png,svg}`. The grassland draws are item 36's (`item36_grassland_fits`), made from a byte-identical rate-fit table.
-- Job `j_phuefw` (13f7e5f), and again as job `j_ambvbe` (914b78b) after review round 1: `python -m notebooks.experimental.bare_fallow_imposed_check --n-jobs 12 --wave1 /home/yinonmb/projects/item45_wave1/wave1_table.csv --balesdent /home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results`, about 30 seconds. It wrote `results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv` and one figure per series, `figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}`. The second run only added columns: the RMSE after the shift and the slope (`series.csv`), the slope share and the directional slope counts (`pooled.csv`), and F14C and A_r (`radiocarbon.csv`). Every column the first run saved came back identical. Its inputs are the 101-site run's bare-fallow tables (`repo-exp`, 1bfd1e6), copied into the folder.
+- Job `j_phuefw` (13f7e5f), and again as job `j_ambvbe` (914b78b) after review round 1: `python -m notebooks.experimental.bare_fallow_imposed_check --n-jobs 12 --wave1 /home/yinonmb/projects/item45_wave1/wave1_table.csv --balesdent /home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results`, about 30 seconds. It wrote `results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv` and one figure per series, `figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}`. The second run only added columns: the RMSE after the shift and the slope (`series.csv`), the slope share and the directional slope counts (`pooled.csv`), and F14C and A_r (`radiocarbon.csv`). Every column the first run saved came back identical. After review round 2 the figures were remade, the 1956–57 radiocarbon labelled before the rise in this atmospheric series and the legend moved below the axes: jobs `j_h9jvbk` (a2fd72e) and `j_ismion` (f0f7e5a), the same command; every CSV came back byte-identical, and all nine figures were opened and checked again. Its inputs are the 101-site run's bare-fallow tables (`repo-exp`, 1bfd1e6), copied into the folder.
 
 **Exit check, passed.**
 
@@ -161,11 +161,11 @@ Every other wave 1 number stands.
 
 ### Pooled, per group
 
-"Reset free-fit shape" is a diagnostic, not a fit: the free-fit shape reset to 1 without refitting (its fitted C0 dropped, its other parameters kept), at the same dates. The full fits, with C0, are in the per-series table. "Slope share of the rest" is the share of the mean square left after one shift that the slope explains: each series' residual, less its mean, projected on centred log10(years), with the mean squares averaged over series equally. The slope gaps are counted by either sign and in one direction, observed steeper than imposed. "Gap beyond 2 SE and input range" counts series whose observed slope ± 2 SE misses the whole range the imposed slope takes over the inputs' uncertainty.
+"Reset free-fit shape" is a diagnostic, not a fit: the free-fit shape reset to 1 without refitting (its fitted C0 dropped, its other parameters kept), at the same dates. The full fits, with C0, are in the per-series table. "Slope share of the remaining mean square" is the share of the mean square left after one shift that the slope explains: each series' residual, less its mean, projected on centred log10(years), with the mean squares averaged over series equally. The slope gaps are counted by either sign and in one direction, observed steeper than imposed. "Gap beyond 2 SE and input range" counts series whose observed slope ± 2 SE misses the whole range the imposed slope takes over the inputs' uncertainty.
 
 Grassland-prior (4 series):
 
-| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the rest | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
+| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the remaining mean square | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Lognormal, products | 0.123 | 0.119 | 0.038 | 53% | 0.048 | 0.026 | 4 of 4 | 2 / 2 of 4 | 1 / 1 of 4 | −0.046 |
 | Lognormal, site data | 0.140 | 0.134 | 0.040 | 57% | 0.052 | 0.026 | 4 of 4 | 2 / 2 of 4 | 1 / 1 of 4 | −0.059 |
@@ -174,7 +174,7 @@ Grassland-prior (4 series):
 
 Arable-prior (5 series):
 
-| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the rest | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
+| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the remaining mean square | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Lognormal, products | 0.055 | 0.057 | 0.038 | 39% | 0.038 | 0.030 | 4 of 5 | 4 / 3 of 5 | 2 / 2 of 5 | −0.059 |
 | Lognormal, site data | 0.080 | 0.082 | 0.039 | 40% | 0.040 | 0.030 | 5 of 5 | 3 / 3 of 5 | 2 / 2 of 5 | −0.059 |
@@ -183,7 +183,7 @@ Arable-prior (5 series):
 
 All nine:
 
-| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the rest | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
+| Model, inputs | RMSE, series equally | RMSE, points equally | After one shift | Slope share of the remaining mean square | After one factor | Reset free-fit shape | Slope shallower | Gap > 2 SE: either sign / observed steeper | Gap beyond 2 SE and input range: either sign / observed steeper | Median gap |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Lognormal, products | 0.092 | 0.076 | 0.038 | 45% | 0.043 | 0.028 | 8 of 9 | 6 / 5 of 9 | 3 / 3 of 9 | −0.059 |
 | Lognormal, site data | 0.111 | 0.097 | 0.039 | 48% | 0.045 | 0.028 | 9 of 9 | 5 / 5 of 9 | 3 / 3 of 9 | −0.059 |
@@ -283,91 +283,91 @@ Slopes with site data, where they differ from the products:
 
 ### Where the measured inputs sit (item 3)
 
-Each cell gives the free fit's T over the imposed T, the free fit's mean age A over the imposed A, and whether the imposed (T, A) lies inside the free fit's 95% posterior region ("in" or "out"). The (T, Fm) test gives the same answer in every case (`posterior.csv`).
+Each cell gives the free fit's T over the imposed T, the free fit's mean age A over the imposed A, and whether the imposed (T, A) lies inside the free fit's 95% posterior region ("in" or "out"). Each row names its turnover and radiocarbon source. The (T, Fm) test gives the same answer in every case (`posterior.csv`).
 
 | Series | Lognormal: free T ÷ imposed, free A ÷ imposed, 95% region | Power law: same |
 |---|---|---|
-| Rothamsted | 0.28 / 0.36 / out | 0.63 / 0.21 / out |
+| Rothamsted, products | 0.28 / 0.36 / out | 0.63 / 0.21 / out |
 | Rothamsted, site | 0.18 / 0.29 / out | 0.4 / 0.15 / out |
-| Versailles | 2.2 / 0.06 / out | 2.4 / 0.093 / out |
-| Grignon | 5.2 / 0.18 / out | 5.9 / 0.3 / out |
-| Fagnières | 5.1 / 0.25 / in | 5.8 / 0.43 / out |
+| Versailles, products | 2.2 / 0.06 / out | 2.4 / 0.093 / out |
+| Grignon, products | 5.2 / 0.18 / out | 5.9 / 0.3 / out |
+| Fagnières, products | 5.1 / 0.25 / in | 5.8 / 0.43 / out |
 
 | Series | Lognormal: free T ÷ imposed, free A ÷ imposed, 95% region | Power law: same |
 |---|---|---|
-| Ultuna | 7.1 / 0.028 / out | 7.4 / 0.071 / out |
+| Ultuna, products | 7.1 / 0.028 / out | 7.4 / 0.071 / out |
 | Ultuna, site | 0.73 / 0.1 / out | 0.76 / 0.11 / out |
-| Askov B3 | 7.7 / 0.026 / out | 7.5 / 0.069 / out |
+| Askov B3, products | 7.7 / 0.026 / out | 7.5 / 0.069 / out |
 | Askov B3, site | 7.7 / 0.026 / out | 7.5 / 0.07 / out |
-| Askov B4 | 5.6 / 0.047 / out | 5.7 / 0.098 / out |
+| Askov B4, products | 5.6 / 0.047 / out | 5.7 / 0.098 / out |
 | Askov B4, site | 5.6 / 0.048 / out | 5.7 / 0.099 / out |
-| Bad Lauchstädt | 0.14 / 1.3e+02 / in | 1.6 / 2.2e+02 / out |
+| Bad Lauchstädt, products | 0.14 / 1.3e+02 / in | 1.6 / 2.2e+02 / out |
 | Bad Lauchstädt, site | 0.043 / 40 / in | 0.49 / 66 / in |
-| Colmar | 2.8 / 0.057 / in | 2.9 / 0.11 / in |
+| Colmar, products | 2.8 / 0.057 / in | 2.9 / 0.11 / in |
 | Colmar, site | 2.4 / 0.062 / in | 2.5 / 0.11 / in |
 
 The factor that moves T (A held) or A (T held) so that the imposed curve fits the data best, and the RMSE it then reaches. "≥" marks a factor at the 1,000-fold search bound: there A barely changes the curve.
 
 | Series | Lognormal: best T factor, A held (RMSE); best A factor, T held (RMSE) | Power law: same |
 |---|---|---|
-| Rothamsted | T × 0.12 (0.033); A × 0.1 (0.041) | T × 0.19 (0.050); A × 0.14 (0.035) |
+| Rothamsted, products | T × 0.12 (0.033); A × 0.1 (0.041) | T × 0.19 (0.050); A × 0.14 (0.035) |
 | Rothamsted, site | T × 0.059 (0.034); A × 0.053 (0.055) | T × 0.094 (0.055); A × 0.076 (0.051) |
-| Versailles | T × 0.15 (0.051); A × 0.13 (0.027) | T × 0.24 (0.072); A × 0.18 (0.039) |
-| Grignon | T × 2.3 (0.023); A × 4 (0.031) | T × 4.3 (0.021); A × 2e+02 (0.053) |
-| Fagnières | T × 2.7 (0.039); A × 5.2 (0.044) | T × 4.9 (0.038); A × 3.2e+02 (0.058) |
+| Versailles, products | T × 0.15 (0.051); A × 0.13 (0.027) | T × 0.24 (0.072); A × 0.18 (0.039) |
+| Grignon, products | T × 2.3 (0.023); A × 4 (0.031) | T × 4.3 (0.021); A × 2e+02 (0.053) |
+| Fagnières, products | T × 2.7 (0.039); A × 5.2 (0.044) | T × 4.9 (0.038); A × 3.2e+02 (0.058) |
 
 | Series | Lognormal: best T factor, A held (RMSE); best A factor, T held (RMSE) | Power law: same |
 |---|---|---|
-| Ultuna | T × 0.79 (0.039); A × 0.67 (0.038) | T × 2.6 (0.042); A × 7.9 (0.053) |
+| Ultuna, products | T × 0.79 (0.039); A × 0.67 (0.038) | T × 2.6 (0.042); A × 7.9 (0.053) |
 | Ultuna, site | T × 0.2 (0.033); A × 0.061 (0.024) | T × 0.32 (0.038); A × 0.078 (0.024) |
-| Askov B3 | T × 2.3 (0.039); A × 4.3 (0.044) | T × 4.3 (0.037); A × ≥1e+03 (0.059) |
+| Askov B3, products | T × 2.3 (0.039); A × 4.3 (0.044) | T × 4.3 (0.037); A × ≥1e+03 (0.059) |
 | Askov B3, site | T × 2.3 (0.039); A × 4.4 (0.044) | T × 4.3 (0.037); A × ≥1e+03 (0.059) |
-| Askov B4 | T × 1.8 (0.039); A × 2.7 (0.043) | T × 3.7 (0.037); A × 2.7e+02 (0.058) |
+| Askov B4, products | T × 1.8 (0.039); A × 2.7 (0.043) | T × 3.7 (0.037); A × 2.7e+02 (0.058) |
 | Askov B4, site | T × 1.8 (0.039); A × 2.7 (0.043) | T × 3.7 (0.037); A × 2.7e+02 (0.058) |
-| Bad Lauchstädt | T × 2 (0.042); A × 4.9 (0.040) | T × 3.6 (0.042); A × ≥1e+03 (0.043) |
+| Bad Lauchstädt, products | T × 2 (0.042); A × 4.9 (0.040) | T × 3.6 (0.042); A × ≥1e+03 (0.043) |
 | Bad Lauchstädt, site | T × 0.36 (0.041); A × 0.1 (0.043) | T × 0.92 (0.041); A × 0.87 (0.041) |
-| Colmar | T × 0.75 (0.037); A × 0.55 (0.035) | T × 1.7 (0.036); A × 5.9 (0.044) |
+| Colmar, products | T × 0.75 (0.037); A × 0.55 (0.035) | T × 1.7 (0.036); A × 5.9 (0.044) |
 | Colmar, site | T × 0.67 (0.037); A × 0.45 (0.034) | T × 1.5 (0.036); A × 3.3 (0.042) |
 
-### Radiocarbon age beside mean age (item 4) and the pre-bomb side test
+### Radiocarbon age beside mean age (item 4) and the early-radiocarbon side test
 
-| Series | Fm source | Fm (year) → F14C | Positive conventional age BP (F14C < 1) | A_r = −8267 ln Fm | Imposed mean age, LN / PL | Free fit mean age, LN / PL |
+| Series | Inputs: Fm, T | Fm (year) → F14C | Positive conventional age BP (F14C < 1) | A_r = −8267 ln Fm | Imposed mean age, LN / PL | Free fit mean age, LN / PL |
 |---|---|---|---|---|---|---|
 | Rothamsted | products | 1.002 (2000) → 1.009 | none (F14C ≥ 1) | −20.3 | 1,932 / 978 | 704 / 204 |
 | Rothamsted | site | 0.977 (2000) → 0.983 | 138 (post-bomb) | 192 | 2,443 / 1,321 | 704 / 204 |
-| Rothamsted | pre-bomb | 0.945 (1888) → 0.938 | 515 | 468 | 792 / 522 | 704 / 204 |
+| Rothamsted | pre-bomb Fm, products T | 0.945 (1888) → 0.938 | 515 | 468 | 792 / 522 | 704 / 204 |
 | Versailles | products | 0.988 (2000) → 0.994 | 45.5 (post-bomb) | 96.9 | 2,806 / 1,229 | 168 / 115 |
 | Grignon | products | 1.011 (2000) → 1.017 | none (F14C ≥ 1) | −90.5 | 2,168 / 901 | 394 / 267 |
 | Fagnières | products | 0.994 (2000) → 0.9999 | 0.937 (post-bomb) | 51 | 2,802 / 1,157 | 698 / 502 |
 
-| Series | Fm source | Fm (year) → F14C | Positive conventional age BP (F14C < 1) | A_r = −8267 ln Fm | Imposed mean age, LN / PL | Free fit mean age, LN / PL |
+| Series | Inputs: Fm, T | Fm (year) → F14C | Positive conventional age BP (F14C < 1) | A_r = −8267 ln Fm | Imposed mean age, LN / PL | Free fit mean age, LN / PL |
 |---|---|---|---|---|---|---|
 | Ultuna | products | 0.924 (2000) → 0.930 | 587 (post-bomb) | 654 | 10,206 / 3,017 | 284 / 214 |
 | Ultuna | site | 0.924 (2000) → 0.930 | 587 (post-bomb) | 654 | 2,717 / 1,858 | 284 / 214 |
 | Askov B3 | products | 0.988 (2000) → 0.994 | 47.2 (post-bomb) | 98.6 | 3,066 / 1,253 | 78.5 / 86.3 |
 | Askov B3 | site | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,017 / 1,237 | 78.5 / 86.3 |
-| Askov B3 | before the rise | 0.918 (1957) → 0.919 | 682 | 709 | 1,625 / 814 | 78.5 / 86.3 |
+| Askov B3 | before-the-rise Fm, products T | 0.918 (1957) → 0.919 | 682 | 709 | 1,625 / 814 | 78.5 / 86.3 |
 | Askov B4 | products | 0.988 (2000) → 0.994 | 47.2 (post-bomb) | 98.6 | 3,197 / 1,262 | 151 / 123 |
 | Askov B4 | site | 0.989 (2000) → 0.995 | 40.3 (post-bomb) | 91.4 | 3,145 / 1,247 | 151 / 123 |
-| Askov B4 | before the rise | 0.918 (1957) → 0.919 | 682 | 709 | 1,665 / 816 | 151 / 123 |
+| Askov B4 | before-the-rise Fm, products T | 0.918 (1957) → 0.919 | 682 | 709 | 1,665 / 816 | 151 / 123 |
 | Bad Lauchstädt | products | 0.941 (2000) → 0.946 | 443 (post-bomb) | 506 | 5,099 / 2,184 | 666,041 / 475,876 |
 | Bad Lauchstädt | site | 0.811 (2000) → 0.816 | 1,629 (post-bomb) | 1,727 | 16,470 / 7,256 | 666,041 / 475,876 |
-| Bad Lauchstädt | before the rise | 0.719 (1956) → 0.719 | 2,650 | 2,733 | 74,328 / 15,286 | 666,041 / 475,876 |
+| Bad Lauchstädt | before-the-rise Fm, products T | 0.719 (1956) → 0.719 | 2,650 | 2,733 | 74,328 / 15,286 | 666,041 / 475,876 |
 | Colmar | products | 0.999 (2000) → 1.005 | none (F14C ≥ 1) | 9.56 | 2,523 / 1,072 | 145 / 116 |
 | Colmar | site | 0.999 (2000) → 1.005 | none (F14C ≥ 1) | 9.56 | 2,352 / 1,059 | 145 / 116 |
 
-"Before the rise" marks a sample from before the rise in this atmospheric series (1956, 1957), which alone does not rule out some bomb carbon; Rothamsted's 1888 sample is pre-bomb. Imposing the early radiocarbon instead of Fm in 2000 (products T):
+"Products" and "site data" rows take both Fm and T from that source; the early rows take products T. "Before the rise" marks a sample from before the rise in this atmospheric series (1956, 1957), which alone does not rule out some bomb carbon; Rothamsted's 1888 sample is pre-bomb. Imposing the early radiocarbon instead of Fm in 2000, with products T (each row names its model and turnover):
 
-| Series | Model | Early Fm (year) | RMSE (with 2000 Fm) | Imposed slope (with 2000 Fm) | Observed slope |
+| Series | Model, turnover | Early Fm (year) | RMSE (with 2000 Fm) | Imposed slope (with 2000 Fm) | Observed slope |
 |---|---|---|---|---|---|
-| Rothamsted | Lognormal | 0.945 (1888) | 0.112 (0.163) | -0.32 (-0.27) | -0.34 |
-| Rothamsted | Power law | 0.945 (1888) | 0.096 (0.124) | -0.29 (-0.26) | -0.34 |
-| Askov B3 | Lognormal | 0.918 (1957) | 0.089 (0.067) | -0.23 (-0.20) | -0.23 |
-| Askov B3 | Power law | 0.918 (1957) | 0.137 (0.125) | -0.24 (-0.22) | -0.23 |
-| Askov B4 | Lognormal | 0.918 (1957) | 0.078 (0.057) | -0.23 (-0.20) | -0.26 |
-| Askov B4 | Power law | 0.918 (1957) | 0.127 (0.114) | -0.24 (-0.22) | -0.26 |
-| Bad Lauchstädt | Lognormal | 0.719 (1956) | 0.047 (0.060) | -0.11 (-0.17) | -0.12 |
-| Bad Lauchstädt | Power law | 0.719 (1956) | 0.078 (0.111) | -0.17 (-0.20) | -0.12 |
+| Rothamsted | Lognormal, products T | 0.945 (1888) | 0.112 (0.163) | -0.32 (-0.27) | -0.34 |
+| Rothamsted | Power law, products T | 0.945 (1888) | 0.096 (0.124) | -0.29 (-0.26) | -0.34 |
+| Askov B3 | Lognormal, products T | 0.918 (1957) | 0.089 (0.067) | -0.23 (-0.20) | -0.23 |
+| Askov B3 | Power law, products T | 0.918 (1957) | 0.137 (0.125) | -0.24 (-0.22) | -0.23 |
+| Askov B4 | Lognormal, products T | 0.918 (1957) | 0.078 (0.057) | -0.23 (-0.20) | -0.26 |
+| Askov B4 | Power law, products T | 0.918 (1957) | 0.127 (0.114) | -0.24 (-0.22) | -0.26 |
+| Bad Lauchstädt | Lognormal, products T | 0.719 (1956) | 0.047 (0.060) | -0.11 (-0.17) | -0.12 |
+| Bad Lauchstädt | Power law, products T | 0.719 (1956) | 0.078 (0.111) | -0.17 (-0.20) | -0.12 |
 
 ### Dan's three claims, per group
 
@@ -390,30 +390,30 @@ Products and site data, both models, series weighted equally, unless a line name
 The data show that the measured turnover and radiocarbon are inconsistent with the fallow fits: outside the fits' 95% regions where those regions are constrained, at 6–8 of the 9 series (inside at Colmar, at Fagnières for the lognormal, and mostly at Bad Lauchstädt, whose fits constrain little). They cannot tell whether the cause is the inputs or the model's shape. So for both groups the data are consistent with the second half of this claim, not proof of it.
 
 - **Grassland-prior: the level, mostly; the cause is not isolated.**
-  - One shift takes the RMSE from 0.12–0.14 to 0.038–0.044. Of the mean square left, the slope explains 53% (lognormal) and 64% (power law) with products, 57% and 64% with site data. The reset free-fit shape reaches 0.026.
+  - One shift takes the RMSE from 0.12–0.14 to 0.038–0.044. Of the remaining mean square, the slope explains 53% (lognormal) and 64% (power law) with products, 57% and 64% with site data (the RMSE goes to 0.026 once the slope also matches). The reset free-fit shape reaches 0.026.
   - The level errors split. With products, Rothamsted and Versailles keep 0.09–0.16 less carbon than imposed (Rothamsted with site data: 0.16–0.20 less), and Grignon and Fagnières keep 0.06–0.13 more.
   - The imposed (T, A) is outside the free fit's 95% region at all four series for the power law, and at three for the lognormal (Fagnières is inside), with products and with site data.
   - The free fits' mean age is 0.06–0.43 of the imposed one. Their T is 0.2–0.6 of it at Rothamsted and 2–6 times it elsewhere.
 - **Arable-prior: partly; the cause is not isolated.**
-  - Lognormal: one shift takes the RMSE from 0.055 to 0.038 with products, about half the mean square (0.080 to 0.039 with site data). Of what is left, the slope explains 39% with products and 40% with site data.
-  - Power law: the level is most of the error, 0.101 to 0.040 with products (0.095 to 0.038 with site data). The slope explains 39% of what is left with products and 31% with site data. With products, all five series keep more carbon than imposed.
+  - Lognormal: one shift takes the RMSE from 0.055 to 0.038 with products, about half the mean square (0.080 to 0.039 with site data). Of the remaining mean square, the slope explains 39% with products and 40% with site data (with products, the RMSE goes from 0.038 to 0.030 once the slope also matches).
+  - Power law: the level is most of the error, 0.101 to 0.040 with products (0.095 to 0.038 with site data). The slope explains 39% of the remaining mean square with products and 31% with site data. With products, all five series keep more carbon than imposed.
   - The imposed (T, A) is outside the 95% region at Ultuna and both Askov plots, for both models and both inputs. It is inside at Colmar, and at Bad Lauchstädt in three of four cases (the products' power law is outside), where the free fits constrain little.
   - Leaving Bad Lauchstädt aside, the free fits' mean age is 0.03–0.11 of the imposed one, and their T is about 3–8 times it with products.
-- **All nine: the level, mostly; the cause is not isolated.** One shift takes the RMSE from 0.09–0.12 to 0.038–0.041. Of what is left, the slope explains 45% (lognormal) and 51% (power law) with products, 48% and 48% with site data. The reset free-fit shape reaches 0.028. The imposed (T, A) is outside the 95% region at 6–8 of 9.
+- **All nine: the level, mostly; the cause is not isolated.** One shift takes the RMSE from 0.09–0.12 to 0.038–0.041. Of the remaining mean square, the slope explains 45% (lognormal) and 51% (power law) with products, 48% and 48% with site data (the RMSE goes to 0.028–0.029 once the slope also matches). The reset free-fit shape reaches 0.028. The imposed (T, A) is outside the 95% region at 6–8 of 9.
 
 **What the radiocarbon side test shows.** It cannot separate the inputs from the model's shape either.
 
 - The radiocarbon in 2000 imposes mean ages of 900–16,500 years. Leaving out Bad Lauchstädt, the free fits' mean ages are 2 to 40 times younger. At Bad Lauchstädt they are 40–220 times older (130 and 220 with products), and the decline constrains them little.
-- The pre-bomb radiocarbon at Rothamsted (1888) changes that most. With products T it imposes mean ages of 792 (lognormal) and 522 years (power law), beside a conventional radiocarbon age of 515 and free-fit mean ages of 704 and 204. With products the slope comes to −0.32 and −0.29 against −0.34 observed, and the RMSE falls from 0.163 and 0.124 to 0.112 and 0.096. With site T the RMSE is 0.132–0.145.
-- At Askov the 1957 radiocarbon, before the rise in this atmospheric series, brings the slope to the observed one (B3: −0.23 against −0.23), but it moves the level further off.
-- At Bad Lauchstädt the lognormal improves (0.060 → 0.047).
-- With these early samples and products T, the conventional radiocarbon age and the imposed mean age are 1.0–1.5 times apart at Rothamsted and 1.2–2.4 at Askov. At Bad Lauchstädt they are 6–28 times apart.
+- The pre-bomb radiocarbon at Rothamsted (1888) changes that most. With products T it imposes mean ages of 792 (lognormal) and 522 years (power law), beside a conventional radiocarbon age of 515 and free-fit mean ages of 704 and 204. With products T the slope comes to −0.32 (lognormal) and −0.29 (power law) against −0.34 observed, and the RMSE falls from 0.163 and 0.124 to 0.112 and 0.096. With site T the RMSE is 0.145 (lognormal) and 0.132 (power law).
+- At Askov the 1957 radiocarbon, before the rise in this atmospheric series, brings the slope to the observed one for the B3 lognormal only (−0.23 against −0.23; products T, which Askov's site data shares), and it moves the level further off. For the B3 power law the slope gap grows, from 0.002 to 0.011 per decade, and at B4 both models stay too shallow (−0.23 and −0.24 against −0.26).
+- At Bad Lauchstädt the 1956 radiocarbon improves both models with products T only: the lognormal RMSE goes from 0.060 to 0.047 and the power law's from 0.111 to 0.078. With site T it does not: the lognormal RMSE rises from 0.063 to 0.071, and the power law's from 0.041 to 0.042.
+- With these early samples and products T, for both models, the conventional radiocarbon age and the imposed mean age are 1.0–1.5 times apart at Rothamsted and 1.2–2.4 at Askov. At Bad Lauchstädt they are 6–28 times apart.
 
 **Not computed.**
 
 - The imposed RMSE's own uncertainty band. Only the slope's was propagated.
 - The weighted slope where some date reports no spread: Fagnières, Ultuna, Bad Lauchstädt and Colmar.
-- The posterior test for the pre-bomb inputs.
+- The posterior test for the early-radiocarbon inputs.
 
 ## Waves
 
