@@ -96,10 +96,11 @@ def test_slope_fan_pivots_on_the_data_centre():
     assert check.through_centre(t, ratio, observed, years) == pytest.approx(np.polyval(fit, np.log10(years)), abs=1e-12)
 
 
-def test_slope_scatter_draws_the_headline_rows_only(monkeypatch):
-    """Each panel's points are series.csv's (imposed_slope, obs_slope) for the indirect estimates, and for site data
-    only where it differs from them; the pre-bomb and rainfall side rows are never drawn. The corner counts a
-    prediction too shallow when the observed slope is more negative."""
+def test_slope_scatter_draws_the_headline_rows_by_group(monkeypatch):
+    """Each panel holds one prior use (grassland above, arable below) and one model (a column each); its points are
+    series.csv's (imposed_slope, obs_slope) for that group's indirect estimates, and for site data only where it
+    differs from them; the pre-bomb and rainfall side rows are never drawn. The corner counts a prediction too
+    shallow when the observed slope is more negative."""
     names = list(check.SCATTER_LABELS)
     rows = []
     for i, name in enumerate(names):
@@ -109,7 +110,7 @@ def test_slope_scatter_draws_the_headline_rows_only(monkeypatch):
             for k, (source, used) in enumerate([('products', 'products'),
                                                 ('site data', 'site T' if i % 2 else 'products'),
                                                 ('pre-bomb, products T', 'products'), (check.RAINFALL, 'products')]):
-                predicted = -.2 + .01 * i - .1 * k - (.05 if model_name == 'powerlaw' else 0)
+                predicted = -.2 + .01 * i - .1 * k - (.05 if model_name == 'powerlaw' else 0) - (.12 if i == 2 else 0)
                 rows.append(base | dict(source=source, used=used, imposed_slope=predicted,
                                         imposed_slope_lo=predicted - .03, imposed_slope_hi=predicted + .02))
     table = pd.DataFrame(rows)
@@ -118,15 +119,18 @@ def test_slope_scatter_draws_the_headline_rows_only(monkeypatch):
     monkeypatch.setattr(check.plt, 'close', lambda fig: None)
     check.summary_slope_scatter(table)
     fig = figures['bare_fallow_imposed_check_summary_slope_scatter']
-    for ax, model_name in zip(fig.axes, check.MODELS):
+    panels = [(group, model_name) for group in ('grassland', 'arable') for model_name in check.MODELS]
+    assert len(fig.axes) == len(panels)
+    for ax, (group, model_name) in zip(fig.axes, panels):
+        assert ax.get_title() == f'{check.GROUPS[group]}, {check.MODEL_LABELS[model_name]}'
+        assert ax.get_xlim() == fig.axes[0].get_xlim() and ax.get_ylim() == fig.axes[0].get_ylim()
         drawn = sorted(tuple(np.round(xy, 12)) for c in ax.collections if hasattr(c, 'get_offsets')
                        and type(c).__name__ == 'PathCollection' for xy in c.get_offsets())
-        part = table[(table.model == model_name) & ((table.source == 'products')
-                                                    | ((table.source == 'site data') & (table.used != 'products')))]
+        part = table[(table.model == model_name) & (table.group == group)
+                     & ((table.source == 'products') | ((table.source == 'site data') & (table.used != 'products')))]
         assert drawn == sorted(tuple(np.round(xy, 12)) for xy in part[['imposed_slope', 'obs_slope']].to_numpy())
-        assert len(drawn) == len(names) + len(names) // 2
         products = part[part.source == 'products']
+        assert len(products) == (4 if group == 'grassland' else 5)
         shallower = int((products.obs_slope < products.imposed_slope).sum())
-        r = np.corrcoef(products.imposed_slope, products.obs_slope)[0, 1]
         corner = [t.get_text() for t in ax.texts if t.get_text().startswith('indirect estimates')]
-        assert corner == [f'indirect estimates:\n{shallower} of {len(names)} too shallow\nr = {r:.2f}']
+        assert corner == [f'indirect estimates:\n{shallower} of {len(products)} too shallow']

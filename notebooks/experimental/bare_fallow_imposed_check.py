@@ -21,8 +21,8 @@ log-time slope; the pooled RMSE before and after the shift and the slope; the me
 and the imposed curves' local slope with their uniform regime); and the four grassland-prior series, data
 against the predicted curves, with the residual, data minus prediction, at each date; and per series, the range
 of the observed slope (± 2 SE) drawn on the data as a fan of lines through its centre, with the predicted slopes
-shifted onto that centre; and the observed against the predicted slope, one point per series and source.
-Figures call the source
+shifted onto that centre; and the observed against the predicted slope, one point per series and source, a row
+per prior use and a column per model. Figures call the source
 'products' 'indirect estimates of NPP and radiocarbon' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
@@ -1028,14 +1028,20 @@ def summary_grassland(data):
     plt.close(fig)
 
 
-PRIOR_COLORS = {'grassland': '#1b9e77', 'arable': '#d17a00'}  # prior use; not the sources' blue and red
-# Where each series' name sits beside its filled point, in points from it: hand-placed so that no two collide
-# (Grignon and Fagnières lie almost on one another, Askov B3 and B4 one above the other).
-SCATTER_LABELS = {'Rothamsted': ('Rothamsted', (-6, 5), 'right'), 'Versailles': ('Versailles', (-6, -9), 'right'),
-                  'Grignon': ('Grignon', (-6, 6), 'right'), 'Fagnières': ('Fagnières', (7, -10), 'left'),
-                  'Ultuna': ('Ultuna', (7, -9), 'left'), 'Askov B3': ('Askov B3', (7, 3), 'left'),
-                  'Askov B4': ('Askov B4', (7, -8), 'left'), 'Bad Lauchstädt': ('Bad L.', (-6, 7), 'right'),
-                  'Colmar': ('Colmar', (7, -9), 'left')}
+# Where each series' name sits beside its filled point, in points from it, per model: hand-placed so that no two
+# collide (Grignon and Fagnières lie almost on one another, Askov B3 and B4 one above the other).
+SCATTER_LABELS = {
+    'Rothamsted': {'lognormal': ((-9, -9), 'right'), 'powerlaw': ((-9, -9), 'right')},
+    'Versailles': {'lognormal': ((7, -8), 'left'), 'powerlaw': ((7, -8), 'left')},
+    'Grignon': {'lognormal': ((7, 6), 'left'), 'powerlaw': ((7, 6), 'left')},
+    'Fagnières': {'lognormal': ((-9, 8), 'right'), 'powerlaw': ((-9, 8), 'right')},
+    'Ultuna': {'lognormal': ((-7, -8), 'right'), 'powerlaw': ((7, -8), 'left')},
+    'Askov B3': {'lognormal': ((7, 6), 'left'), 'powerlaw': ((-7, 6), 'right')},
+    'Askov B4': {'lognormal': ((7, -7), 'left'), 'powerlaw': ((-7, -7), 'right')},
+    'Bad Lauchstädt': {'lognormal': ((-7, 10), 'right'), 'powerlaw': ((-7, 10), 'right')},
+    'Colmar': {'lognormal': ((7, -8), 'left'), 'powerlaw': ((-7, 8), 'right')}}
+SCATTER_NAMES = {'Bad Lauchstädt': 'Bad\nLauchstädt'}  # in two lines, clear of the corner note
+SCATTER_GROUPS = ('grassland', 'arable')  # the rows of the scatter, top to bottom
 
 
 def scatter_rows(series_table, model_name):
@@ -1052,10 +1058,12 @@ def shallower_and_r(rows):
 
 
 def summary_slope_scatter(series_table):
-    """(h) Observed against predicted slope, one point per series and source, a panel per model: the vertical bar
-    is the observed ± 2 SE, the horizontal one the predicted slope over the inputs' uncertainty; below the 1:1
-    line the prediction is too shallow. Prints, per model, the count too shallow and r."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.4, 5.4), layout='constrained', sharex=True, sharey=True)
+    """(h) Observed against predicted slope, one point per series and source, a row per prior use (grassland
+    above, arable below) and a column per model, all on one range: the vertical bar is the observed ± 2 SE, the
+    horizontal one the predicted slope over the inputs' uncertainty; below the 1:1 line the prediction is too
+    shallow. Prints, per group and model, the count too shallow and r, for the indirect estimates and with site
+    data where it exists."""
+    fig, axes = plt.subplots(2, 2, figsize=(7.4, 8.6), layout='constrained', sharex=True, sharey=True)
     headline = series_table[series_table.source.isin(SOURCES)]
     values = headline[['obs_slope', 'imposed_slope', 'imposed_slope_lo', 'imposed_slope_hi']].to_numpy()
     low = min(values.min(), (headline.obs_slope - 2 * headline.obs_slope_se).min())
@@ -1063,8 +1071,9 @@ def summary_slope_scatter(series_table):
     limits = (low - .03, high + .03)
     diagonal = np.array(limits)
     halo = [patheffects.withStroke(linewidth=2.5, foreground='white')]
-    for ax, model_name in zip(axes, MODELS):
-        products, site = scatter_rows(series_table, model_name)
+    for i, j in np.ndindex(axes.shape):
+        ax, group, model_name = axes[i, j], SCATTER_GROUPS[i], MODELS[j]
+        products, site = scatter_rows(series_table[series_table.group == group], model_name)
         ax.fill_between(diagonal, limits[0], diagonal, color=MUTED, alpha=.13, linewidth=0, zorder=0)
         ax.plot(diagonal, diagonal, color=INK, linewidth=1, zorder=1)
         ax.text(limits[0] + .06, limits[0] + .045, '1:1', rotation=45, ha='center', va='center', fontsize=KEY_SIZE - 1,
@@ -1073,9 +1082,9 @@ def summary_slope_scatter(series_table):
                 fontsize=KEY_SIZE - 1, color=MUTED, style='italic')
         ax.text(.03, .96, 'prediction too steep', transform=ax.transAxes, ha='left', va='top',
                 fontsize=KEY_SIZE - 1, color=MUTED, style='italic')
-        for rows, filled in [(site, False), (products, True)]:
+        for rows, source in [(site, 'site data'), (products, 'products')]:
+            filled, color = source == 'products', COLORS[source]
             for row in rows.itertuples():
-                color = PRIOR_COLORS[row.group]
                 ax.errorbar(row.imposed_slope, row.obs_slope, yerr=2 * row.obs_slope_se,
                             xerr=[[row.imposed_slope - row.imposed_slope_lo], [row.imposed_slope_hi - row.imposed_slope]],
                             fmt='none', ecolor=color, elinewidth=1.4 if filled else .9, alpha=1 if filled else .6,
@@ -1083,40 +1092,40 @@ def summary_slope_scatter(series_table):
                 ax.scatter(row.imposed_slope, row.obs_slope, marker=MARKERS[model_name], s=46 if filled else 52,
                            color=color if filled else 'white', edgecolor=color, linewidth=1.4, zorder=4 if filled else 3)
         for row in products.itertuples():
-            label, offset, align = SCATTER_LABELS[row.name]
-            ax.annotate(label, (row.imposed_slope, row.obs_slope), xytext=offset, textcoords='offset points',
+            offset, align = SCATTER_LABELS[row.name][model_name]
+            ax.annotate(SCATTER_NAMES.get(row.name, row.name), (row.imposed_slope, row.obs_slope), xytext=offset, textcoords='offset points',
                         ha=align, va='center', fontsize=KEY_SIZE - 1.5, color=INK, path_effects=halo, zorder=5)
         count, r = shallower_and_r(products)
         merged = pd.concat([products[~products.name.isin(site.name)], site])
         site_count, site_r = shallower_and_r(merged)
-        print(f'{model_name}\tindirect estimates: {count} of {len(products)} too shallow, r = {r:.3f}\t'
+        print(f'{group}\t{model_name}\tindirect estimates: {count} of {len(products)} too shallow, r = {r:.3f}\t'
               f'site data where it exists: {site_count} of {len(merged)} too shallow, r = {site_r:.3f}')
-        ax.text(.03, .88, f'indirect estimates:\n{count} of {len(products)} too shallow\nr = {r:.2f}',
-                transform=ax.transAxes, ha='left', va='top', fontsize=KEY_SIZE - 1, color=INK, linespacing=1.3,
+        ax.text(.03, .88, f'indirect estimates:\n{count} of {len(products)} too shallow', transform=ax.transAxes,
+                ha='left', va='top', fontsize=KEY_SIZE - 1, color=INK, linespacing=1.3,
                 bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5), zorder=6)
-        ax.set_title(MODEL_LABELS[model_name], fontsize=KEY_SIZE, color=INK)
+        ax.set_title(f'{GROUPS[group]}, {MODEL_LABELS[model_name]}', fontsize=KEY_SIZE, color=INK)
         ax.set(xlim=limits, ylim=limits, aspect='equal')
-        ax.set_xlabel('predicted slope', fontsize=KEY_SIZE)
         tidy(ax)
         ax.tick_params(labelsize=9)
-    axes[0].set_ylabel('observed slope', fontsize=KEY_SIZE)
+        if i == len(SCATTER_GROUPS) - 1:
+            ax.set_xlabel('predicted slope', fontsize=KEY_SIZE)
+        if j == 0:
+            ax.set_ylabel('observed slope', fontsize=KEY_SIZE)
     fig.suptitle('slope of C(t)/C(0) per tenfold time\n(fraction of the starting stock per log10 years)',
                  fontsize=KEY_SIZE, color=INK)
-    # Two columns, read by rows: the colours beside filled and open, then the two bars; the long labels take two
-    # lines so the legend fits the figure's width.
-    colours = [Line2D([], [], linestyle='none', marker='o', markersize=8, color=PRIOR_COLORS[g], label=f'{g}-prior')
-               for g in PRIOR_COLORS]
+    # Two columns, read by rows: filled and open beside the two bars; the long labels take two lines so the
+    # legend fits the figure's width.
     filled_label = 'filled: ' + SHORT_SOURCE_LABELS['products'].replace(' and ', ' and\n')
-    sources = [Line2D([], [], linestyle='none', marker='o', markersize=8, color=MUTED, label=filled_label),
-               Line2D([], [], linestyle='none', marker='o', markersize=8, color=MUTED, markerfacecolor='white',
-                      markeredgewidth=1.4, label=f"open: {SOURCE_LABELS['site data']}")]
+    sources = [Line2D([], [], linestyle='none', marker='o', markersize=8, color=COLORS['products'],
+                      label=filled_label),
+               Line2D([], [], linestyle='none', marker='o', markersize=8, color=COLORS['site data'],
+                      markerfacecolor='white', markeredgewidth=1.4, label=f"open: {SOURCE_LABELS['site data']}")]
     bars = [Line2D([], [], linestyle='none', marker='|', markersize=14, markeredgewidth=1.4, color=MUTED,
                    label='vertical bar: observed ± 2 SE'),
             Line2D([], [], linestyle='none', marker='_', markersize=14, markeredgewidth=1.4, color=MUTED,
                    label='horizontal bar: predicted, over\nthe inputs’ uncertainty')]
-    handles = colours + bars[:1] + sources + bars[1:]
-    fig.legend(handles=handles, loc='outside lower center', ncols=2, fontsize=KEY_SIZE, frameon=False,
-               columnspacing=1.4)
+    fig.legend(handles=[sources[0], bars[0], sources[1], bars[1]], loc='outside lower center', ncols=2,
+               fontsize=KEY_SIZE, frameon=False, columnspacing=1.4)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slope_scatter')
     plt.close(fig)
 
