@@ -22,7 +22,9 @@ and the imposed curves' local slope with their uniform regime); and the four gra
 against the predicted curves, with the residual, data minus prediction, at each date; and per series, the range
 of the observed slope (± 2 SE) drawn on the data as a fan of lines through its centre, with the predicted slopes
 shifted onto that centre; and the observed against the predicted slope, one point per series and source, a row
-per prior use and a column per model. Figures call the source
+per prior use and a column per model. The slopes, slope_range and slope_scatter figures show the slopes near
+C(t)/C(0) = 1/2 (the *_half columns below); the slope_range figure shades the window they are taken over. Figures
+call the source
 'products' 'indirect estimates of NPP and radiocarbon' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
@@ -54,6 +56,29 @@ Per series, model and source (series.csv), over the sampling times after year ze
                          their range (Fm: the 95% intervals of bare_fallow_prediction_tests); products,
                          T x/÷ PRODUCT_T_FACTOR and Fm ± PRODUCT_FM_HALF_WIDTH (my choice: no stated error);
                          grid points the calibration cannot reach are counted in n_uncalibrated
+The slopes near C(t)/C(0) = 1/2 (Dan, via Yinon, 2026-12-18), where the slope of either model depends on A/T alone
+(a joint scaling of A and T moves the curve in log time only). The dates are chosen by time, never by their own
+level: a smooth curve through the data, the series' lognormal free fit (C0 included), sets the time window where
+it lies in 0.35-0.65 within the data's span; if it stays above 0.65, the band slides down to [its lowest level,
++ 0.30]; with fewer than 4 dates inside, the window widens evenly in log time until it holds 4 (half_window). The
+same for every model and source of a series:
+  obs_slope_half, _se    OLS slope of the data against log10(years) over the dates in the window, and its SE
+  half_level, half_n     the mean C(t)/C(0) of those dates (the level measured), and their number
+  half_flag              true when the smooth curve never reaches 1/2 within the span
+  half_slid              true when it never reaches 0.65 either, so the band slid far above 1/2
+  half_window_first, _last  the time window, years
+  half_band_low, _high   the band of C(t)/C(0) the smooth curve covers over the window
+  half_dates             the dates used
+  imposed_slope_half     the imposed curve's local slope where it reaches half_level, d(C/C0)/d log10(t)
+                         (Lead, 2026-12-18: one rule for all series; set by level, not by date), and
+  imposed_half_years     the year it reaches it
+  imposed_slope_half_lo, _hi  the same over the 3 x 3 grid of (T, Fm)
+  imposed_slope_half_window   OLS slope of the imposed curve sampled evenly in log time over the stretch where it
+                         lies in the band (the first design; within 0.006 of the local slope where the band is
+                         0.35-0.65, up to 0.09 off where it slid, since the band then takes in the curve's flat start)
+  imposed_slope_half_sampled  OLS slope of the imposed curve at the levels of the dates used (each date's level on
+                         the smooth curve, at the year the imposed curve reaches it)
+The other slope columns (obs_slope, imposed_slope, ...) stay the whole-span slopes.
 The free fit (rate_fits) is checked here: its saved parameters and C0 must give back its saved rmse, which
 is sqrt(SSE / (n - 3)) over all n dates (the residual standard error); free_rmse is sqrt(SSE / n).
 
@@ -78,7 +103,9 @@ weighted equally (the headline) and with points weighted equally; after the shif
 the share of the mean square left after the shift that the slope explains (1 - after slope / after shift,
 mean squares averaged over series equally); counts of slopes shallower than observed and of gaps beyond 2 SE
 of the observed slope, and beyond both the 2 SE and the imposed range, each by either sign and in the
-direction 'observed steeper than imposed'. balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
+direction 'observed steeper than imposed'; the same counts and medians of the slopes near 1/2 (*_half), and
+how many series never reach 1/2 (n_half_flag) and how many slid far above it (n_half_slid); the window fit's
+counts beside them (*_half_window). balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
 for at most the longest fallow) beside the fallow RMSE (all times, and times no shorter than the shortest
 Balesdent labelling of the 5% quantile).
 
@@ -272,6 +299,73 @@ def window_position(window, span):
     return 'across the early bend' if first < low else 'across the late bend'
 
 
+# ---------------------------------------------------------------- slopes near C(t)/C(0) = 1/2
+
+# Dan, via Yinon (2026-12-18): take the slopes near C(t)/C(0) = 1/2, where the slope, if the model is right, is set
+# by A/T alone. The level window and the minimum of dates: Lead's choice. Dates are chosen by time, on a smooth curve
+# through the data (the lognormal free fit), never by their own observed level, which would select on the response
+# and flatten the slope (Lead, 2026-12-18).
+HALF_WINDOW = (.35, .65)
+MIN_HALF_DATES = 4
+HALF_GRID_POINTS = 201  # the predicted curve, evenly in log time across its stretch inside the level band
+LOG10_YEARS_BRACKET = (-6., 16.)
+HALF_CURVE_MODEL = 'lognormal'  # the free fit that chooses the window; the power law's is the check
+
+
+def half_window(t, model, scale=1., window=HALF_WINDOW, minimum=MIN_HALF_DATES):
+    """Where a series' slope near 1/2 is taken, chosen on the smooth curve scale × (1 − cdfA(t)) of `model`.
+
+    The time window is where the curve lies in `window` of C(t)/C(0), within the data's span (t, the dates after
+    year 0). When the curve does not reach the window's top by the last date, the band slides down to [its lowest
+    level over the span, that + the window's width]. When fewer than `minimum` dates fall inside, the window widens
+    by the same amount in log time on both sides until they do (and is then cut to the span). Returns the dates
+    kept (a mask); the flag, true when the curve never reaches 1/2 within the span; the time window (first, last);
+    and the band of C(t)/C(0) the curve covers over it (low, high), over which the prediction's slope is taken.
+    """
+    def curve(years):
+        return scale * survival(model, years)
+
+    first, last = t.min(), t.max()
+    lowest = float(curve(last))
+    band = (lowest, lowest + window[1] - window[0]) if lowest > window[1] else window
+    start = first if curve(first) <= band[1] else crossing(model, band[1] / scale)
+    end = last if lowest >= band[0] else crossing(model, band[0] / scale)
+    if not first <= start <= end <= last:
+        raise ValueError(f'the curve does not cross {band} within {first:g}–{last:g} years')
+    log_t = np.log10(t)
+    distance = np.maximum(np.log10(start) - log_t, 0) + np.maximum(log_t - np.log10(end), 0)
+    widen = np.sort(distance)[min(minimum, len(t)) - 1]
+    keep = distance <= widen
+    start, end = max(start / 10**widen, first), min(end * 10**widen, last)
+    return keep, lowest > .5, (float(start), float(end)), (float(curve(end)), float(curve(start)))
+
+
+def crossing(model, level):
+    """The time, in years, at which 1 - cdfA(t) falls to `level` (0 < level < 1)."""
+    log_t = brentq(lambda x: survival(model, 10**x) - level, *LOG10_YEARS_BRACKET, xtol=1e-13)
+    return 10**log_t
+
+
+def curve_slope_between(model, levels, points=HALF_GRID_POINTS):
+    """OLS slope against log10(t) of the predicted curve over the stretch where it lies between `levels` (low,
+    high) of C(t)/C(0), sampled evenly in log time. Set by level, not by date: a joint scaling of T and A moves the
+    stretch in time but leaves the slope as it is."""
+    years = np.geomspace(crossing(model, levels[1]), crossing(model, levels[0]), points)
+    return slope(years, survival(model, years))[0]
+
+
+def local_slope_at(model, level):
+    """The predicted curve's local slope d(C/C0)/d log10(t) where it falls to `level`, and the year it does."""
+    years = crossing(model, level)
+    return float(local_slope(model, years)), years
+
+
+def level_sampled_slope(model, date_levels):
+    """OLS slope of the predicted curve at the levels of the dates used: each date's level on the smooth curve,
+    placed at the year the predicted curve reaches it."""
+    return slope(np.array([crossing(model, value) for value in date_levels]), date_levels)[0]
+
+
 def model_parameters(model):
     """The imposed model's parameters, under the free-fit table's names, so free_model() rebuilds it."""
     if isinstance(model, PowerLawDisKin):
@@ -363,7 +457,8 @@ def pre_bomb_inputs(data, bands):
 
 # ---------------------------------------------------------------- per series
 
-def series_metrics(series, model_name, source, turnover, fm, year, band, free_row):
+def series_metrics(series, model_name, source, turnover, fm, year, band, free_row, half):
+    """half: the series' window near 1/2 (half_window), the same for every model and source."""
     t, ratio, se = series['t'], series['ratio'], series['se']
     model, status = calibrate(model_name, turnover, fm, year)
     row = dict(name=series['name'], group=series['group'], model=model_name, source=source,
@@ -371,6 +466,13 @@ def series_metrics(series, model_name, source, turnover, fm, year, band, free_ro
     observed, observed_se = slope(t, ratio)
     weighted, weighted_se = weighted_slope(t, ratio, se)
     row |= dict(obs_slope=observed, obs_slope_se=observed_se, obs_slope_wls=weighted, obs_slope_wls_se=weighted_se)
+    keep, flagged, (first, last), levels, date_levels = half
+    observed_half, observed_half_se = slope(t[keep], ratio[keep])
+    level = float(ratio[keep].mean())
+    row |= dict(obs_slope_half=observed_half, obs_slope_half_se=observed_half_se, half_level=level,
+                half_n=int(keep.sum()), half_flag=flagged, half_slid=levels[0] > HALF_WINDOW[1],
+                half_window_first=first, half_window_last=last,
+                half_band_low=levels[0], half_band_high=levels[1], half_dates=' '.join(f'{v:g}' for v in t[keep]))
     free_curve = survival(free_model(model_name, free_row), t)
     free_residual = ratio - free_curve
     row |= dict(free_rmse_anchored=np.sqrt(np.mean(free_residual**2)), free_mean_residual=free_residual.mean(),
@@ -389,8 +491,12 @@ def series_metrics(series, model_name, source, turnover, fm, year, band, free_ro
                 level_factor=factor,
                 rmse_after_scale=np.sqrt(np.mean((ratio - factor * curve)**2)),
                 imposed_slope=slope(t, curve)[0])
+    imposed_half, half_years = local_slope_at(model, level)
+    row |= dict(imposed_slope_half=imposed_half, imposed_half_years=half_years,
+                imposed_slope_half_window=curve_slope_between(model, levels),
+                imposed_slope_half_sampled=level_sampled_slope(model, date_levels))
     if band is not None:
-        slopes, failed = [], 0
+        slopes, slopes_half, failed = [], [], 0
         for turnover_k in np.geomspace(band['turnover_years'][1], band['turnover_years'][2], 3):
             for fm_k in np.linspace(band['fm'][1], band['fm'][2], 3):
                 corner, _ = calibrate(model_name, turnover_k, fm_k, year)
@@ -398,8 +504,10 @@ def series_metrics(series, model_name, source, turnover, fm, year, band, free_ro
                     failed += 1
                 else:
                     slopes.append(slope(t, survival(corner, t))[0])
+                    slopes_half.append(local_slope_at(corner, level)[0])
         row |= dict(imposed_slope_lo=min(slopes, default=np.nan), imposed_slope_hi=max(slopes, default=np.nan),
-                    n_uncalibrated=failed)
+                    imposed_slope_half_lo=min(slopes_half, default=np.nan),
+                    imposed_slope_half_hi=max(slopes_half, default=np.nan), n_uncalibrated=failed)
     row['imposed'] = model
     return row
 
@@ -451,6 +559,9 @@ def pooled(table):
             steeper_outside = g.obs_slope + 2 * g.obs_slope_se < g.imposed_slope_lo
             outside = steeper_outside | (g.obs_slope - 2 * g.obs_slope_se > g.imposed_slope_hi)
             after_shift, after_slope = np.mean(g.rmse_after_shift**2), np.mean(g.rmse_after_shift_and_slope**2)
+            gap_half, se_half = g.obs_slope_half - g.imposed_slope_half, g.obs_slope_half_se
+            steeper_outside_half = g.obs_slope_half + 2 * se_half < g.imposed_slope_half_lo
+            outside_half = steeper_outside_half | (g.obs_slope_half - 2 * se_half > g.imposed_slope_half_hi)
             rows.append(dict(
                 group=label, model=model_name, source=source, n_series=len(g), n_points=g.n.sum(),
                 rmse_series=np.sqrt(np.mean(g.rmse**2)), rmse_points=np.sqrt(np.sum(g.rmse**2 * g.n) / g.n.sum()),
@@ -463,7 +574,17 @@ def pooled(table):
                 n_steeper_beyond_2se=int((gap < -2 * g.obs_slope_se).sum()),
                 n_steeper_beyond_2se_and_range=int(steeper_outside.sum()), median_gap=gap.median(),
                 median_obs_slope=g.obs_slope.median(), median_imposed_slope=g.imposed_slope.median(),
-                n_mean_residual_positive=int((g.mean_residual > 0).sum())))
+                n_mean_residual_positive=int((g.mean_residual > 0).sum()),
+                n_half_flag=int(g.half_flag.sum()), n_half_slid=int(g.half_slid.sum()), n_shallower_half=int((gap_half < 0).sum()),
+                n_gap_beyond_2se_half=int((gap_half.abs() > 2 * se_half).sum()),
+                n_gap_beyond_2se_and_range_half=int(outside_half.sum()),
+                n_steeper_beyond_2se_half=int((gap_half < -2 * se_half).sum()),
+                n_steeper_beyond_2se_and_range_half=int(steeper_outside_half.sum()), median_gap_half=gap_half.median(),
+                median_obs_slope_half=g.obs_slope_half.median(),
+                median_imposed_slope_half=g.imposed_slope_half.median(),
+                n_shallower_half_window=int((g.obs_slope_half < g.imposed_slope_half_window).sum()),
+                n_steeper_beyond_2se_half_window=int(
+                    (g.obs_slope_half - g.imposed_slope_half_window < -2 * se_half).sum())))
     return pd.DataFrame(rows)
 
 
@@ -709,37 +830,86 @@ def summary_rmse(series_table, reference, names):
     plt.close(fig)
 
 
+# How each series' slope near 1/2 is marked (Lead, 2026-12-18): its smooth curve reaches 1/2; reaches the band
+# 0.35-0.65 but not 1/2; or never reaches 0.65, so the band slid far above 1/2. Marker fill and phrase.
+HALF_CLASSES = {'half': ('full', 'reaches 1/2'), 'band': ('left', 'band only, not 1/2'),
+                'slid': ('none', 'band far above 1/2')}
+
+
+def half_class(row):
+    return 'slid' if row.half_slid else 'band' if row.half_flag else 'half'
+
+
+def half_name(name, row):
+    """A series' name, with the band of C(t)/C(0) its slope is measured over."""
+    return f'{name} ({row.half_band_low:.2f}–{row.half_band_high:.2f})'
+
+
+def widened(row):
+    """Whether a series' window was widened to hold the minimum of dates: its band then reaches past the band's own
+    top (0.65, or a slid band's lowest level + the window's width) or below its bottom."""
+    width = HALF_WINDOW[1] - HALF_WINDOW[0]
+    top = row.half_band_low + width if row.half_slid else HALF_WINDOW[1]
+    return bool(row.half_band_high > top + 1e-9 or (not row.half_slid and row.half_band_low < HALF_WINDOW[0] - 1e-9))
+
+
+def half_caption(series_table):
+    """The rule of the slopes near 1/2: where the band slid, which windows widened, and which series reach 1/2."""
+    first = series_table.drop_duplicates('name')
+    reach = ' and '.join(first[~first.half_flag.astype(bool)].name)
+    wide = ', '.join(row.name for row in first.itertuples() if widened(row)) or 'none'
+    lines = ['slope near C(t)/C(0) = 1/2. Data: OLS over the dates where a smooth',
+             f'curve through them lies in {HALF_WINDOW[0]:g}–{HALF_WINDOW[1]:g}; where it never reaches {HALF_WINDOW[1]:g} '
+             f'({int(first.half_slid.sum())} series),',
+             f'the band slides down to its lowest level + {HALF_WINDOW[1] - HALF_WINDOW[0]:.2f}; widened to '
+             f'{MIN_HALF_DATES} dates: {wide}.',
+             f'Prediction: its local slope at their mean level. Only {reach}',
+             'reach 1/2; in brackets, the band of C(t)/C(0) a series is measured over']
+    return '\n'.join(lines)
+
+
 def summary_slopes(series_table, names):
-    """(b) Predicted against observed log-time slope per series, over the sampling window."""
-    fig, ax = plt.subplots(figsize=(7, 6.4), layout='constrained')
+    """(b) Predicted against observed log-time slope per series, near C(t)/C(0) = 1/2: the observed square is
+    filled where the series reaches 1/2, half-filled where it reaches the band only, and open where the band slid
+    far above 1/2; every name gives its band."""
+    fig, ax = plt.subplots(figsize=(7, 7), layout='constrained')
     rows = series_table[series_table.source.isin(SOURCES)]
     level = {name: -(i + (i >= 4) * .6) for i, name in enumerate(names)}
     observed = rows.drop_duplicates('name').set_index('name')
-    observed_marks = ax.errorbar(observed.obs_slope, [level[n] for n in observed.index],
-                                 xerr=2 * observed.obs_slope_se, fmt='s', color=INK, markersize=5, elinewidth=2.4,
-                                 capsize=0, zorder=4, label='observed (± 2 SE)')
+    classes = observed.apply(half_class, axis=1)
+    marks = []
+    for key, (fill, phrase) in HALF_CLASSES.items():
+        part = observed[classes == key]
+        if len(part):
+            marks.append(ax.errorbar(
+                part.obs_slope_half, [level[n] for n in part.index], xerr=2 * part.obs_slope_half_se, fmt='s',
+                color=INK, fillstyle=fill, markerfacecoloralt='white', markeredgewidth=1.4, markersize=6.5,
+                elinewidth=2.4, capsize=0, zorder=4, label=f'observed: {phrase}'))
     offsets = {('lognormal', 'products'): .27, ('lognormal', 'site data'): .09,
                ('powerlaw', 'products'): -.09, ('powerlaw', 'site data'): -.27}
     for (model_name, source), offset in offsets.items():
         part = rows[(rows.model == model_name) & (rows.source == source)]
         if source == 'site data':
             part = own_site_data(part)
-        draw_source_marks(ax, part.imposed_slope, [level[n] + offset for n in part.name], model_name, source,
+        draw_source_marks(ax, part.imposed_slope_half, [level[n] + offset for n in part.name], model_name, source,
                           size=46)
     ax.axhline(-3.8, color=MUTED, linewidth=.8)
     for text, y in [('grassland-prior', -1.5), ('arable-prior', -6.6)]:
         ax.text(1.01, y, text, transform=ax.get_yaxis_transform(), rotation=270, va='center', fontsize=KEY_SIZE,
                 color=INK)
-    ax.set_yticks(list(level.values()), names, fontsize=9.5)
+    ax.set_yticks([level[n] for n in observed.index], [half_name(n, row) for n, row in observed.iterrows()],
+                  fontsize=9.5)
     ax.set_ylim(min(level.values()) - .6, .6)
-    ax.set_xlabel('slope of C(t)/C(0) per tenfold time\n(fraction of the starting stock per log10 years)\n'
+    ax.set_xlabel('slope of C(t)/C(0) per tenfold time, near C(t)/C(0) = 1/2\n'
+                  '(fraction of the starting stock per log10 years); bars: observed ± 2 SE\n'
                   'a prediction right of the observed one is too shallow', fontsize=KEY_SIZE)
     tidy(ax)
     ax.tick_params(axis='x', labelsize=9.5)
     shapes, sources = key_handles()
-    # Two columns, read down: the shapes and the observed slope, then filled and open.
-    fig.legend(handles=shapes + [observed_marks] + sources, loc='outside upper center', ncols=2,
-               fontsize=KEY_SIZE, frameon=False, columnspacing=1.6)
+    # Two columns, read down: the shapes and the sources, then the observed slope of each kind of series.
+    fig.legend(handles=shapes + sources + marks, loc='outside upper center', ncols=2,
+               fontsize=KEY_SIZE, frameon=False, columnspacing=1.6, title=half_caption(series_table),
+               title_fontsize=KEY_SIZE - .5)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slopes')
     plt.close(fig)
 
@@ -885,47 +1055,64 @@ def slope_fan(t, ratio, years, width=2.):
 
 
 def summary_slope_range(data, names):
-    """(g) The range of each series' observed slope, drawn on its data: the OLS line, the fan of lines through the
-    data's centre with slopes within ± 2 SE (the bar of the slopes figure), and the predicted slopes shifted onto
-    that centre so only their angle is compared."""
+    """(g) Where each series' slope near C(t)/C(0) = 1/2 is taken, and its range, drawn on the data: the time window
+    (shaded) chosen on the smooth curve (the lognormal free fit, dotted), the dates inside it (black; the others
+    grey), their OLS line, the fan of lines through their centre with slopes within ± 2 SE (the bar of the slopes
+    figure), and the predicted slopes near 1/2 shifted onto that centre so only their angle is compared."""
     series_table = saved('series')
-    fig, axes = plt.subplots(3, 3, figsize=(9.6, 10.4), layout='constrained')
+    fits = read_output(TABLE).set_index(['model', 'name'])
+    fig, axes = plt.subplots(3, 3, figsize=(9.6, 11), layout='constrained')
     for ax, name in zip(axes.flat, names):
         series = data[name]
         t, ratio, se = series['t'], series['ratio'], np.nan_to_num(1.96 * series['se'])
         rows = series_table[(series_table.name == name) & series_table.source.isin(SOURCES)]
-        observed, observed_se = slope(t, ratio)
+        fit = fits.loc[(HALF_CURVE_MODEL, name)]
+        smooth = free_model(HALF_CURVE_MODEL, fit)
+        keep, flagged, (first, last), _ = half_window(t, smooth, fit.scale)
+        observed, observed_se = slope(t[keep], ratio[keep])
         saved_row = rows.iloc[0]
-        if len(t) != saved_row.n or not np.allclose([observed, observed_se],
-                                                     [saved_row.obs_slope, saved_row.obs_slope_se], rtol=0, atol=1e-9):
-            raise ValueError(f'{name}: observed slope {observed} ± {observed_se} over {len(t)} dates, saved '
-                             f'{saved_row.obs_slope} ± {saved_row.obs_slope_se} over {saved_row.n}')
-        window = np.geomspace(t.min(), t.max(), 100)
-        low, high = slope_fan(t, ratio, window)
+        if keep.sum() != saved_row.half_n or not np.allclose(
+                [observed, observed_se, first, last],
+                [saved_row.obs_slope_half, saved_row.obs_slope_half_se, saved_row.half_window_first,
+                 saved_row.half_window_last], rtol=1e-12, atol=1e-9):
+            raise ValueError(f'{name}: slope near 1/2 {observed} ± {observed_se} over {keep.sum()} dates in '
+                             f'{first:g}–{last:g} years, saved {saved_row.obs_slope_half} ± '
+                             f'{saved_row.obs_slope_half_se} over {saved_row.half_n}')
+        span = np.geomspace(t.min() / 1.3, t.max() * 1.3, 100)
+        window = np.geomspace(first, last, 100)
+        used, other = t[keep], ratio[keep]
+        low, high = slope_fan(used, other, window)
+        ax.axvspan(first, last, color=GRID, alpha=.8, linewidth=0, zorder=0, label='window where the slope is taken')
+        ax.plot(span, fit.scale * survival(smooth, span), color=MUTED, linestyle=':', linewidth=1.4, zorder=2,
+                label='smooth curve that sets it: lognormal free fit')
         ax.fill_between(window, low, high, color=MUTED, alpha=.3, linewidth=0, zorder=1,
-                        label='slope range: observed ± 2 SE, through the data’s centre')
-        ax.errorbar(t, ratio, yerr=se, fmt='o', color=INK, markersize=3.5, elinewidth=.9, capsize=0, zorder=5,
-                    label='measured (± 1.96 SE)')
-        ax.plot(window, through_centre(t, ratio, observed, window), color=INK, linewidth=2, zorder=4,
-                label='observed OLS line')
+                        label='slope range: observed ± 2 SE, through the centre of the dates used')
+        ax.errorbar(t[~keep], ratio[~keep], yerr=se[~keep], fmt='o', color=MUTED, markersize=3.5, elinewidth=.9,
+                    capsize=0, zorder=5, label='measured, outside the window')
+        ax.errorbar(used, other, yerr=se[keep], fmt='o', color=INK, markersize=3.5, elinewidth=.9, capsize=0,
+                    zorder=5, label='measured, used (± 1.96 SE)')
+        ax.plot(window, through_centre(used, other, observed, window), color=INK, linewidth=2, zorder=4,
+                label='observed OLS line over the window')
         notes = [f'observed {observed:.2f} ± {2 * observed_se:.2f} (2 SE)'.replace('-', '−'),
-                 f'n = {len(t)}, {t.min():g}–{t.max():g} y']
+                 f'n = {keep.sum()}, {first:.3g}–{last:.3g} y, mean {saved_row.half_level:.2f}',
+                 f'band {saved_row.half_band_low:.2f}–{saved_row.half_band_high:.2f}: '
+                 f'{HALF_CLASSES[half_class(saved_row)][1]}']
         for model_name in MODELS:
             part = rows[rows.model == model_name]
             shown = pd.concat([part[part.source == 'products'], own_site_data(part)])
             for row in shown.itertuples():
-                ax.plot(window, through_centre(t, ratio, row.imposed_slope, window), color=COLORS[row.source],
+                ax.plot(window, through_centre(used, other, row.imposed_slope_half, window), color=COLORS[row.source],
                         linestyle=DASHES[model_name], linewidth=1.6, zorder=3)
-            values = ', site '.join(f'{v:.2f}' for v in shown.imposed_slope)
+            values = ', site '.join(f'{v:.2f}' for v in shown.imposed_slope_half)
             notes.append(f'{MODEL_LABELS[model_name]} {values}'.replace('-', '−'))
         ax.text(.98, .97, '\n'.join(notes), transform=ax.transAxes, ha='right', va='top', fontsize=8.3, color=INK,
                 linespacing=1.3, bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5), zorder=6)
         ax.set_xscale('log')
-        ax.set_xlim(t.min() / 1.3, t.max() * 1.3)
+        ax.set_xlim(span[0], span[-1])
         bottom, top = min((ratio - se).min(), low.min()), max((ratio + se).max(), high.max())
         pad = .12 * (top - bottom)
-        ax.set_ylim(bottom - pad, top + 3.2 * pad)  # room above for the corner label
-        ax.xaxis.set_major_locator(ticker.LogLocator(subs=(1, 2, 5)))  # a narrow window still shows two ticks
+        ax.set_ylim(bottom - pad, top + 4.2 * pad)  # room above for the corner label
+        ax.xaxis.set_major_locator(ticker.LogLocator(subs=(1, 2, 5)))  # a narrow span still shows two ticks
         ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
         ax.xaxis.set_minor_formatter(ticker.NullFormatter())
         ax.set_title(f"{name}, {series['group']}-prior", fontsize=KEY_SIZE - .5, color=INK)
@@ -939,13 +1126,16 @@ def summary_slope_range(data, names):
     for handle, label in zip(*axes.flat[0].get_legend_handles_labels()):
         shown.setdefault(label, handle)
     predicted = [Line2D([], [], color=MUTED, linestyle=DASHES[m], linewidth=1.6,
-                        label=f'predicted slope ({MODEL_LABELS[m]}), shifted onto the data’s centre')
+                        label=f'predicted ({MODEL_LABELS[m]}): local slope at the mean level, through the same centre')
                  for m in MODELS]
     sources = [Line2D([], [], color=COLORS[s], linewidth=3, label=f'colour: {SHORT_SOURCE_LABELS[s]}')
                for s in SOURCES]
-    order = ['measured (± 1.96 SE)', 'observed OLS line', 'slope range: observed ± 2 SE, through the data’s centre']
+    order = ['window where the slope is taken', 'smooth curve that sets it: lognormal free fit',
+             'measured, used (± 1.96 SE)', 'measured, outside the window', 'observed OLS line over the window',
+             'slope range: observed ± 2 SE, through the centre of the dates used']
     handles = [shown[label] for label in order] + predicted + sources
     fig.legend(handles=handles, loc='outside lower center', ncols=1, fontsize=KEY_SIZE, frameon=False)
+    fig.suptitle(half_caption(series_table), fontsize=KEY_SIZE, color=INK)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slope_range')
     plt.close(fig)
 
@@ -1028,19 +1218,20 @@ def summary_grassland(data):
     plt.close(fig)
 
 
-# Where each series' name sits beside its filled point, in points from it, per model: hand-placed so that no two
-# collide (Grignon and Fagnières lie almost on one another, Askov B3 and B4 one above the other).
+# Where each series' name sits, per model, in slope units (the panels share one range): its left edge and middle,
+# hand-placed in the empty corners so that no two labels or a label and a point meet; a thin line joins it to its
+# filled point. The panels' points lie at -0.40 to -0.18 predicted, so the names go left of -0.42 or right of -0.17.
 SCATTER_LABELS = {
-    'Rothamsted': {'lognormal': ((-9, -9), 'right'), 'powerlaw': ((-9, -9), 'right')},
-    'Versailles': {'lognormal': ((7, -8), 'left'), 'powerlaw': ((7, -8), 'left')},
-    'Grignon': {'lognormal': ((7, 6), 'left'), 'powerlaw': ((7, 6), 'left')},
-    'Fagnières': {'lognormal': ((-9, 8), 'right'), 'powerlaw': ((-9, 8), 'right')},
-    'Ultuna': {'lognormal': ((-7, -8), 'right'), 'powerlaw': ((7, -8), 'left')},
-    'Askov B3': {'lognormal': ((7, 6), 'left'), 'powerlaw': ((-7, 6), 'right')},
-    'Askov B4': {'lognormal': ((7, -7), 'left'), 'powerlaw': ((-7, -7), 'right')},
-    'Bad Lauchstädt': {'lognormal': ((-7, 10), 'right'), 'powerlaw': ((-7, 10), 'right')},
-    'Colmar': {'lognormal': ((7, -8), 'left'), 'powerlaw': ((-7, 8), 'right')}}
-SCATTER_NAMES = {'Bad Lauchstädt': 'Bad\nLauchstädt'}  # in two lines, clear of the corner note
+    'Rothamsted': {'lognormal': (-.57, -.24), 'powerlaw': (-.57, -.24)},
+    'Versailles': {'lognormal': (-.17, -.47), 'powerlaw': (-.15, -.47)},
+    'Grignon': {'lognormal': (-.17, -.36), 'powerlaw': (-.15, -.36)},
+    'Fagnières': {'lognormal': (-.17, -.25), 'powerlaw': (-.15, -.25)},
+    'Ultuna': {'lognormal': (-.57, -.31), 'powerlaw': (-.57, -.31)},
+    'Askov B3': {'lognormal': (-.13, -.19), 'powerlaw': (-.13, -.19)},
+    'Askov B4': {'lognormal': (-.13, -.30), 'powerlaw': (-.13, -.30)},
+    'Bad Lauchstädt': {'lognormal': (-.13, -.08), 'powerlaw': (-.13, -.08)},
+    'Colmar': {'lognormal': (-.13, -.41), 'powerlaw': (-.13, -.41)}}
+SCATTER_NAMES = {'Bad Lauchstädt': 'Bad\nLauchstädt'}  # narrow enough for the right-hand column
 SCATTER_GROUPS = ('grassland', 'arable')  # the rows of the scatter, top to bottom
 
 
@@ -1052,9 +1243,11 @@ def scatter_rows(series_table, model_name):
 
 
 def shallower_and_r(rows):
-    """How many predictions are too shallow (observed slope more negative than predicted) and Pearson's r of
-    observed against predicted."""
-    return int((rows.obs_slope < rows.imposed_slope).sum()), np.corrcoef(rows.imposed_slope, rows.obs_slope)[0, 1]
+    """How many predictions are too shallow (observed slope more negative than predicted: below the 1:1 line), how
+    many by more than 2 SE of the observed slope, and Pearson's r of observed against predicted."""
+    gap = rows.obs_slope_half - rows.imposed_slope_half
+    return (int((gap < 0).sum()), int((gap < -2 * rows.obs_slope_half_se).sum()),
+            np.corrcoef(rows.imposed_slope_half, rows.obs_slope_half)[0, 1])
 
 
 def summary_slope_scatter(series_table):
@@ -1063,11 +1256,11 @@ def summary_slope_scatter(series_table):
     horizontal one the predicted slope over the inputs' uncertainty; below the 1:1 line the prediction is too
     shallow. Prints, per group and model, the count too shallow and r, for the indirect estimates and with site
     data where it exists."""
-    fig, axes = plt.subplots(2, 2, figsize=(7.4, 8.6), layout='constrained', sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(7.4, 9), layout='constrained', sharex=True, sharey=True)
     headline = series_table[series_table.source.isin(SOURCES)]
-    values = headline[['obs_slope', 'imposed_slope', 'imposed_slope_lo', 'imposed_slope_hi']].to_numpy()
-    low = min(values.min(), (headline.obs_slope - 2 * headline.obs_slope_se).min())
-    high = max(values.max(), (headline.obs_slope + 2 * headline.obs_slope_se).max())
+    values = headline[['obs_slope_half', 'imposed_slope_half', 'imposed_slope_half_lo', 'imposed_slope_half_hi']].to_numpy()
+    low = min(values.min(), (headline.obs_slope_half - 2 * headline.obs_slope_half_se).min())
+    high = max(values.max(), (headline.obs_slope_half + 2 * headline.obs_slope_half_se).max())
     limits = (low - .03, high + .03)
     diagonal = np.array(limits)
     halo = [patheffects.withStroke(linewidth=2.5, foreground='white')]
@@ -1085,22 +1278,27 @@ def summary_slope_scatter(series_table):
         for rows, source in [(site, 'site data'), (products, 'products')]:
             filled, color = source == 'products', COLORS[source]
             for row in rows.itertuples():
-                ax.errorbar(row.imposed_slope, row.obs_slope, yerr=2 * row.obs_slope_se,
-                            xerr=[[row.imposed_slope - row.imposed_slope_lo], [row.imposed_slope_hi - row.imposed_slope]],
+                ax.errorbar(row.imposed_slope_half, row.obs_slope_half, yerr=2 * row.obs_slope_half_se,
+                            xerr=[[row.imposed_slope_half - row.imposed_slope_half_lo], [row.imposed_slope_half_hi - row.imposed_slope_half]],
                             fmt='none', ecolor=color, elinewidth=1.4 if filled else .9, alpha=1 if filled else .6,
                             capsize=0, zorder=2)
-                ax.scatter(row.imposed_slope, row.obs_slope, marker=MARKERS[model_name], s=46 if filled else 52,
+                ax.scatter(row.imposed_slope_half, row.obs_slope_half, marker=MARKERS[model_name], s=46 if filled else 52,
                            color=color if filled else 'white', edgecolor=color, linewidth=1.4, zorder=4 if filled else 3)
         for row in products.itertuples():
-            offset, align = SCATTER_LABELS[row.name][model_name]
-            ax.annotate(SCATTER_NAMES.get(row.name, row.name), (row.imposed_slope, row.obs_slope), xytext=offset, textcoords='offset points',
-                        ha=align, va='center', fontsize=KEY_SIZE - 1.5, color=INK, path_effects=halo, zorder=5)
-        count, r = shallower_and_r(products)
+            ax.annotate(half_name(SCATTER_NAMES.get(row.name, row.name), row).replace(' (', '\n('),
+                        (row.imposed_slope_half, row.obs_slope_half), xytext=SCATTER_LABELS[row.name][model_name],
+                        textcoords='data', ha='left', va='center', fontsize=KEY_SIZE - 1.5, linespacing=1.1,
+                        color=MUTED if row.half_slid else INK, style='italic' if row.half_flag else 'normal',
+                        path_effects=halo, zorder=5,
+                        arrowprops=dict(arrowstyle='-', color=MUTED, linewidth=.7, shrinkA=1, shrinkB=4))
+        count, beyond, r = shallower_and_r(products)
         merged = pd.concat([products[~products.name.isin(site.name)], site])
-        site_count, site_r = shallower_and_r(merged)
-        print(f'{group}\t{model_name}\tindirect estimates: {count} of {len(products)} too shallow, r = {r:.3f}\t'
-              f'site data where it exists: {site_count} of {len(merged)} too shallow, r = {site_r:.3f}')
-        ax.text(.03, .88, f'indirect estimates:\n{count} of {len(products)} too shallow', transform=ax.transAxes,
+        site_count, site_beyond, site_r = shallower_and_r(merged)
+        print(f'{group}\t{model_name}\tindirect estimates: {count} of {len(products)} too shallow, {beyond} beyond 2 SE, '
+              f'r = {r:.3f}\tsite data where it exists: {site_count} of {len(merged)} too shallow, {site_beyond} beyond '
+              f'2 SE, r = {site_r:.3f}')
+        ax.text(.03, .88, f'indirect estimates:\n{count} of {len(products)} below the 1:1 line;\n{beyond} beyond 2 SE',
+                transform=ax.transAxes,
                 ha='left', va='top', fontsize=KEY_SIZE - 1, color=INK, linespacing=1.3,
                 bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5), zorder=6)
         ax.set_title(f'{GROUPS[group]}, {MODEL_LABELS[model_name]}', fontsize=KEY_SIZE, color=INK)
@@ -1111,7 +1309,12 @@ def summary_slope_scatter(series_table):
             ax.set_xlabel('predicted slope', fontsize=KEY_SIZE)
         if j == 0:
             ax.set_ylabel('observed slope', fontsize=KEY_SIZE)
-    fig.suptitle('slope of C(t)/C(0) per tenfold time\n(fraction of the starting stock per log10 years)',
+    first = series_table.drop_duplicates('name')
+    reach = ' and '.join(first[~first.half_flag.astype(bool)].name)
+    fig.suptitle('slope of C(t)/C(0) per tenfold time, near C(t)/C(0) = 1/2\n'
+                 '(fraction of the starting stock per log10 years)\n'
+                 f'only {reach} reach 1/2; in brackets, the band measured;\n'
+                 'italic: band only, not 1/2; grey italic: band far above 1/2',
                  fontsize=KEY_SIZE, color=INK)
     # Two columns, read by rows: filled and open beside the two bars; the long labels take two lines so the
     # legend fits the figure's width.
@@ -1168,6 +1371,31 @@ def check_free_fits(fits, data):
     return out
 
 
+def half_windows(data, fits):
+    """Each series' window near 1/2, chosen on its lognormal free fit; prints it, and the series whose dates
+    would change were the power law's free fit the smooth curve instead."""
+    out, changed = {}, []
+    for name, series in data.items():
+        choices = {}
+        for model_name in MODELS:
+            row = fits.loc[(model_name, name)]
+            choices[model_name] = half_window(series['t'], free_model(model_name, row), row.scale)
+        keep, flagged, window, levels = choices[HALF_CURVE_MODEL]
+        fit = fits.loc[(HALF_CURVE_MODEL, name)]
+        out[name] = (keep, flagged, window, levels,
+                     fit.scale * survival(free_model(HALF_CURVE_MODEL, fit), series['t'][keep]))
+        other = choices[next(m for m in MODELS if m != HALF_CURVE_MODEL)][0]
+        print(f'Near 1/2: {name}: {keep.sum()} dates, {window[0]:.3g}–{window[1]:.3g} years, curve '
+              f'{levels[0]:.3f}–{levels[1]:.3f}' + (', never reaches 1/2' if flagged else '')
+              + ('' if np.array_equal(keep, other) else
+                 f"; with the other free fit: {' '.join(f'{v:g}' for v in series['t'][other])}"))
+        if not np.array_equal(keep, other):
+            changed.append(name)
+    print(f"Near 1/2: the other free fit changes the dates at {len(changed)} of {len(data)} series: "
+          f"{', '.join(changed) or 'none'}")
+    return out
+
+
 def check_wave1(table, path):
     """Every wave 1 number of note 0003 comes back."""
     wave1 = read_output(path)
@@ -1196,7 +1424,7 @@ def check_wave1(table, path):
 def run_job(job):
     """One series, model and source: its metrics row, and its factors when it has an uncertainty band."""
     row = series_metrics(job['series'], job['model_name'], job['source'], job['turnover'], job['fm'],
-                         job['year'], job['band'], job['free_row'])
+                         job['year'], job['band'], job['free_row'], job['half'])
     row |= job['extra']
     found = factors(job['series'], row, job['free_row']) if job['band'] is not None else None
     return row, found
@@ -1222,6 +1450,7 @@ def main():
     free_rmse = check_free_fits(fits[fits.index.get_level_values('name').isin(list(data))], data)
     bands = input_bands()
     pre_bomb = pre_bomb_inputs(data, bands)
+    halves = half_windows(data, fits)
 
     jobs = []
     for name, series in data.items():
@@ -1231,11 +1460,12 @@ def main():
                 band = bands[(source, name)]
                 jobs.append(dict(series=series, model_name=model_name, source=source,
                                  turnover=band['turnover_years'][0], fm=band['fm'][0], year=2000.,
-                                 band=band, free_row=free_row, extra=dict(used=band['used'], headline=True)))
+                                 band=band, free_row=free_row, half=halves[name],
+                                 extra=dict(used=band['used'], headline=True)))
             for measurement in pre_bomb[pre_bomb.name == name].itertuples():
                 jobs.append(dict(series=series, model_name=model_name, source=measurement.source,
                                  turnover=measurement.turnover_years, fm=measurement.fm, year=measurement.year,
-                                 band=None, free_row=free_row,
+                                 band=None, free_row=free_row, half=halves[name],
                                  extra=dict(used=measurement.used, headline=measurement.headline)))
 
     for name, series in data.items():
@@ -1245,7 +1475,7 @@ def main():
         for model_name in MODELS:
             jobs.append(dict(series=series, model_name=model_name, source=RAINFALL, turnover=turnover,
                              fm=bands[('products', name)]['fm'][0], year=2000., band=None,
-                             free_row=fits.loc[(model_name, name)],
+                             free_row=fits.loc[(model_name, name)], half=halves[name],
                              extra=dict(used=f'rainfall input {RAINFALL_INPUT_T_HA_YR[name]} Mg C/ha/yr '
                                              f'into a first stock of {series["stocks"][0]:.4g} Mg C/ha',
                                         headline=True)))

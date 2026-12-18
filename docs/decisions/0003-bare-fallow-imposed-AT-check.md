@@ -453,7 +453,7 @@ Imposed as (T_rain, indirect-estimate Fm), both models, saved with the source va
 
 ### Summary figures
 
-Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,level,inputs,regime,grassland,slope_range,slope_scatter}.{png,svg}`. Until 2026-12-18 the slopes and the level were one figure, `summary_level_slope`; Yinon asked for them apart.
+Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,level,inputs,regime,grassland,slope_range,slope_scatter}.{png,svg}`. Since item 63 the slopes, slope range and scatter figures show the slopes near C(t)/C(0) = 1/2 (below, "Slopes near C(t)/C(0) = 1/2"); the text on them here describes the whole-span version. Until 2026-12-18 the slopes and the level were one figure, `summary_level_slope`; Yinon asked for them apart.
 
 - **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, indirect estimates (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines, drawn only with `--balesdent` (from that folder's predictions; without it the legend says none is drawn).
 - **`summary_slopes`: the slopes.** Per series, the observed slope ± 2 SE against the imposed one for each model and input, over the sampling window. A slope is in fraction of the starting stock per tenfold time: the change in C(t)/C(0) per unit of log10(years).
@@ -564,6 +564,85 @@ The residuals, per series and curve (the script prints them):
 **Runs.** Job `j_skx1rv`: ruff (clean), the wave 2 command with `--balesdent` and `--wave1` (all 53 wave 1 rows back), and the same seven test files: 122 passed. All seven CSVs byte-identical to the copy taken before the run (`wave2_round6/` on oort); every figure changed, by its new label. Job `j_g65lr8`: `--summary-only --balesdent` after the legends were set to read by pairs and the series names angled; the reference and regime tests, 16 passed. The three figures were opened and checked full size and at phone width.
 
 Job `j_hwuh71`: the full run again after the labels said what is estimated indirectly (NPP and radiocarbon); all 53 wave 1 rows back, 122 passed, all seven CSVs byte-identical to the copy taken before it (`wave2_round7/`), every figure changed by its labels. Job `j_keaacj`: `--summary-only --balesdent` after two legends were narrowed to fit (the RMSE figure's second Balesdent entry reads "Balesdent, power law: 0.117"; the inputs legend in two columns); 16 passed, CSVs unchanged.
+
+### Slopes near C(t)/C(0) = 1/2 (Dan, via Yinon, 2026-12-18; item 63)
+
+Yinon, 2026-12-18: "Also, can you please modify the slope analysis according to this:", quoting Dan:
+
+> I'd be a bit careful about where the slopes are measured. To the extent possible, it'd be best to compute them near C(t)/C(0) = 1/2, where the slope, if the model correct, is given only by A/T.
+
+**Why the level.** Both models are C(t)/C(0) = F(t/T; A/T), so a joint scaling of A and T moves the curve in log time and leaves its slope at a fixed level of C(t)/C(0) unchanged. Checked on the imposed models of all nine series (job `j_tpdoyv`, indirect estimates): multiplying A and T together by 0.01, 0.1, 10 and 1000 changes the window fit over two bands (each series' own band and 0.35–0.65) and the local slope at 1/2 by at most 7.2e-9 for the lognormal (its age distribution is a quadrature at relative tolerance 1e-10) and 2.2e-15 for the power law. That run did not check the level-sampled fit. A test checks all three, the level-sampled fit included, at factors 0.01 and 100 on one lognormal and one power-law model (to 1e-8), and that doubling A/T does change the local slope.
+
+**The rule** (Lead, 2026-12-18, after two rounds; `half_window`, `local_slope_at`):
+
+1. **Dates by time, not by their own level.** A first version took the dates whose observed C(t)/C(0) lay in 0.35–0.65, or else the 4 nearest 1/2. That selects on the response and flattens the OLS slope: at Colmar the 4 nearest 1/2 were years 12–18 at 0.71, 0.71, 0.72, 0.71. Instead, a smooth curve through the data (the series' lognormal free fit, its C0 included) sets the time window: where the curve lies in 0.35–0.65, within the data's span.
+2. **Short series.** If the curve stays above 0.65 to the last date, the band slides down to [its lowest level, that + 0.30], and the time window is where the curve lies in that band.
+3. **Observed slope.** OLS of C(t)/C(0) on log10(t) over every date in the window. With fewer than 4 dates inside, the window widens by the same factor on both sides in log time until it holds 4.
+4. **Predicted slope.** The imposed curve's local slope, d(C/C0)/d log10 t = −ln(10) t pA(t), where it reaches the mean observed C(t)/C(0) of the dates used: one rule for all nine series. Its range is the same over the 3 × 3 grid of (T, Fm). Two other fits are kept beside it in `series.csv`. `imposed_slope_half_window` is the first design: the imposed curve sampled evenly in log time over the stretch where it lies in the band. `imposed_slope_half_sampled` is the imposed curve at the levels of the dates used, each date's level on the smooth curve placed at the year the imposed curve reaches it.
+
+Taking the power law's free fit as the smooth curve instead picks the same dates at all 9 series.
+
+**Only Rothamsted and Versailles reach 1/2.** Grignon and Ultuna reach the band but not 1/2: their smooth curves end at 0.606 and 0.575. Grignon has one date in the band, so its window widened to 4 dates (21–48 years) and its band is 0.606–0.754, with a mean level of 0.693. At the other 5 the band slid far above 1/2. These four (Rothamsted, Versailles, Grignon, Ultuna) are the series where Dan's test really applies. The figures mark the three kinds: filled (reaches 1/2), half-filled (band only) and open (band far above 1/2) in `summary_slopes`; italic and grey italic names in `summary_slope_scatter`; a line per panel in `summary_slope_range`. Every series' name gives the band it is measured over, and the caption says where the band slid and which window widened.
+
+| Series | Kind | Window (years) | Dates | Band of C(t)/C(0) | Mean level | Observed ± SE near 1/2 | Whole span ± SE |
+|---|---|---|---|---|---|---|---|
+| Rothamsted | reaches 1/2 | 12.3–64 | 6 | 0.398–0.650 | 0.473 | −0.33 ± 0.09 | −0.34 ± 0.03 |
+| Versailles | reaches 1/2 | 20.2–80 | 7 | 0.353–0.650 | 0.463 | −0.51 ± 0.04 | −0.48 ± 0.02 |
+| Grignon | band only | 21–48 (widened) | 4 | 0.606–0.754 | 0.693 | −0.40 ± 0.04 | −0.29 ± 0.02 |
+| Fagnières | far above | 5–45 | 10 | 0.680–0.935 | 0.777 | −0.29 ± 0.04 | −0.29 ± 0.04 |
+| Ultuna | band only | 45.1–63 | 8 | 0.575–0.650 | 0.610 | −0.24 ± 0.14 | −0.43 ± 0.02 |
+| Askov B3 | far above | 1–29 | 29 | 0.694–0.993 | 0.835 | −0.23 ± 0.02 | −0.23 ± 0.02 |
+| Askov B4 | far above | 2.63–29 | 26 | 0.677–0.977 | 0.800 | −0.32 ± 0.02 | −0.26 ± 0.02 |
+| Bad Lauchstädt | far above | 1–32 | 29 | 0.809–0.970 | 0.861 | −0.12 ± 0.02 | −0.12 ± 0.02 |
+| Colmar | far above | 4–18 | 8 | 0.677–0.897 | 0.777 | −0.37 ± 0.04 | −0.37 ± 0.04 |
+
+Predicted, local slope at the mean level, indirect estimates (range over the inputs' grid), against the window fit and the whole-span slope:
+
+| Series | Lognormal | Window fit | Whole span | Power law | Window fit | Whole span |
+|---|---|---|---|---|---|---|
+| Rothamsted | −0.37 (−0.44 to −0.32) | −0.36 | −0.27 | −0.29 (−0.39 to −0.24) | −0.29 | −0.26 |
+| Versailles | −0.35 (−0.41 to −0.31) | −0.34 | −0.30 | −0.27 (−0.35 to −0.23) | −0.27 | −0.26 |
+| Grignon | −0.30 (−0.35 to −0.26) | −0.30 | −0.26 | −0.25 (−0.32 to −0.21) | −0.25 | −0.25 |
+| Fagnières | −0.25 (−0.29 to −0.22) | −0.20 | −0.27 | −0.23 (−0.27 to −0.20) | −0.20 | −0.25 |
+| Ultuna | −0.30 (−0.34 to −0.27) | −0.30 | −0.26 | −0.23 (−0.28 to −0.20) | −0.23 | −0.23 |
+| Askov B3 | −0.20 (−0.23 to −0.18) | −0.11 | −0.20 | −0.20 (−0.23 to −0.18) | −0.13 | −0.22 |
+| Askov B4 | −0.23 (−0.27 to −0.21) | −0.15 | −0.20 | −0.22 (−0.26 to −0.19) | −0.17 | −0.22 |
+| Bad Lauchstädt | −0.18 (−0.21 to −0.16) | −0.13 | −0.17 | −0.19 (−0.21 to −0.17) | −0.14 | −0.20 |
+| Colmar | −0.25 (−0.29 to −0.22) | −0.23 | −0.23 | −0.23 (−0.28 to −0.20) | −0.22 | −0.24 |
+
+Site data, where it differs, gives the same local slopes within 0.01, except at Ultuna (site T: lognormal −0.39, power law −0.34); all rows are in `series.csv`.
+
+**Window fit against local slope.** Where the band did not slide (Rothamsted, Versailles and Ultuna inside 0.35–0.65; Grignon's widened 0.606–0.754), the window fit agrees with the local slope within 0.006. At the 5 slid series it differs by 0.012–0.09: Askov B3 −0.115 against −0.204 (lognormal), Askov B4 −0.153 against −0.230, Bad Lauchstädt −0.127 against −0.183, Fagnières −0.201 against −0.249, Colmar −0.229 against −0.251. Their bands reach up to 0.897–0.993. Up there, an observed level that sits within noise of 1 maps to a predicted time anywhere in the curve's flat start, so any comparison by level averaged over such a band is ill-conditioned (Lead, 2026-12-18). The imposed curve falls through Askov B3's band over 0.09–26 years, where the data cross it over 1–29 years. The level-sampled fit narrows the gap only partly (Askov B3 −0.141).
+
+**Verdicts.** Too shallow beyond 2 SE (observed more negative than predicted by more than 2 SE), indirect estimates:
+
+| Group | Model | Near 1/2, local slope | Near 1/2, window fit | Whole span |
+|---|---|---|---|---|
+| grassland-prior | lognormal | 2 of 4 | 3 of 4 | 2 of 4 |
+| grassland-prior | power law | 2 of 4 | 3 of 4 | 2 of 4 |
+| arable-prior | lognormal | 2 of 5 | 3 of 5 | 3 of 5 |
+| arable-prior | power law | 2 of 5 | 3 of 5 | 3 of 5 |
+
+- **At the slid series the verdict depends on the method.** Askov B3 and Fagnières are too shallow beyond 2 SE under the window fit and not under the local slope, in both models (Askov B3 with site data too).
+- **Against the whole span:** Rothamsted and Ultuna are too shallow beyond 2 SE over the whole span, but not near 1/2. Their windows hold fewer dates over a shorter log span, so the SE grows (Rothamsted 0.03 to 0.09, Ultuna 0.02 to 0.14). Grignon becomes too shallow beyond 2 SE near 1/2: −0.40 ± 0.04 over 21–48 years, against −0.30 (lognormal) and −0.25 (power law).
+- **Steady under every method:** Versailles, Askov B4 and Colmar are too shallow beyond 2 SE in both models.
+- **Too shallow at all** (any margin), local slope: grassland 3 of 4 (lognormal) and 4 of 4 (power law); arable 3 of 5 and 4 of 5. Bad Lauchstädt's prediction is too steep, as before.
+
+The pooled table keeps the whole-span counts and adds the counts near 1/2 (`*_half`, local slope), the window fit's (`*_half_window`), `n_half_flag` (never reach 1/2) and `n_half_slid`.
+
+**Figures.** `summary_slopes`, `summary_slope_range` and `summary_slope_scatter` now show the slopes near 1/2, with the rule in the caption. `summary_slope_range` shades the time window on each series' data, draws the smooth curve that sets it, grey dots for the dates outside it, and the fan and the predicted local slopes through the centre of the dates used. The scatter keeps its 2 × 2 layout; each corner gives both counts for the indirect estimates, below the 1:1 line (any margin) and beyond 2 SE (as the table above), and each name is joined to its point by a thin line. `summary_regime` is unchanged, as are all other figures.
+
+**Runs** (oort, `/home/yinonmb/projects/item63_slope_half/`, inputs from item 45's `repo/`):
+
+- Job `j_jvufp8`: baseline at 54630c9, the wave 2 command; every output identical to `wave2_round11/`.
+- Job `j_tpdoyv`: the scaling check and the windows.
+- Job `j_duh2co`: the first rule, with the window fit in the figures.
+- Job `j_kn4opd`: the level-sampled side computation.
+- Job `j_mqkqr9`: the full wave 2 command, the 53 wave 1 rows back, then ruff and eight test files (138 passed).
+- Job `j_nwtetf`: `--summary-only` after the label placement.
+- Job `j_0i761p`: the same as `j_mqkqr9` at the final commit (its note text only differs), recorded in `PROVENANCE.txt` there; the three figures are byte-identical to `j_nwtetf`'s.
+
+Every CSV column of the baseline is back, identical as text, with columns added to `series.csv` and `pooled.csv` only. The other five CSVs are byte-identical, and every figure except the three is pixel-identical.
 
 ## Waves
 
