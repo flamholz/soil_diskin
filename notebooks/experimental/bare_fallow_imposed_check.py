@@ -20,7 +20,7 @@ log-time slope; the pooled RMSE before and after the shift and the slope; the me
 95% ellipse of posterior draws; and where the slopes are taken (the sampling window, the OLS lines over it,
 and the imposed curves' local slope with their uniform regime); and the four grassland-prior series, data
 against the predicted curves, with the residual, data minus prediction, at each date. Figures call the source
-'products' 'indirect estimates' (SOURCE_LABELS); the tables keep 'products'.
+'products' 'indirect estimates of NPP and radiocarbon' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
 Fm, as rows of series.csv, posterior.csv and radiocarbon.csv and a curve on their figures, outside the pooled
@@ -567,10 +567,12 @@ def early_label(year):
 COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d',
           RAINFALL: '#8e44ad'}
 DASHES = {'lognormal': '-', 'powerlaw': '--'}
-# What figures call each input source: 'products' (turnover from satellite plant growth, radiocarbon from a
-# global map) is shown as 'indirect estimates' (Yinon, 2026-12-18); the saved tables keep the source values.
-SOURCE_LABELS = {'products': 'indirect estimates', 'site data': 'site data',
-                 RAINFALL: 'rainfall T, indirect-estimate Fm'}
+# What figures call each input source. 'products' takes T and Fm from indirect estimates of NPP (MODIS) and
+# radiocarbon (a global map): Yinon, 2026-12-18. The saved tables keep the source values. SHORT_SOURCE_LABELS is
+# the same name for the legends with the least room.
+SOURCE_LABELS = {'products': 'indirect estimates of NPP and radiocarbon', 'site data': 'site data',
+                 RAINFALL: 'rainfall T, Fm from the indirect radiocarbon estimate'}
+SHORT_SOURCE_LABELS = SOURCE_LABELS | {'products': 'indirect NPP and radiocarbon estimates'}
 
 
 def figure(series, table, bands_table):
@@ -595,13 +597,13 @@ def figure(series, table, bands_table):
             row = pre.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=COLORS['pre-bomb'], linestyle=DASHES[model_name],
                     linewidth=1.4, label=f'{model_name}, {row.fm_year:.0f} radiocarbon, {early_label(row.fm_year)} '
-                                         f'(indirect-estimate T, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
+                                         f'(T from the indirect NPP estimate, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
         rain = rows[(rows.model == model_name) & (rows.source == RAINFALL)]
         if not rain.empty:
             row = rain.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=COLORS[RAINFALL], linestyle=DASHES[model_name],
-                    linewidth=1.4, label=f'{model_name}, rainfall T {row.turnover_years:.3g} y, indirect-estimate Fm '
-                                         f'{row.fm:.3f}: RMSE {row.rmse:.3f}')
+                    linewidth=1.4, label=f'{model_name}, rainfall T {row.turnover_years:.3g} y, '
+                                         f'indirect radiocarbon Fm {row.fm:.3f}: RMSE {row.rmse:.3f}')
         curve = bands_table[(bands_table.name == name) & (bands_table.model == model_name)]
         curve = curve[curve.years <= last * 1.15]
         free = rows[rows.model == model_name].iloc[0] if len(rows[rows.model == model_name]) else None
@@ -652,7 +654,7 @@ def key_handles():
     shapes = [Line2D([], [], linestyle='none', marker=MARKERS[m], markersize=8, color=MUTED, label=MODEL_LABELS[m])
               for m in MODELS]
     sources = [Patch(facecolor=COLORS['products'], edgecolor=COLORS['products'],
-                     label=f"filled: {SOURCE_LABELS['products']}"),
+                     label=f"filled: {SHORT_SOURCE_LABELS['products']}"),
                Patch(facecolor='white', edgecolor=COLORS['site data'], linewidth=1.5,
                      label=f"open: {SOURCE_LABELS['site data']}")]
     return shapes, sources
@@ -684,17 +686,21 @@ def summary_rmse(series_table, reference, names):
     else:
         lines = [ax.axhline(reference[m], color=MUTED, linestyle=DASHES[m], linewidth=1.4,
                             label=f'Balesdent 101 sites, {MODEL_LABELS[m]}: {reference[m]:.3f}') for m in MODELS]
-    # Two columns, read by rows: the shapes, then filled and open, then the reference lines.
+    # Two columns, read by rows: the shapes, then filled and open, then the reference lines; the second line's
+    # legend text is shortened so the row fits the figure's width.
     handles = [shapes[0], sources[0], lines[0], shapes[1], sources[1]] + lines[1:]
+    labels = [handle.get_label() for handle in handles]
+    if reference is not None:
+        labels[-1] = f"Balesdent, {MODEL_LABELS['powerlaw']}: {reference['powerlaw']:.3f}"
     ax.axvline(3.9, color=GRID, linewidth=1.5)
     for text, x in [('grassland-prior', 1.5), ('arable-prior', 6.8)]:
         ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=KEY_SIZE, color=INK)
     ax.set_xticks(list(position.values()), names, rotation=30, ha='right', rotation_mode='anchor')
-    ax.set_ylabel('RMSE of C(t)/C(0), predicted\nfrom the imposed T and Fm', fontsize=KEY_SIZE)
+    ax.set_ylabel('RMSE of C(t)/C(0),\npredicted from T and Fm', fontsize=KEY_SIZE)
     ax.set_ylim(0, None)
     tidy(ax)
     ax.tick_params(labelsize=9.5)
-    fig.legend(handles=handles, loc='outside lower center', ncols=2, fontsize=KEY_SIZE, frameon=False,
+    fig.legend(handles, labels, loc='outside lower center', ncols=2, fontsize=KEY_SIZE, frameon=False,
                handlelength=2.4, columnspacing=1.6)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_rmse')
     plt.close(fig)
@@ -728,8 +734,8 @@ def summary_slopes(series_table, names):
     tidy(ax)
     ax.tick_params(axis='x', labelsize=9.5)
     shapes, sources = key_handles()
-    # Three columns, read down: the shapes, filled and open, the observed slope.
-    fig.legend(handles=shapes + sources + [observed_marks], loc='outside upper center', ncols=3,
+    # Two columns, read down: the shapes and the observed slope, then filled and open.
+    fig.legend(handles=shapes + [observed_marks] + sources, loc='outside upper center', ncols=2,
                fontsize=KEY_SIZE, frameon=False, columnspacing=1.6)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slopes')
     plt.close(fig)
@@ -748,7 +754,7 @@ def summary_level(pooled_table):
         values = [rows[(rows.group == g) & (rows.model == m)][column].iloc[0] for g, m in clusters]
         ax.bar(np.arange(len(clusters)) + (k - 1.5) * width, values, width, color=color, label=label)
     ax.set_xticks(np.arange(len(clusters)), [f'{g}\n{MODEL_LABELS[m]}' for g, m in clusters], fontsize=8)
-    ax.set(ylabel='RMSE, series equally (indirect estimates)')
+    ax.set(ylabel='RMSE, series equally\n(indirect NPP and radiocarbon estimates)')
     tidy(ax)
     ax.legend(fontsize=7.5, frameon=False, ncols=4, loc='lower center', bbox_to_anchor=(.5, 1.))
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_level')
@@ -759,8 +765,8 @@ def summary_inputs(series_table, names):
     """(c) Measured (T, A) per series against each free fit's 95% ellipse of posterior draws (item 36's axes)."""
     draws = pd.concat([read_output(draws_table(prior)) for prior in PRIORS])
     fig, axes = plt.subplots(3, 3, figsize=(9.6, 9.6), layout='constrained', sharex=True, sharey=True)
-    marks = {'products': ('o', 'measured, indirect estimates'), 'site data': ('s', 'measured, site data'),
-             RAINFALL: ('D', 'rainfall T, indirect-estimate Fm')}
+    marks = {'products': ('o', f"measured, {SOURCE_LABELS['products']}"), 'site data': ('s', 'measured, site data'),
+             RAINFALL: ('D', SOURCE_LABELS[RAINFALL])}
     for ax, name in zip(axes.flat, names):
         for model_name, style in STYLES.items():
             site = draws[(draws.name == name) & (draws.model == model_name)]
@@ -795,7 +801,7 @@ def summary_inputs(series_table, names):
     for ax in axes.flat:
         for handle, label in zip(*ax.get_legend_handles_labels()):
             shown.setdefault(label, handle)
-    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=3, fontsize=7.5, frameon=False)
+    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=2, fontsize=7.5, frameon=False)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_inputs')
     plt.close(fig)
 
@@ -828,10 +834,10 @@ def summary_regime(data, names):
             curve = survival(model, t)
             imposed = linregress(np.log10(t), curve)
             top.plot(span, survival(model, span), linewidth=1.3, **style,
-                     label=f'imposed: {MODEL_LABELS[row.model]}, {SOURCE_LABELS[row.source]}')
+                     label=f'imposed: {MODEL_LABELS[row.model]}, {SHORT_SOURCE_LABELS[row.source]}')
             top.plot(window, imposed.intercept + imposed.slope * np.log10(window), linewidth=4, alpha=.35,
                      solid_capstyle='butt', **style,
-                     label=f'its OLS line over the window ({SOURCE_LABELS[row.source]})')
+                     label=f'its OLS line over the window ({SHORT_SOURCE_LABELS[row.source]})')
             local = local_slope(model, span)
             strip.plot(span, local, linewidth=1, **style)
             inside = (span >= row.regime_first_10) & (span <= row.regime_last_10)
@@ -855,7 +861,7 @@ def summary_regime(data, names):
     for ax in fig.axes:
         for handle, label in zip(*ax.get_legend_handles_labels()):
             shown.setdefault(label, handle)
-    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=3, fontsize=7.3, frameon=False)
+    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=2, fontsize=7.3, frameon=False)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_regime')
     plt.close(fig)
 
@@ -892,7 +898,7 @@ def summary_grassland(data):
             model = free_model(row.model, row)
             style = dict(color=COLORS[row.source], linestyle=DASHES[row.model])
             top.plot(span, survival(model, span), linewidth=1.6, **style,
-                     label=f'predicted: {MODEL_LABELS[row.model]}, {SOURCE_LABELS[row.source]}')
+                     label=f'{MODEL_LABELS[row.model]}, {SHORT_SOURCE_LABELS[row.source]}')
             residual = ratio - survival(model, t)
             rmse = np.sqrt(np.mean(residual**2))
             saved_rmse = series_table[(series_table.name == name) & (series_table.model == row.model)
@@ -933,7 +939,7 @@ def summary_grassland(data):
         for handle, label in zip(*ax.get_legend_handles_labels()):
             shown.setdefault(label, handle)
     fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=2, fontsize=KEY_SIZE - .5,
-               frameon=False)
+               frameon=False, title='lines: predicted from T and Fm', title_fontsize=KEY_SIZE - .5)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_grassland')
     plt.close(fig)
 
