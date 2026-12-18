@@ -52,7 +52,7 @@ def summary(tmp_path, monkeypatch):
     pd.DataFrame(dict(group=['all'])).to_csv(results / 'bare_fallow_imposed_check_pooled.csv', index=False)
     monkeypatch.setattr(check, 'RESULTS', results)
     monkeypatch.setattr(check, 'series_data', lambda: dict.fromkeys(NAMES))
-    for other in ('summary_slopes', 'summary_level', 'summary_inputs', 'summary_regime'):
+    for other in ('summary_slopes', 'summary_level', 'summary_inputs', 'summary_regime', 'summary_grassland'):
         monkeypatch.setattr(check, other, lambda *args: None)
     figures, read = {}, []
     monkeypatch.setattr(check, 'save', lambda fig, stem: figures.__setitem__(stem.name, fig))
@@ -74,7 +74,8 @@ def reference_lines(ax):
 
 
 def legend_texts(ax):
-    return [text.get_text() for text in ax.get_legend().get_texts()]
+    """The texts of the figure's legend (drawn below the axes, for the whole figure)."""
+    return [text.get_text() for legend in ax.figure.legends for text in legend.get_texts()]
 
 
 def test_clean_folder_without_balesdent_draws_no_reference(summary):

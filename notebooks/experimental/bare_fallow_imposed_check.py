@@ -12,13 +12,15 @@ data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-sit
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent,
 regime}.csv (balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads
-it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then five
+it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then six
 summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,
-level,inputs,regime}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's
-(read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed log-time
-slope; the pooled RMSE before and after the shift and the slope; the measured (T, A) against each free fit's
+level,inputs,regime,grassland}.{png,svg} (--summary-only redraws only these): the RMSE per series against
+Balesdent's (read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed
+log-time slope; the pooled RMSE before and after the shift and the slope; the measured (T, A) against each free fit's
 95% ellipse of posterior draws; and where the slopes are taken (the sampling window, the OLS lines over it,
-and the imposed curves' local slope with their uniform regime).
+and the imposed curves' local slope with their uniform regime); and the four grassland-prior series, data
+against the predicted curves, with the residual, data minus prediction, at each date. Figures call the source
+'products' 'indirect estimates' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
 Fm, as rows of series.csv, posterior.csv and radiocarbon.csv and a curve on their figures, outside the pooled
@@ -96,6 +98,8 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from matplotlib import ticker
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from scipy.optimize import brentq, minimize_scalar
 from scipy.stats import chi2, linregress
 
@@ -563,6 +567,10 @@ def early_label(year):
 COLORS = {'products': '#257de0', 'site data': '#d33836', 'pre-bomb': '#22884c', 'free fit': '#4d4d4d',
           RAINFALL: '#8e44ad'}
 DASHES = {'lognormal': '-', 'powerlaw': '--'}
+# What figures call each input source: 'products' (turnover from satellite plant growth, radiocarbon from a
+# global map) is shown as 'indirect estimates' (Yinon, 2026-12-18); the saved tables keep the source values.
+SOURCE_LABELS = {'products': 'indirect estimates', 'site data': 'site data',
+                 RAINFALL: 'rainfall T, indirect-estimate Fm'}
 
 
 def figure(series, table, bands_table):
@@ -580,19 +588,19 @@ def figure(series, table, bands_table):
                 continue
             row = row.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=color, linestyle=DASHES[model_name], linewidth=1.6,
-                    label=f'{model_name}, {source} (T {row.turnover_years:.3g} y, Fm {row.fm:.3f}): '
+                    label=f'{model_name}, {SOURCE_LABELS[source]} (T {row.turnover_years:.3g} y, Fm {row.fm:.3f}): '
                           f'RMSE {row.rmse:.3f}')
         pre = rows[(rows.model == model_name) & rows.source.str.startswith('pre-bomb, products') & rows.headline]
         if not pre.empty:
             row = pre.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=COLORS['pre-bomb'], linestyle=DASHES[model_name],
                     linewidth=1.4, label=f'{model_name}, {row.fm_year:.0f} radiocarbon, {early_label(row.fm_year)} '
-                                         f'(products T, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
+                                         f'(indirect-estimate T, Fm {row.fm:.3f}): RMSE {row.rmse:.3f}')
         rain = rows[(rows.model == model_name) & (rows.source == RAINFALL)]
         if not rain.empty:
             row = rain.iloc[0]
             ax.plot(span, survival(row.imposed, span), color=COLORS[RAINFALL], linestyle=DASHES[model_name],
-                    linewidth=1.4, label=f'{model_name}, rainfall T {row.turnover_years:.3g} y, products Fm '
+                    linewidth=1.4, label=f'{model_name}, rainfall T {row.turnover_years:.3g} y, indirect-estimate Fm '
                                          f'{row.fm:.3f}: RMSE {row.rmse:.3f}')
         curve = bands_table[(bands_table.name == name) & (bands_table.model == model_name)]
         curve = curve[curve.years <= last * 1.15]
@@ -635,12 +643,33 @@ def own_site_data(rows):
     return rows[(rows.source == 'site data') & (rows.used != 'products')]
 
 
+KEY_SIZE = 10.5  # legend and label type of the three main summary figures, readable at phone width
+
+
+def key_handles():
+    """Legend entries shared by the RMSE and slopes figures: marker shape = model (shapes), filled = indirect
+    estimates and open = site data (sources)."""
+    shapes = [Line2D([], [], linestyle='none', marker=MARKERS[m], markersize=8, color=MUTED, label=MODEL_LABELS[m])
+              for m in MODELS]
+    sources = [Patch(facecolor=COLORS['products'], edgecolor=COLORS['products'],
+                     label=f"filled: {SOURCE_LABELS['products']}"),
+               Patch(facecolor='white', edgecolor=COLORS['site data'], linewidth=1.5,
+                     label=f"open: {SOURCE_LABELS['site data']}")]
+    return shapes, sources
+
+
+def draw_source_marks(ax, x, y, model_name, source, size=52, zorder=3):
+    filled = source == 'products'
+    ax.scatter(x, y, marker=MARKERS[model_name], s=size, color=COLORS[source] if filled else 'white',
+               edgecolor=COLORS[source], linewidth=1.4, zorder=zorder)
+
+
 def summary_rmse(series_table, reference, names):
     """(a) RMSE per series, grouped by prior use, with Balesdent's RMSE as reference lines.
 
     reference: Balesdent's all-site RMSE per model (balesdent_reference), or None to draw no reference lines.
     """
-    fig, ax = plt.subplots(figsize=(8, 4.4), layout='constrained')
+    fig, ax = plt.subplots(figsize=(7, 4.8), layout='constrained')
     position = {name: i + (i >= 4) * .8 for i, name in enumerate(names)}
     offsets = {('lognormal', 'products'): -.24, ('lognormal', 'site data'): -.08,
                ('powerlaw', 'products'): .08, ('powerlaw', 'site data'): .24}
@@ -648,56 +677,60 @@ def summary_rmse(series_table, reference, names):
         rows = series_table[(series_table.model == model_name) & (series_table.source == source)]
         if source == 'site data':
             rows = own_site_data(rows)
-        filled = source == 'products'
-        ax.scatter([position[n] + offset for n in rows.name], rows.rmse, marker=MARKERS[model_name], s=46,
-                   color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.4, zorder=3,
-                   label=f'{MODEL_LABELS[model_name]}, {source}')
+        draw_source_marks(ax, [position[n] + offset for n in rows.name], rows.rmse, model_name, source)
+    shapes, sources = key_handles()
     if reference is None:
-        ax.plot([], [], ' ', label='no Balesdent reference (run without --balesdent)')
+        lines = [Line2D([], [], linestyle='none', label='no Balesdent reference (run without --balesdent)')]
     else:
-        for model_name, line_style in [('lognormal', '-'), ('powerlaw', '--')]:
-            ax.axhline(reference[model_name], color=MUTED, linestyle=line_style, linewidth=1.2,
-                       label=f'Balesdent 101 sites, {MODEL_LABELS[model_name]}: {reference[model_name]:.3f}')
+        lines = [ax.axhline(reference[m], color=MUTED, linestyle=DASHES[m], linewidth=1.4,
+                            label=f'Balesdent 101 sites, {MODEL_LABELS[m]}: {reference[m]:.3f}') for m in MODELS]
+    # Two columns, read by rows: the shapes, then filled and open, then the reference lines.
+    handles = [shapes[0], sources[0], lines[0], shapes[1], sources[1]] + lines[1:]
     ax.axvline(3.9, color=GRID, linewidth=1.5)
     for text, x in [('grassland-prior', 1.5), ('arable-prior', 6.8)]:
-        ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=9, color=INK)
-    ax.set_xticks(list(position.values()), [n.replace(' ', '\n', 1) if len(n) > 9 else n for n in names],
-                  fontsize=8)
-    ax.set(ylabel='RMSE of C(t)/C(0), imposed T and Fm', ylim=(0, None))
+        ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=KEY_SIZE, color=INK)
+    ax.set_xticks(list(position.values()), names, rotation=30, ha='right', rotation_mode='anchor')
+    ax.set_ylabel('RMSE of C(t)/C(0), predicted\nfrom the imposed T and Fm', fontsize=KEY_SIZE)
+    ax.set_ylim(0, None)
     tidy(ax)
-    ax.legend(fontsize=7.5, frameon=False, loc='upper right', ncols=2)
+    ax.tick_params(labelsize=9.5)
+    fig.legend(handles=handles, loc='outside lower center', ncols=2, fontsize=KEY_SIZE, frameon=False,
+               handlelength=2.4, columnspacing=1.6)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_rmse')
     plt.close(fig)
 
 
 def summary_slopes(series_table, names):
     """(b) Predicted against observed log-time slope per series, over the sampling window."""
-    fig, ax = plt.subplots(figsize=(8.6, 5.3), layout='constrained')
+    fig, ax = plt.subplots(figsize=(7, 6.4), layout='constrained')
     rows = series_table[series_table.source.isin(SOURCES)]
     level = {name: -(i + (i >= 4) * .6) for i, name in enumerate(names)}
     observed = rows.drop_duplicates('name').set_index('name')
-    ax.errorbar(observed.obs_slope, [level[n] for n in observed.index], xerr=2 * observed.obs_slope_se, fmt='s',
-                color=INK, markersize=5, elinewidth=2.4, capsize=0, zorder=4, label='observed (± 2 SE)')
+    observed_marks = ax.errorbar(observed.obs_slope, [level[n] for n in observed.index],
+                                 xerr=2 * observed.obs_slope_se, fmt='s', color=INK, markersize=5, elinewidth=2.4,
+                                 capsize=0, zorder=4, label='observed (± 2 SE)')
     offsets = {('lognormal', 'products'): .27, ('lognormal', 'site data'): .09,
                ('powerlaw', 'products'): -.09, ('powerlaw', 'site data'): -.27}
     for (model_name, source), offset in offsets.items():
         part = rows[(rows.model == model_name) & (rows.source == source)]
         if source == 'site data':
             part = own_site_data(part)
-        filled = source == 'products'
-        ax.scatter(part.imposed_slope, [level[n] + offset for n in part.name], marker=MARKERS[model_name], s=40,
-                   zorder=3, color=COLORS[source] if filled else 'white', edgecolor=COLORS[source], linewidth=1.3,
-                   label=f'predicted: {MODEL_LABELS[model_name]}, {source}')
+        draw_source_marks(ax, part.imposed_slope, [level[n] + offset for n in part.name], model_name, source,
+                          size=46)
     ax.axhline(-3.8, color=MUTED, linewidth=.8)
     for text, y in [('grassland-prior', -1.5), ('arable-prior', -6.6)]:
-        ax.text(1.01, y, text, transform=ax.get_yaxis_transform(), rotation=270, va='center', fontsize=9,
+        ax.text(1.01, y, text, transform=ax.get_yaxis_transform(), rotation=270, va='center', fontsize=KEY_SIZE,
                 color=INK)
-    ax.set_yticks(list(level.values()), names, fontsize=8)
+    ax.set_yticks(list(level.values()), names, fontsize=9.5)
     ax.set_ylim(min(level.values()) - .6, .6)
-    ax.set_xlabel('slope of C(t)/C(0) per tenfold time (fraction of the starting stock per log10 years)\n'
-                  'a prediction right of the observed one is too shallow')
+    ax.set_xlabel('slope of C(t)/C(0) per tenfold time\n(fraction of the starting stock per log10 years)\n'
+                  'a prediction right of the observed one is too shallow', fontsize=KEY_SIZE)
     tidy(ax)
-    ax.legend(fontsize=7.2, frameon=False, loc='lower center', bbox_to_anchor=(.5, 1.), ncols=3)
+    ax.tick_params(axis='x', labelsize=9.5)
+    shapes, sources = key_handles()
+    # Three columns, read down: the shapes, filled and open, the observed slope.
+    fig.legend(handles=shapes + sources + [observed_marks], loc='outside upper center', ncols=3,
+               fontsize=KEY_SIZE, frameon=False, columnspacing=1.6)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slopes')
     plt.close(fig)
 
@@ -715,7 +748,7 @@ def summary_level(pooled_table):
         values = [rows[(rows.group == g) & (rows.model == m)][column].iloc[0] for g, m in clusters]
         ax.bar(np.arange(len(clusters)) + (k - 1.5) * width, values, width, color=color, label=label)
     ax.set_xticks(np.arange(len(clusters)), [f'{g}\n{MODEL_LABELS[m]}' for g, m in clusters], fontsize=8)
-    ax.set(ylabel='RMSE, series equally (products)')
+    ax.set(ylabel='RMSE, series equally (indirect estimates)')
     tidy(ax)
     ax.legend(fontsize=7.5, frameon=False, ncols=4, loc='lower center', bbox_to_anchor=(.5, 1.))
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_level')
@@ -726,8 +759,8 @@ def summary_inputs(series_table, names):
     """(c) Measured (T, A) per series against each free fit's 95% ellipse of posterior draws (item 36's axes)."""
     draws = pd.concat([read_output(draws_table(prior)) for prior in PRIORS])
     fig, axes = plt.subplots(3, 3, figsize=(9.6, 9.6), layout='constrained', sharex=True, sharey=True)
-    marks = {'products': ('o', 'measured, products'), 'site data': ('s', 'measured, site data'),
-             RAINFALL: ('D', 'rainfall T, products Fm')}
+    marks = {'products': ('o', 'measured, indirect estimates'), 'site data': ('s', 'measured, site data'),
+             RAINFALL: ('D', 'rainfall T, indirect-estimate Fm')}
     for ax, name in zip(axes.flat, names):
         for model_name, style in STYLES.items():
             site = draws[(draws.name == name) & (draws.model == model_name)]
@@ -795,9 +828,10 @@ def summary_regime(data, names):
             curve = survival(model, t)
             imposed = linregress(np.log10(t), curve)
             top.plot(span, survival(model, span), linewidth=1.3, **style,
-                     label=f'imposed: {MODEL_LABELS[row.model]}, {row.source}')
+                     label=f'imposed: {MODEL_LABELS[row.model]}, {SOURCE_LABELS[row.source]}')
             top.plot(window, imposed.intercept + imposed.slope * np.log10(window), linewidth=4, alpha=.35,
-                     solid_capstyle='butt', **style, label=f'its OLS line over the window ({row.source})')
+                     solid_capstyle='butt', **style,
+                     label=f'its OLS line over the window ({SOURCE_LABELS[row.source]})')
             local = local_slope(model, span)
             strip.plot(span, local, linewidth=1, **style)
             inside = (span >= row.regime_first_10) & (span <= row.regime_last_10)
@@ -826,8 +860,86 @@ def summary_regime(data, names):
     plt.close(fig)
 
 
+def residual_sign(residual):
+    """The sign of most residuals (data minus prediction) and how many dates share it."""
+    below = int((residual < 0).sum())
+    return ('below', below) if below >= len(residual) - below else ('above', len(residual) - below)
+
+
+def summary_grassland(data):
+    """(f) The grassland-prior series: the data against the curves predicted from the imposed T and Fm (indirect
+    estimates, and site data where it differs), and below each, the residual, data minus prediction, at each date.
+    Prints, per series and curve, the RMSE and the sign most residuals share."""
+    regime, series_table = saved('regime'), saved('series')
+    names = [name for name in data if data[name]['group'] == 'grassland']
+    every_t = np.concatenate([data[name]['t'] for name in names])
+    span = np.geomspace(every_t.min() / 1.6, every_t.max() * 1.6, 200)
+    fig = plt.figure(figsize=(7, 8), layout='constrained')
+    grid = fig.add_gridspec(4, 2, height_ratios=[3, 1.15] * 2)
+    tops, strips, largest = [], [], 0.
+    for k, name in enumerate(names):
+        series, rows = data[name], regime[regime.name == name]
+        t, ratio = series['t'], series['ratio']
+        top = fig.add_subplot(grid[2 * (k // 2), k % 2], sharex=tops[0] if tops else None,
+                              sharey=tops[0] if tops else None)
+        strip = fig.add_subplot(grid[2 * (k // 2) + 1, k % 2], sharex=top, sharey=strips[0] if strips else None)
+        tops.append(top)
+        strips.append(strip)
+        top.errorbar(t, ratio, yerr=np.nan_to_num(1.96 * series['se']), fmt='o', color=INK, markersize=4,
+                     elinewidth=1, capsize=0, zorder=5, label='measured (± 1.96 SE)')
+        notes = []
+        for row in rows.itertuples():
+            model = free_model(row.model, row)
+            style = dict(color=COLORS[row.source], linestyle=DASHES[row.model])
+            top.plot(span, survival(model, span), linewidth=1.6, **style,
+                     label=f'predicted: {MODEL_LABELS[row.model]}, {SOURCE_LABELS[row.source]}')
+            residual = ratio - survival(model, t)
+            rmse = np.sqrt(np.mean(residual**2))
+            saved_rmse = series_table[(series_table.name == name) & (series_table.model == row.model)
+                                      & (series_table.source == row.source)].rmse.iloc[0]
+            if not np.isclose(rmse, saved_rmse, rtol=1e-6):
+                raise ValueError(f'{name} {row.model} {row.source}: RMSE {rmse} from the saved parameters, '
+                                 f'{saved_rmse} saved')
+            filled = row.source == 'products'
+            strip.plot(t, residual, marker=MARKERS[row.model], markersize=5, linewidth=.9, **style,
+                       markerfacecolor=COLORS[row.source] if filled else 'white', markeredgewidth=1.2)
+            largest = max(largest, np.abs(residual).max())
+            sign, count = residual_sign(residual)
+            curve = MODEL_LABELS[row.model] + ('' if filled else ', site data')
+            notes.append(f'{curve}: RMSE {rmse:.3f}, {count}/{len(t)} {sign}')
+            print(f'{name}\t{row.model}\t{row.source}\trmse {rmse:.4f}\tdata {sign} the prediction at '
+                  f'{count} of {len(t)} dates\tmean residual {residual.mean():+.4f}')
+        top.text(.98, .97, '\n'.join(notes), transform=top.transAxes, ha='right', va='top', fontsize=8.3,
+                 color=INK, linespacing=1.35, bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5))
+        strip.axhline(0, color=INK, linewidth=.9, zorder=1)
+        top.set_title(name, fontsize=KEY_SIZE, color=INK)
+        top.tick_params(labelbottom=False)
+        for ax in (top, strip):
+            tidy(ax)
+            ax.tick_params(labelsize=9)
+        if k % 2 == 0:
+            top.set_ylabel('C(t)/C(0)', fontsize=KEY_SIZE)
+            strip.set_ylabel('data −\nprediction', fontsize=9)
+        else:
+            top.tick_params(labelleft=False)
+            strip.tick_params(labelleft=False)
+        if k // 2 == 1:
+            strip.set_xlabel('years since fallow start', fontsize=KEY_SIZE)
+    tops[0].set(xscale='log', xlim=(span[0], span[-1]), ylim=(.25, 1.3))
+    tops[0].xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+    strips[0].set_ylim(-1.2 * largest, 1.2 * largest)
+    shown = {}
+    for ax in tops:
+        for handle, label in zip(*ax.get_legend_handles_labels()):
+            shown.setdefault(label, handle)
+    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=2, fontsize=KEY_SIZE - .5,
+               frameon=False)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_grassland')
+    plt.close(fig)
+
+
 def summary_figures(reference, data):
-    """The five summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
+    """The six summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
 
     reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
     data: every series (series_data()); the saved tables must cover them all (a run with --only leaves one series).
@@ -842,6 +954,7 @@ def summary_figures(reference, data):
     summary_level(pooled_table)
     summary_inputs(series_table, names)
     summary_regime(data, names)
+    summary_grassland(data)
 
 
 # ---------------------------------------------------------------- checks
@@ -901,7 +1014,7 @@ def main():
     parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
-    parser.add_argument('--summary-only', action='store_true', help='redraw the five summary figures from the '
+    parser.add_argument('--summary-only', action='store_true', help='redraw the six summary figures from the '
                         'saved tables and posterior draws (with --balesdent DIR for the reference lines)')
     args = parser.parse_args()
     if args.summary_only:

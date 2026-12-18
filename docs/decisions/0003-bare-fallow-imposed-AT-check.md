@@ -453,13 +453,14 @@ Imposed as (T_rain, products Fm), both models, labelled "rainfall T, products Fm
 
 ### Summary figures
 
-Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,level,inputs,regime}.{png,svg}`. Until 2026-12-18 the slopes and the level were one figure, `summary_level_slope`; Yinon asked for them apart.
+Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,level,inputs,regime,grassland}.{png,svg}`. Until 2026-12-18 the slopes and the level were one figure, `summary_level_slope`; Yinon asked for them apart.
 
-- **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines, drawn only with `--balesdent` (from that folder's predictions; without it the legend says none is drawn).
+- **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled; labelled "indirect estimates" since 2026-12-18, below) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines, drawn only with `--balesdent` (from that folder's predictions; without it the legend says none is drawn).
 - **`summary_slopes`: the slopes.** Per series, the observed slope ± 2 SE against the imposed one for each model and input, over the sampling window. A slope is in fraction of the starting stock per tenfold time: the change in C(t)/C(0) per unit of log10(years).
 - **`summary_level`: level against slope.** Per group and model, products, the RMSE imposed, after one shift, after the slope also matches, and of the reset free-fit shape.
 - **`summary_inputs`: do the measured inputs apply?** Item 36's layout: per series, the free fits' draws and 95% ellipse in (T, mean age), log axes 10⁻²–300 years and 30–10⁸ years, with the imposed (T, A) for products (filled circle), site data (hollow square) and the rainfall T (diamond).
 - **`summary_regime`: where the slopes are taken.** Below.
+- **`summary_grassland`: the four grassland-prior series, data against prediction.** Below, under "Three figures".
 
 ### Where the slopes are taken, and slopes inside the uniform regime (side check)
 
@@ -527,6 +528,34 @@ Yinon, 2026-12-18: "Can you also add a figure which shows over which slopes you 
 **Figure `summary_regime`.** Per series: the data (± 1.96 SE), the imposed curves (products blue, site data red where it differs; lognormal solid, power law dashed), the sampling window shaded, the OLS line of the data over the window (black) and of each imposed curve (pale, thick); below, the imposed curves' local slope (fraction of the starting stock per tenfold time), bold over its 10% regime.
 
 **Runs.** Job `j_dn2wl0`: the wave 2 command with `--balesdent`, then ruff (clean) and the five experiment test files plus `tests/test_bare_fallow_imposed_check_reference.py` and the new `tests/test_bare_fallow_imposed_check_regime.py` (12 tests: the span around a known inflection at 10% and 20%, a run that stops at a gap, fewer than three dates inside, the slopes over the dates inside only, the window position, and the local slope against the derivative): 122 passed. All six earlier CSVs byte-identical, the nine series figures and the RMSE and inputs figures pixel-identical; new: `regime.csv`, `summary_{slopes,level,regime}`. Job `j_bya8db`: `--summary-only --balesdent`, after the regime figure's bold segments took each model's line style; the RMSE and inputs figures pixel-identical again. All three new figures were opened and checked. Job `j_usdtsd`: `--summary-only --balesdent` after the slope's unit went onto the slopes figure's axis and the regime figure's local-slope strips; all seven CSVs byte-identical, and every figure but `summary_{slopes,regime}` pixel-identical.
+
+### Three figures, and "indirect estimates" (Yinon, 2026-12-18)
+
+Yinon: "I want 3 figures. One is the first figure with the RMSE. I want you to make the legend a bit more legible. the what you call products are indirect measure estimates, let's say, and side data is still side data. The second figure is the slopes figure that you had, and the third figure that I want is the a comparison of the time series data for the data and the predictions for the four grassland sites. I wanted to show that the AO is of the same magnitude, but it seems like it's very systematic in one way." ("Side data" is site data; "AO" is most likely "error", by dictation.)
+
+- **The name.** Every figure label and legend now calls the products input "indirect estimates" (`SOURCE_LABELS`: turnover from satellite plant growth, radiocarbon from a global map); site data keeps its name. The tables keep the value `products`, so every CSV is byte-identical, and this note keeps it as the tables' name.
+- **`summary_rmse` and `summary_slopes`.** The legend is 10.5 pt, outside the axes, and reads by pairs: marker shape for the model, filled for indirect estimates, open for site data, then Balesdent's two lines (RMSE) or the observed slope (slopes). The RMSE figure's series names are angled so they don't collide.
+- **`summary_grassland` (new).** The four grassland-prior series, 2 × 2 with shared axes: the data ± 1.96 SE against years since the fallow start (log axis) and the curves predicted from the imposed T and Fm, indirect estimates and, at Rothamsted (the only grassland series where it differs), site data. No free fits and no rainfall curves. Under each panel the residual, data minus prediction, at each date, with a zero line (Lead's choice); in the corner each curve's RMSE and how many dates share the majority sign. The curves are rebuilt from `regime.csv`'s saved parameters, and each RMSE must match `series.csv` or the figure is refused.
+
+The residuals, per series and curve (the script prints them):
+
+| Series | Curve | RMSE | Data against the prediction | Mean residual |
+|---|---|---|---|---|
+| Rothamsted | lognormal, indirect estimates | 0.163 | below at 8 of 8 dates | −0.158 |
+| Rothamsted | lognormal, site data | 0.210 | below at 8 of 8 | −0.204 |
+| Rothamsted | power law, indirect estimates | 0.124 | below at 8 of 8 | −0.117 |
+| Rothamsted | power law, site data | 0.169 | below at 8 of 8 | −0.164 |
+| Versailles | lognormal | 0.150 | below at 8 of 8 | −0.141 |
+| Versailles | power law | 0.112 | below at 7 of 8 (the first date, 11 years, is 0.015 above) | −0.094 |
+| Grignon | lognormal | 0.066 | above at 10 of 10 | +0.064 |
+| Grignon | power law | 0.124 | above at 10 of 10 | +0.122 |
+| Fagnières | lognormal | 0.085 | above at 10 of 10 | +0.077 |
+| Fagnières | power law | 0.140 | above at 10 of 10 | +0.135 |
+
+- **The miss has Balesdent's size but is not scatter.** The grassland RMSE is 0.07–0.21 against Balesdent's 0.106 and 0.117, and 87 of the 88 residuals (dates times curves) share their curve's sign.
+- **Its direction depends on the site.** The predictions sit above the data at Rothamsted and Versailles, where the stock fell faster than predicted, and below it at Grignon and Fagnières, where it fell slower. So it is one-sided within each site, not one-sided across sites, and the slope is too shallow at all four (above).
+
+**Runs.** Job `j_skx1rv`: ruff (clean), the wave 2 command with `--balesdent` and `--wave1` (all 53 wave 1 rows back), and the same seven test files: 122 passed. All seven CSVs byte-identical to the copy taken before the run (`wave2_round6/` on oort); every figure changed, by its new label. Job `j_g65lr8`: `--summary-only --balesdent` after the legends were set to read by pairs and the series names angled; the reference and regime tests, 16 passed. The three figures were opened and checked full size and at phone width.
 
 ## Waves
 
