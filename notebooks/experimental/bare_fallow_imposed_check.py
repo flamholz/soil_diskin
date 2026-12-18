@@ -694,7 +694,8 @@ def summary_slopes(series_table, names):
                 color=INK)
     ax.set_yticks(list(level.values()), names, fontsize=8)
     ax.set_ylim(min(level.values()) - .6, .6)
-    ax.set_xlabel('slope of C(t)/C(0) per tenfold time; a prediction right of the observed one is too shallow')
+    ax.set_xlabel('slope of C(t)/C(0) per tenfold time (fraction of the starting stock per log10 years)\n'
+                  'a prediction right of the observed one is too shallow')
     tidy(ax)
     ax.legend(fontsize=7.2, frameon=False, loc='lower center', bbox_to_anchor=(.5, 1.), ncols=3)
     save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slopes')
@@ -813,7 +814,7 @@ def summary_regime(data, names):
             tidy(ax)
         if k % 3 == 0:
             top.set_ylabel('C(t)/C(0)', fontsize=8)
-            strip.set_ylabel('local slope\nper tenfold', fontsize=7)
+            strip.set_ylabel('local slope (fraction\nof starting stock\nper tenfold time)', fontsize=7)
         if k // 3 == 2:
             strip.set_xlabel('years since fallow start', fontsize=8)
     shown = {}
