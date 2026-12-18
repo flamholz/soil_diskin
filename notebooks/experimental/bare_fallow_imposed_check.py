@@ -12,14 +12,16 @@ data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-sit
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent,
 regime}.csv (balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads
-it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then six
+it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then seven
 summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,
-level,inputs,regime,grassland}.{png,svg} (--summary-only redraws only these): the RMSE per series against
+level,inputs,regime,grassland,slope_range}.{png,svg} (--summary-only redraws only these): the RMSE per series against
 Balesdent's (read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed
 log-time slope; the pooled RMSE before and after the shift and the slope; the measured (T, A) against each free fit's
 95% ellipse of posterior draws; and where the slopes are taken (the sampling window, the OLS lines over it,
 and the imposed curves' local slope with their uniform regime); and the four grassland-prior series, data
-against the predicted curves, with the residual, data minus prediction, at each date. Figures call the source
+against the predicted curves, with the residual, data minus prediction, at each date; and per series, the range
+of the observed slope (± 2 SE) drawn on the data as a fan of lines through its centre, with the predicted slopes
+shifted onto that centre. Figures call the source
 'products' 'indirect estimates of NPP and radiocarbon' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
@@ -866,6 +868,87 @@ def summary_regime(data, names):
     plt.close(fig)
 
 
+def through_centre(t, ratio, slope_value, years):
+    """The line of slope `slope_value` against log10(years) through the data's centre (mean log10 t, mean ratio),
+    at `years`. The OLS line passes through that centre, and with centred x its slope and intercept are
+    uncorrelated, so the lines of the slope's range all pivot there."""
+    return np.mean(ratio) + slope_value * (np.log10(years) - np.mean(np.log10(t)))
+
+
+def slope_fan(t, ratio, years, width=2.):
+    """The edges of the observed slope's range, the lines through the data's centre with the OLS slope
+    ± `width` SE, at `years`; returns the lower and upper envelope of the fan they span."""
+    observed, se = slope(t, ratio)
+    edges = np.array([through_centre(t, ratio, observed + k * width * se, years) for k in (-1, 1)])
+    return edges.min(axis=0), edges.max(axis=0)
+
+
+def summary_slope_range(data, names):
+    """(g) The range of each series' observed slope, drawn on its data: the OLS line, the fan of lines through the
+    data's centre with slopes within ± 2 SE (the bar of the slopes figure), and the predicted slopes shifted onto
+    that centre so only their angle is compared."""
+    series_table = saved('series')
+    fig, axes = plt.subplots(3, 3, figsize=(9.6, 10.4), layout='constrained')
+    for ax, name in zip(axes.flat, names):
+        series = data[name]
+        t, ratio, se = series['t'], series['ratio'], np.nan_to_num(1.96 * series['se'])
+        rows = series_table[(series_table.name == name) & series_table.source.isin(SOURCES)]
+        observed, observed_se = slope(t, ratio)
+        saved_row = rows.iloc[0]
+        if len(t) != saved_row.n or not np.allclose([observed, observed_se],
+                                                     [saved_row.obs_slope, saved_row.obs_slope_se], rtol=0, atol=1e-9):
+            raise ValueError(f'{name}: observed slope {observed} ± {observed_se} over {len(t)} dates, saved '
+                             f'{saved_row.obs_slope} ± {saved_row.obs_slope_se} over {saved_row.n}')
+        window = np.geomspace(t.min(), t.max(), 100)
+        low, high = slope_fan(t, ratio, window)
+        ax.fill_between(window, low, high, color=MUTED, alpha=.3, linewidth=0, zorder=1,
+                        label='slope range: observed ± 2 SE, through the data’s centre')
+        ax.errorbar(t, ratio, yerr=se, fmt='o', color=INK, markersize=3.5, elinewidth=.9, capsize=0, zorder=5,
+                    label='measured (± 1.96 SE)')
+        ax.plot(window, through_centre(t, ratio, observed, window), color=INK, linewidth=2, zorder=4,
+                label='observed OLS line')
+        notes = [f'observed {observed:.2f} ± {2 * observed_se:.2f} (2 SE)'.replace('-', '−'),
+                 f'n = {len(t)}, {t.min():g}–{t.max():g} y']
+        for model_name in MODELS:
+            part = rows[rows.model == model_name]
+            shown = pd.concat([part[part.source == 'products'], own_site_data(part)])
+            for row in shown.itertuples():
+                ax.plot(window, through_centre(t, ratio, row.imposed_slope, window), color=COLORS[row.source],
+                        linestyle=DASHES[model_name], linewidth=1.6, zorder=3)
+            values = ', site '.join(f'{v:.2f}' for v in shown.imposed_slope)
+            notes.append(f'{MODEL_LABELS[model_name]} {values}'.replace('-', '−'))
+        ax.text(.98, .97, '\n'.join(notes), transform=ax.transAxes, ha='right', va='top', fontsize=8.3, color=INK,
+                linespacing=1.3, bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5), zorder=6)
+        ax.set_xscale('log')
+        ax.set_xlim(t.min() / 1.3, t.max() * 1.3)
+        bottom, top = min((ratio - se).min(), low.min()), max((ratio + se).max(), high.max())
+        pad = .12 * (top - bottom)
+        ax.set_ylim(bottom - pad, top + 3.2 * pad)  # room above for the corner label
+        ax.xaxis.set_major_locator(ticker.LogLocator(subs=(1, 2, 5)))  # a narrow window still shows two ticks
+        ax.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+        ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+        ax.set_title(f"{name}, {series['group']}-prior", fontsize=KEY_SIZE - .5, color=INK)
+        tidy(ax)
+        ax.tick_params(labelsize=9)
+    for ax in axes[:, 0]:
+        ax.set_ylabel('C(t)/C(0)', fontsize=KEY_SIZE)
+    for ax in axes[-1]:
+        ax.set_xlabel('years since fallow start', fontsize=KEY_SIZE)
+    shown = {}
+    for handle, label in zip(*axes.flat[0].get_legend_handles_labels()):
+        shown.setdefault(label, handle)
+    predicted = [Line2D([], [], color=MUTED, linestyle=DASHES[m], linewidth=1.6,
+                        label=f'predicted slope ({MODEL_LABELS[m]}), shifted onto the data’s centre')
+                 for m in MODELS]
+    sources = [Line2D([], [], color=COLORS[s], linewidth=3, label=f'colour: {SHORT_SOURCE_LABELS[s]}')
+               for s in SOURCES]
+    order = ['measured (± 1.96 SE)', 'observed OLS line', 'slope range: observed ± 2 SE, through the data’s centre']
+    handles = [shown[label] for label in order] + predicted + sources
+    fig.legend(handles=handles, loc='outside lower center', ncols=1, fontsize=KEY_SIZE, frameon=False)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slope_range')
+    plt.close(fig)
+
+
 def residual_sign(residual):
     """The sign of most residuals (data minus prediction) and how many dates share it."""
     below = int((residual < 0).sum())
@@ -945,7 +1028,7 @@ def summary_grassland(data):
 
 
 def summary_figures(reference, data):
-    """The six summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
+    """The seven summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
 
     reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
     data: every series (series_data()); the saved tables must cover them all (a run with --only leaves one series).
@@ -961,6 +1044,7 @@ def summary_figures(reference, data):
     summary_inputs(series_table, names)
     summary_regime(data, names)
     summary_grassland(data)
+    summary_slope_range(data, names)
 
 
 # ---------------------------------------------------------------- checks
@@ -1020,7 +1104,7 @@ def main():
     parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
-    parser.add_argument('--summary-only', action='store_true', help='redraw the six summary figures from the '
+    parser.add_argument('--summary-only', action='store_true', help='redraw the seven summary figures from the '
                         'saved tables and posterior draws (with --balesdent DIR for the reference lines)')
     args = parser.parse_args()
     if args.summary_only:

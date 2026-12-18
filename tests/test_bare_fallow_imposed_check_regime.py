@@ -71,3 +71,25 @@ def test_local_slope_is_the_derivative_of_the_imposed_curve():
     years = np.geomspace(.1, 1e4, 4001)
     numerical = np.gradient(check.survival(model, years), np.log10(years))
     assert check.local_slope(model, years)[1:-1] == pytest.approx(numerical[1:-1], rel=1e-3, abs=1e-6)
+
+
+def test_slope_fan_pivots_on_the_data_centre():
+    """The fan's edges are the lines through (mean log10 t, mean C/C0) with the OLS slope ± 2 SE; a predicted slope
+    drawn through that centre keeps its slope; the OLS line itself is the centre line of the fan."""
+    t = np.array([2., 5., 9., 20., 33., 70.])
+    ratio = np.array([.97, .80, .78, .55, .60, .41])  # scattered, so the SE is not zero
+    years = np.geomspace(1., 100., 7)  # wider than the dates, so the fan opens on both sides of the centre
+    observed, se = check.slope(t, ratio)
+    x = np.log10(years) - np.log10(t).mean()
+    low, high = check.slope_fan(t, ratio, years)
+    edges = ratio.mean() + np.outer([observed - 2 * se, observed + 2 * se], x)
+    assert low == pytest.approx(edges.min(axis=0), abs=1e-12)
+    assert high == pytest.approx(edges.max(axis=0), abs=1e-12)
+    assert np.polyfit(np.log10(years), edges[1], 1)[0] == pytest.approx(observed + 2 * se, abs=1e-12)
+    centre = 10**np.log10(t).mean()
+    for value in (observed - 2 * se, observed + 2 * se, -.27, .1):
+        line = check.through_centre(t, ratio, value, years)
+        assert np.polyfit(np.log10(years), line, 1)[0] == pytest.approx(value, abs=1e-12)
+        assert check.through_centre(t, ratio, value, np.array([centre]))[0] == pytest.approx(ratio.mean(), abs=1e-12)
+    fit = np.polyfit(np.log10(t), ratio, 1)
+    assert check.through_centre(t, ratio, observed, years) == pytest.approx(np.polyval(fit, np.log10(years)), abs=1e-12)
