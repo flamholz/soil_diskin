@@ -3,7 +3,7 @@
 notebooks/experimental/bare_fallow_imposed_check.py writes balesdent.csv only when --balesdent names a
 pipeline results folder. The summary figure must then draw the reference lines from that folder, and draw none
 without it: a clean folder has no balesdent.csv, and an old one on disk is stale. The saved tables are made up
-here, and the two other summary figures are left out, so no pipeline output is needed.
+here, and the other summary figures are left out, so no pipeline output is needed.
 """
 import sys
 
@@ -52,8 +52,8 @@ def summary(tmp_path, monkeypatch):
     pd.DataFrame(dict(group=['all'])).to_csv(results / 'bare_fallow_imposed_check_pooled.csv', index=False)
     monkeypatch.setattr(check, 'RESULTS', results)
     monkeypatch.setattr(check, 'series_data', lambda: dict.fromkeys(NAMES))
-    monkeypatch.setattr(check, 'summary_level_slope', lambda *args: None)
-    monkeypatch.setattr(check, 'summary_inputs', lambda *args: None)
+    for other in ('summary_slopes', 'summary_level', 'summary_inputs', 'summary_regime'):
+        monkeypatch.setattr(check, other, lambda *args: None)
     figures, read = {}, []
     monkeypatch.setattr(check, 'save', lambda fig, stem: figures.__setitem__(stem.name, fig))
     original = check.read_output

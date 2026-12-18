@@ -10,14 +10,15 @@ the free fits of bare_fallow_rate_fits.py (TABLE, BANDS); the posterior draws of
 bare_fallow_grassland_ensembles.py for both priors; the radiocarbon measured before 1958 in
 data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
-Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent}.csv
-(balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads it) and
-one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then three
-summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,
-level_slope,inputs}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's
+Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent,
+regime}.csv (balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads
+it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then five
+summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,
+level,inputs,regime}.{png,svg} (--summary-only redraws only these): the RMSE per series against Balesdent's
 (read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed log-time
-slope, with the pooled RMSE before and after the shift and the slope; and the measured (T, A) against each
-free fit's 95% ellipse of posterior draws.
+slope; the pooled RMSE before and after the shift and the slope; the measured (T, A) against each free fit's
+95% ellipse of posterior draws; and where the slopes are taken (the sampling window, the OLS lines over it,
+and the imposed curves' local slope with their uniform regime).
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
 Fm, as rows of series.csv, posterior.csv and radiocarbon.csv and a curve on their figures, outside the pooled
@@ -75,6 +76,13 @@ of the observed slope, and beyond both the 2 SE and the imposed range, each by e
 direction 'observed steeper than imposed'. balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
 for at most the longest fallow) beside the fallow RMSE (all times, and times no shorter than the shortest
 Balesdent labelling of the 5% quantile).
+
+regime.csv, a side check that changes no headline number: the slopes of series.csv are OLS slopes over every
+sampling time after year zero (the window). Per series, model and source (site data where it differs from
+products), the imposed curve's local slope d(C/C0)/d log10(t) = -ln(10) t pA(t), its steepest value, and its
+uniform regime: the run of years around the steepest value where the local slope stays within 10% of it
+(REGIME_FRACTION, Lead's choice; 20% beside it), on a grid 0.005 decades apart; where the window lies against
+it; and where at least three dates fall inside it, the observed and imposed OLS slopes over those dates only.
 """
 
 import argparse
@@ -199,6 +207,98 @@ def weighted_slope(years, values, errors):
     covariance = np.linalg.inv(design.T @ (design * weights[:, None]))
     coefficients = covariance @ design.T @ (weights * values)
     return coefficients[1], np.sqrt(covariance[1, 1])
+
+
+# ---------------------------------------------------------------- the imposed curve's uniform-slope regime
+
+REGIME_FRACTION = .1  # Lead's choice: the span where the local slope stays within 10% of its steepest value
+REGIME_FRACTION_WIDE = .2  # reported beside it, to show how much the span moves
+REGIME_GRID = np.geomspace(1e-2, 1e7, 1801)  # 0.005 decades apart
+MIN_REGIME_DATES = 3
+
+
+def local_slope(model, years):
+    """The imposed curve's local slope, d(C/C0)/d log10(t) = -ln(10) t pA(t), from the model's age density."""
+    years = np.asarray(years, dtype=float)
+    return -np.log(10) * years * np.asarray(model.pA(years), dtype=float)
+
+
+def uniform_regime(years, local, fraction=REGIME_FRACTION):
+    """First and last of `years` in the run around the steepest local slope that stays within `fraction` of it.
+
+    local: the local slope at each of `years` (negative for a decline), on a grid fine enough to resolve the run.
+    """
+    steepest = int(np.argmin(local))
+    inside = local <= (1 - fraction) * local[steepest]
+    low = high = steepest
+    while low > 0 and inside[low - 1]:
+        low -= 1
+    while high < len(local) - 1 and inside[high + 1]:
+        high += 1
+    return years[low], years[high]
+
+
+def regime_slopes(t, observed, imposed, span, minimum=MIN_REGIME_DATES):
+    """OLS slopes against log10(t) of the observed and imposed values over the dates inside `span`.
+
+    Returns the dates kept (a mask), the observed slope and its SE, and the imposed slope; the slopes are nan when
+    fewer than `minimum` dates fall inside.
+    """
+    keep = (t >= span[0]) & (t <= span[1])
+    if keep.sum() < minimum:
+        return keep, np.nan, np.nan, np.nan
+    observed_slope, observed_se = slope(t[keep], observed[keep])
+    return keep, observed_slope, observed_se, slope(t[keep], imposed[keep])[0]
+
+
+def window_position(window, span):
+    """Where the sampling window (first, last date) lies against the uniform regime (first, last year)."""
+    (first, last), (low, high) = window, span
+    if last < low:
+        return 'before'
+    if first > high:
+        return 'after'
+    if first >= low and last <= high:
+        return 'inside'
+    if first < low and last > high:
+        return 'across both bends'
+    return 'across the early bend' if first < low else 'across the late bend'
+
+
+def model_parameters(model):
+    """The imposed model's parameters, under the free-fit table's names, so free_model() rebuilds it."""
+    if isinstance(model, PowerLawDisKin):
+        return dict(mu=np.nan, sigma=np.nan, t_min_years=float(model.t_min), t_max_years=float(model.t_max))
+    return dict(mu=float(model.mu), sigma=float(model.sigma), t_min_years=np.nan, t_max_years=np.nan)
+
+
+def regime_table(table, data):
+    """Side check: per series, model and source (site data where it differs), the imposed curve's uniform regime
+    at 10% and 20%, where the sampling window lies against it, and both slopes over the dates inside it."""
+    rows = []
+    for row in table[table.calibration_status.eq('calibrated')].itertuples():
+        if row.source == 'site data' and row.used == 'products':
+            continue
+        series = data[row.name]
+        t, ratio = series['t'], series['ratio']
+        local = local_slope(row.imposed, REGIME_GRID)
+        out = dict(name=row.name, group=row.group, model=row.model, source=row.source, n=len(t),
+                   window_first=t.min(), window_last=t.max(), steepest_years=REGIME_GRID[np.argmin(local)],
+                   steepest_local_slope=local.min(),
+                   local_slope_window_first=local_slope(row.imposed, t.min()),
+                   local_slope_window_last=local_slope(row.imposed, t.max()),
+                   obs_slope=row.obs_slope, obs_slope_se=row.obs_slope_se, imposed_slope=row.imposed_slope)
+        for fraction, tag in [(REGIME_FRACTION, '10'), (REGIME_FRACTION_WIDE, '20')]:
+            span = uniform_regime(REGIME_GRID, local, fraction)
+            keep, observed, observed_se, imposed = regime_slopes(t, ratio, survival(row.imposed, t), span)
+            out |= {f'regime_first_{tag}': span[0], f'regime_last_{tag}': span[1],
+                    f'regime_at_grid_edge_{tag}': bool(span[0] <= REGIME_GRID[0] or span[1] >= REGIME_GRID[-1]),
+                    f'window_position_{tag}': window_position((t.min(), t.max()), span),
+                    f'n_in_regime_{tag}': int(keep.sum()), f'dates_in_regime_{tag}': ' '.join(f'{v:g}' for v in t[keep]),
+                    f'obs_slope_regime_{tag}': observed, f'obs_slope_regime_se_{tag}': observed_se,
+                    f'imposed_slope_regime_{tag}': imposed, f'slope_gap_regime_{tag}': observed - imposed}
+        rows.append(out | model_parameters(row.imposed))
+    return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------- inputs
@@ -570,11 +670,9 @@ def summary_rmse(series_table, reference, names):
     plt.close(fig)
 
 
-def summary_level_slope(series_table, pooled_table, names):
-    """(b) Predicted against observed log-time slope per series; pooled RMSE before and after the shift."""
-    fig = plt.figure(figsize=(8.6, 9.4), layout='constrained')
-    grid = fig.add_gridspec(2, 1, height_ratios=[1.25, 1])
-    ax = fig.add_subplot(grid[0])
+def summary_slopes(series_table, names):
+    """(b) Predicted against observed log-time slope per series, over the sampling window."""
+    fig, ax = plt.subplots(figsize=(8.6, 5.3), layout='constrained')
     rows = series_table[series_table.source.isin(SOURCES)]
     level = {name: -(i + (i >= 4) * .6) for i, name in enumerate(names)}
     observed = rows.drop_duplicates('name').set_index('name')
@@ -599,7 +697,13 @@ def summary_level_slope(series_table, pooled_table, names):
     ax.set_xlabel('slope of C(t)/C(0) per tenfold time; a prediction right of the observed one is too shallow')
     tidy(ax)
     ax.legend(fontsize=7.2, frameon=False, loc='lower center', bbox_to_anchor=(.5, 1.), ncols=3)
-    ax = fig.add_subplot(grid[1])
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slopes')
+    plt.close(fig)
+
+
+def summary_level(pooled_table):
+    """(c) Pooled RMSE imposed, after one level shift, after the slope also matches, and of the reset free fit."""
+    fig, ax = plt.subplots(figsize=(8.6, 4.4), layout='constrained')
     rows = pooled_table[pooled_table.source == 'products']
     stages = [('rmse_series', 'imposed', '#c0392b'), ('rmse_after_shift', 'after one level shift', '#e59866'),
               ('rmse_after_shift_and_slope', 'after the slope also matches', '#f5cba7'),
@@ -612,8 +716,8 @@ def summary_level_slope(series_table, pooled_table, names):
     ax.set_xticks(np.arange(len(clusters)), [f'{g}\n{MODEL_LABELS[m]}' for g, m in clusters], fontsize=8)
     ax.set(ylabel='RMSE, series equally (products)')
     tidy(ax)
-    ax.legend(fontsize=7.5, frameon=False, ncols=4, loc='upper center', bbox_to_anchor=(.5, 1.12))
-    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_level_slope')
+    ax.legend(fontsize=7.5, frameon=False, ncols=4, loc='lower center', bbox_to_anchor=(.5, 1.))
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_level')
     plt.close(fig)
 
 
@@ -662,20 +766,81 @@ def summary_inputs(series_table, names):
     plt.close(fig)
 
 
-def summary_figures(reference, expected):
-    """The three summary figures, from the saved tables (and, for the third, the posterior draws).
+def summary_regime(data, names):
+    """(e) Where the slopes are taken: per series the data, the imposed curves, the sampling window (shaded), the
+    OLS lines over it, and below, the imposed curves' local slope with their uniform regime (10%) in bold."""
+    regime = saved('regime')
+    fig = plt.figure(figsize=(10.5, 12.2), layout='constrained')
+    grid = fig.add_gridspec(6, 3, height_ratios=[3, 1.25] * 3)
+    for k, name in enumerate(names):
+        series, rows = data[name], regime[regime.name == name]
+        t, ratio = series['t'], series['ratio']
+        top = fig.add_subplot(grid[2 * (k // 3), k % 3])
+        strip = fig.add_subplot(grid[2 * (k // 3) + 1, k % 3], sharex=top)
+        right = min(max(rows.regime_last_20.max() * 3, t.max() * 3), 1e6)
+        span = np.geomspace(min(.5, t.min() / 2), right, 300)
+        for ax in (top, strip):
+            ax.axvspan(t.min(), t.max(), color=GRID, alpha=.7, linewidth=0, zorder=0,
+                       label='sampling window (where the slopes are taken)')
+        top.errorbar(t, ratio, yerr=np.nan_to_num(1.96 * series['se']), fmt='o', color=INK, markersize=3,
+                     elinewidth=.8, capsize=0, zorder=5, label='measured (± 1.96 SE)')
+        window = np.geomspace(t.min(), t.max(), 50)
+        fit = linregress(np.log10(t), ratio)
+        top.plot(window, fit.intercept + fit.slope * np.log10(window), color=INK, linewidth=2.2, zorder=6,
+                 label='OLS line of the data over the window')
+        for row in rows.itertuples():
+            model = free_model(row.model, row)
+            style = dict(color=COLORS[row.source], linestyle=DASHES[row.model])
+            curve = survival(model, t)
+            imposed = linregress(np.log10(t), curve)
+            top.plot(span, survival(model, span), linewidth=1.3, **style,
+                     label=f'imposed: {MODEL_LABELS[row.model]}, {row.source}')
+            top.plot(window, imposed.intercept + imposed.slope * np.log10(window), linewidth=4, alpha=.35,
+                     solid_capstyle='butt', **style, label=f'its OLS line over the window ({row.source})')
+            local = local_slope(model, span)
+            strip.plot(span, local, linewidth=1, **style)
+            inside = (span >= row.regime_first_10) & (span <= row.regime_last_10)
+            strip.plot(np.where(inside, span, np.nan), np.where(inside, local, np.nan), linewidth=3.2,
+                       solid_capstyle='butt', dash_capstyle='butt', **style,
+                       label=f'uniform regime ({MODEL_LABELS[row.model]}): local slope within '
+                             f'{REGIME_FRACTION:.0%} of its steepest')
+        top.set(xscale='log', ylim=(0, 1.2), xlim=(span[0], span[-1]))
+        top.set_title(name, fontsize=9, color=INK)
+        top.tick_params(labelbottom=False)
+        strip.set(ylim=(None, 0))
+        strip.xaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+        for ax in (top, strip):
+            tidy(ax)
+        if k % 3 == 0:
+            top.set_ylabel('C(t)/C(0)', fontsize=8)
+            strip.set_ylabel('local slope\nper tenfold', fontsize=7)
+        if k // 3 == 2:
+            strip.set_xlabel('years since fallow start', fontsize=8)
+    shown = {}
+    for ax in fig.axes:
+        for handle, label in zip(*ax.get_legend_handles_labels()):
+            shown.setdefault(label, handle)
+    fig.legend(shown.values(), shown.keys(), loc='outside lower center', ncols=3, fontsize=7.3, frameon=False)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_regime')
+    plt.close(fig)
+
+
+def summary_figures(reference, data):
+    """The five summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
 
     reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
-    expected: every series name; the saved tables must cover them all (a run with --only leaves one series).
+    data: every series (series_data()); the saved tables must cover them all (a run with --only leaves one series).
     """
     series_table, pooled_table = saved('series'), saved('pooled')
     names = list(series_table.name.drop_duplicates())
-    if sorted(names) != sorted(expected):
-        raise ValueError(f'the saved tables cover {names}, not every series {list(expected)}: '
+    if sorted(names) != sorted(data):
+        raise ValueError(f'the saved tables cover {names}, not every series {list(data)}: '
                          'run the full check (without --only) first')
     summary_rmse(series_table[series_table.source.isin(SOURCES)], reference, names)
-    summary_level_slope(series_table, pooled_table, names)
+    summary_slopes(series_table, names)
+    summary_level(pooled_table)
     summary_inputs(series_table, names)
+    summary_regime(data, names)
 
 
 # ---------------------------------------------------------------- checks
@@ -735,11 +900,11 @@ def main():
     parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
-    parser.add_argument('--summary-only', action='store_true', help='redraw the three summary figures from the '
+    parser.add_argument('--summary-only', action='store_true', help='redraw the five summary figures from the '
                         'saved tables and posterior draws (with --balesdent DIR for the reference lines)')
     args = parser.parse_args()
     if args.summary_only:
-        summary_figures(balesdent_reference(args.balesdent), list(series_data()))
+        summary_figures(balesdent_reference(args.balesdent), series_data())
         return
 
     data = series_data()
@@ -798,7 +963,8 @@ def main():
                 [g.assign(mean_age_years=mean_age(g, m)) for m, g in d.groupby('model', sort=False)]))
             for prior in PRIORS])),
         radiocarbon=radiocarbon_ages(table[table.headline], fits),
-        balesdent=balesdent(main_rows, data, args.balesdent))
+        balesdent=balesdent(main_rows, data, args.balesdent),
+        regime=regime_table(main_rows, data))
     for key, frame in tables.items():
         if frame is not None:
             frame.to_csv(RESULTS / f'bare_fallow_imposed_check_{key}.csv', index=False)
@@ -807,7 +973,7 @@ def main():
     for series in data.values():
         figure(series, table, bands_table)
     if not args.only:
-        summary_figures(balesdent_reference(args.balesdent), list(data))
+        summary_figures(balesdent_reference(args.balesdent), data)
 
 
 if __name__ == '__main__':

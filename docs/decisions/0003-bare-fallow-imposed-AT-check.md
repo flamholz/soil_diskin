@@ -453,11 +453,80 @@ Imposed as (T_rain, products Fm), both models, labelled "rainfall T, products Fm
 
 ### Summary figures
 
-Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,level_slope,inputs}.{png,svg}`.
+Made from the saved CSVs at the end of a full run, or alone with `--summary-only`; `figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,level,inputs,regime}.{png,svg}`. Until 2026-12-18 the slopes and the level were one figure, `summary_level_slope`; Yinon asked for them apart.
 
 - **`summary_rmse`: the size of the miss.** RMSE per series, grouped by prior use, both models, products (filled) and site data (hollow), with Balesdent's 0.106 (lognormal) and 0.117 (power law) as lines, drawn only with `--balesdent` (from that folder's predictions; without it the legend says none is drawn).
-- **`summary_level_slope`: level against slope.** Top: per series, the observed slope ± 2 SE against the imposed one for each model and input. Bottom: per group and model, products, the RMSE imposed, after one shift, after the slope also matches, and of the reset free-fit shape.
+- **`summary_slopes`: the slopes.** Per series, the observed slope ± 2 SE against the imposed one for each model and input, over the sampling window.
+- **`summary_level`: level against slope.** Per group and model, products, the RMSE imposed, after one shift, after the slope also matches, and of the reset free-fit shape.
 - **`summary_inputs`: do the measured inputs apply?** Item 36's layout: per series, the free fits' draws and 95% ellipse in (T, mean age), log axes 10⁻²–300 years and 30–10⁸ years, with the imposed (T, A) for products (filled circle), site data (hollow square) and the rainfall T (diamond).
+- **`summary_regime`: where the slopes are taken.** Below.
+
+### Where the slopes are taken, and slopes inside the uniform regime (side check)
+
+Yinon, 2026-12-18: "Can you also add a figure which shows over which slopes you calculate the expected and observed ones? I think it's supposed to be in the regime where the slope is uniform, right? In the beginning it curves and at the end it will curve and in the middle it has a constant slope with lag with land time. Please show me how you do that."
+
+**What the slopes are.** Both `obs_slope` and `imposed_slope` are OLS slopes of C(t)/C(0) against log10(years) over every sampling time after year zero: the sampling window, not a chosen uniform regime. Where the imposed curve bends inside the window, its slope is an average over the bend. These stay the headline slopes, since the data exist only in the window.
+
+**The uniform regime.** The imposed curve's local slope is d(C/C0)/d log10(t) = −ln(10) t pA(t), from the model's own age density (`local_slope`; a test checks it against the numerical derivative of 1 − cdfA). Its uniform regime is the run of years around the steepest local slope where it stays within 10% of the steepest value (Lead's choice; `uniform_regime`, on a grid 0.005 decades apart, none of the runs reaching the grid's ends). The steepest point is at 85–670 years for every series and model. The lognormal's local slope is steeper at its steepest (−0.31 to −0.42 per decade) than the power law's (−0.23 to −0.35). With products, the lognormal's regime is about one decade wide (1.0–1.2) and the power law's 1.9–2.7 decades.
+
+**Where the windows lie** (products, 10%; table below). The lognormal's regime starts at 25–59 years, so every window lies before it (Askov B3 and B4, Bad Lauchstädt, Colmar) or crosses its early bend, with three to seven of the last dates inside (the other five series). The power law's regime starts at 7–17 years, so its window lies inside at Versailles and Ultuna and crosses its early bend elsewhere, with most dates inside. So the imposed window slopes average over the early bend for the lognormal, and mostly lie on the uniform part for the power law.
+
+**At 20% instead of 10%** the regime starts about half as early (×0.47–0.59) and ends about 1.7–2 times later: the lognormal's widens from about 1.0–1.2 decades to 1.4–1.7, the power law's from 1.9–2.7 to 2.4–3.3.
+
+| Series | Model | 10% | 20% |
+|---|---|---|---|
+| Rothamsted | lognormal | 35–347 | 21–575 |
+| Rothamsted | power law | 13.8–1,012 | 6.9–1,905 |
+| Versailles | lognormal | 35–389 | 20–661 |
+| Versailles | power law | 10.7–1,303 | 5.2–2,483 |
+| Grignon | lognormal | 25–282 | 14.5–484 |
+| Grignon | power law | 7.2–955 | 3.5–1,841 |
+| Fagnières | lognormal | 31–355 | 17.8–610 |
+| Fagnières | power law | 8.6–1,230 | 4.2–2,371 |
+| Ultuna | lognormal | 51–724 | 28–1,318 |
+| Ultuna | power law | 7.7–3,428 | 3.6–6,839 |
+| Askov B3 | lognormal | 33–376 | 18.8–653 |
+| Askov B3 | power law | 8.9–1,334 | 4.3–2,600 |
+| Askov B4 | lognormal | 32–372 | 18.0–646 |
+| Askov B4 | power law | 8.1–1,349 | 3.9–2,630 |
+| Bad Lauchstädt | lognormal | 59–661 | 34–1,135 |
+| Bad Lauchstädt | power law | 16.6–2,317 | 8.1–4,467 |
+| Colmar | lognormal | 30–335 | 17.4–575 |
+| Colmar | power law | 8.8–1,135 | 4.3–2,188 |
+
+**Side check** (`results/experimental/bare_fallow_imposed_check_regime.csv`; not in any headline or pooled number). Per series and model, where at least three sampling times fall inside the imposed curve's 10% regime, the observed and imposed OLS slopes over those times only. Products:
+
+| Series | Model | Uniform regime, 10% (years) | Window (years) | Window against regime | Dates inside the regime | Observed ± SE inside | Imposed inside | Window: observed / imposed |
+|---|---|---|---|---|---|---|---|---|
+| Rothamsted | lognormal | 35–347 | 4–64 | across the early bend | 41, 49, 55, 64 | +0.14 ± 0.18 | −0.35 | −0.34 / −0.27 |
+| Rothamsted | power law | 13.8–1,012 | 4–64 | across the early bend | 19, 28, 41, 49, 55, 64 | −0.33 ± 0.09 | −0.28 | −0.34 / −0.26 |
+| Versailles | lognormal | 35–389 | 11–80 | across the early bend | 44, 53, 63, 74, 80 | −0.57 ± 0.07 | −0.34 | −0.48 / −0.30 |
+| Versailles | power law | 10.7–1,303 | 11–80 | inside | 8: 11–80 | −0.48 ± 0.02 | −0.26 | −0.48 / −0.26 |
+| Grignon | lognormal | 25–282 | 3–48 | across the early bend | 27, 30, 48 | −0.44 ± 0.05 | −0.33 | −0.29 / −0.26 |
+| Grignon | power law | 7.2–955 | 3–48 | across the early bend | 8: 9–48 | −0.36 ± 0.03 | −0.26 | −0.29 / −0.25 |
+| Fagnières | lognormal | 31–355 | 5–45 | across the early bend | 33, 37, 39, 42, 45 | −0.64 ± 0.51 | −0.32 | −0.29 / −0.27 |
+| Fagnières | power law | 8.6–1,230 | 5–45 | across the early bend | 9: 10–45 | −0.27 ± 0.06 | −0.26 | −0.29 / −0.25 |
+| Ultuna | lognormal | 51–724 | 11–63 | across the early bend | 7: 51–63 | −0.37 ± 0.16 | −0.29 | −0.43 / −0.26 |
+| Ultuna | power law | 7.7–3,428 | 11–63 | inside | 23: 11–63 | −0.43 ± 0.02 | −0.23 | −0.43 / −0.23 |
+| Askov B3 | lognormal | 33–376 | 1–29 | before | none | — | — | −0.23 / −0.20 |
+| Askov B3 | power law | 8.9–1,334 | 1–29 | across the early bend | 21: 9–29 | −0.47 ± 0.04 | −0.25 | −0.23 / −0.22 |
+| Askov B4 | lognormal | 32–372 | 1–29 | before | none | — | — | −0.26 / −0.20 |
+| Askov B4 | power law | 8.1–1,349 | 1–29 | across the early bend | 21: 9–29 | −0.37 ± 0.04 | −0.25 | −0.26 / −0.22 |
+| Bad Lauchstädt | lognormal | 59–661 | 1–32 | before | none | — | — | −0.12 / −0.17 |
+| Bad Lauchstädt | power law | 16.6–2,317 | 1–32 | across the early bend | 15: 17–32 | +0.01 ± 0.10 | −0.25 | −0.12 / −0.20 |
+| Colmar | lognormal | 30–335 | 4–18 | before | none | — | — | −0.37 / −0.23 |
+| Colmar | power law | 8.8–1,135 | 4–18 | across the early bend | 10, 12, 14, 16, 18 | −0.20 ± 0.12 | −0.25 | −0.37 / −0.24 |
+
+- **The verdict "the imposed slope is mostly too shallow" holds inside the regime.** With products, 14 series-model pairs have three or more dates inside; the imposed slope is shallower than observed at 11 of them, by more than 2 SE at 7.
+- The three exceptions rest on short spans: Rothamsted's lognormal (its last four dates, 41–64 years, observed +0.14 ± 0.18), Bad Lauchstädt's power law (+0.01 ± 0.10 over 17–32 years; over the window too, the observed slope was the shallower one) and Colmar's power law (−0.20 ± 0.12 over 10–18 years, not beyond 2 SE). The observed slope is steeper than imposed beyond 2 SE at two (Rothamsted lognormal, Bad Lauchstädt power law).
+- The lognormal gives no side-check slope at Askov B3 and B4, Bad Lauchstädt and Colmar: no date falls inside its regime.
+- For the lognormal, at the five series with a side-check slope, the imposed slope is steeper inside the regime than over the window (−0.29 to −0.35 against −0.26 to −0.30), since the window's slope includes the early bend. The observed slope over the later dates steepens at Versailles, Grignon and Fagnières and flattens at Ultuna and Rothamsted; the imposed one stays the shallower at four of the five.
+- With site data where it differs, four pairs have three or more dates inside at 10% (Rothamsted, Askov B3 and B4, Colmar, power law): shallower at the two Askov plots (−0.47 ± 0.04 and −0.37 ± 0.04 against −0.25), steeper at Rothamsted (−0.24 ± 0.15 against −0.29) and Colmar (+0.04 ± 0.06 against −0.26).
+- At 20% more dates fall inside: 16 products pairs, the imposed slope shallower at 14 (9 beyond 2 SE).
+
+**Figure `summary_regime`.** Per series: the data (± 1.96 SE), the imposed curves (products blue, site data red where it differs; lognormal solid, power law dashed), the sampling window shaded, the OLS line of the data over the window (black) and of each imposed curve (pale, thick); below, the imposed curves' local slope, bold over its 10% regime.
+
+**Runs.** Job `j_dn2wl0`: the wave 2 command with `--balesdent`, then ruff (clean) and the five experiment test files plus `tests/test_bare_fallow_imposed_check_reference.py` and the new `tests/test_bare_fallow_imposed_check_regime.py` (12 tests: the span around a known inflection at 10% and 20%, a run that stops at a gap, fewer than three dates inside, the slopes over the dates inside only, the window position, and the local slope against the derivative): 122 passed. All six earlier CSVs byte-identical, the nine series figures and the RMSE and inputs figures pixel-identical; new: `regime.csv`, `summary_{slopes,level,regime}`. Job `j_bya8db`: `--summary-only --balesdent`, after the regime figure's bold segments took each model's line style; the RMSE and inputs figures pixel-identical again. All three new figures were opened and checked.
 
 ## Waves
 
