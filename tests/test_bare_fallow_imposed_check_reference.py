@@ -52,7 +52,9 @@ def summary(tmp_path, monkeypatch):
     pd.DataFrame(dict(group=['all'])).to_csv(results / 'bare_fallow_imposed_check_pooled.csv', index=False)
     monkeypatch.setattr(check, 'RESULTS', results)
     monkeypatch.setattr(check, 'series_data', lambda: dict.fromkeys(NAMES))
-    for other in ('summary_slopes', 'summary_level', 'summary_inputs', 'summary_regime', 'summary_grassland'):
+    # Every other summary figure, so one added later needs no line here.
+    for other in [name for name in dir(check) if name.startswith('summary_') and name not in ('summary_rmse',
+                                                                                              'summary_figures')]:
         monkeypatch.setattr(check, other, lambda *args: None)
     figures, read = {}, []
     monkeypatch.setattr(check, 'save', lambda fig, stem: figures.__setitem__(stem.name, fig))

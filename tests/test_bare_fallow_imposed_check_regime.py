@@ -5,6 +5,7 @@ finds the run around its steepest value where it stays within 10% of it, and rec
 dates inside that run when there are at least three.
 """
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.stats import norm
 
@@ -93,3 +94,39 @@ def test_slope_fan_pivots_on_the_data_centre():
         assert check.through_centre(t, ratio, value, np.array([centre]))[0] == pytest.approx(ratio.mean(), abs=1e-12)
     fit = np.polyfit(np.log10(t), ratio, 1)
     assert check.through_centre(t, ratio, observed, years) == pytest.approx(np.polyval(fit, np.log10(years)), abs=1e-12)
+
+
+def test_slope_scatter_draws_the_headline_rows_only(monkeypatch):
+    """Each panel's points are series.csv's (imposed_slope, obs_slope) for the indirect estimates, and for site data
+    only where it differs from them; the pre-bomb and rainfall side rows are never drawn. The corner counts a
+    prediction too shallow when the observed slope is more negative."""
+    names = list(check.SCATTER_LABELS)
+    rows = []
+    for i, name in enumerate(names):
+        for model_name in check.MODELS:
+            base = dict(name=name, group='grassland' if i < 4 else 'arable', model=model_name,
+                        obs_slope=-.105 - .04 * i, obs_slope_se=.02 + .001 * i)
+            for k, (source, used) in enumerate([('products', 'products'),
+                                                ('site data', 'site T' if i % 2 else 'products'),
+                                                ('pre-bomb, products T', 'products'), (check.RAINFALL, 'products')]):
+                predicted = -.2 + .01 * i - .1 * k - (.05 if model_name == 'powerlaw' else 0)
+                rows.append(base | dict(source=source, used=used, imposed_slope=predicted,
+                                        imposed_slope_lo=predicted - .03, imposed_slope_hi=predicted + .02))
+    table = pd.DataFrame(rows)
+    figures = {}
+    monkeypatch.setattr(check, 'save', lambda fig, stem: figures.__setitem__(stem.name, fig))
+    monkeypatch.setattr(check.plt, 'close', lambda fig: None)
+    check.summary_slope_scatter(table)
+    fig = figures['bare_fallow_imposed_check_summary_slope_scatter']
+    for ax, model_name in zip(fig.axes, check.MODELS):
+        drawn = sorted(tuple(np.round(xy, 12)) for c in ax.collections if hasattr(c, 'get_offsets')
+                       and type(c).__name__ == 'PathCollection' for xy in c.get_offsets())
+        part = table[(table.model == model_name) & ((table.source == 'products')
+                                                    | ((table.source == 'site data') & (table.used != 'products')))]
+        assert drawn == sorted(tuple(np.round(xy, 12)) for xy in part[['imposed_slope', 'obs_slope']].to_numpy())
+        assert len(drawn) == len(names) + len(names) // 2
+        products = part[part.source == 'products']
+        shallower = int((products.obs_slope < products.imposed_slope).sum())
+        r = np.corrcoef(products.imposed_slope, products.obs_slope)[0, 1]
+        corner = [t.get_text() for t in ax.texts if t.get_text().startswith('indirect estimates')]
+        assert corner == [f'indirect estimates:\n{shallower} of {len(names)} too shallow\nr = {r:.2f}']

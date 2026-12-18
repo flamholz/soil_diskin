@@ -12,16 +12,17 @@ data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-sit
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent,
 regime}.csv (balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads
-it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then seven
+it) and one figure per series, figures/experimental/bare_fallow_imposed_check_<series>.{png,svg}; then eight
 summary figures from the saved tables, figures/experimental/bare_fallow_imposed_check_summary_{rmse,slopes,
-level,inputs,regime,grassland,slope_range}.{png,svg} (--summary-only redraws only these): the RMSE per series against
+level,inputs,regime,grassland,slope_range,slope_scatter}.{png,svg} (--summary-only redraws only these): the RMSE per series against
 Balesdent's (read from DIR's predictions, and drawn only with --balesdent); the predicted against the observed
 log-time slope; the pooled RMSE before and after the shift and the slope; the measured (T, A) against each free fit's
 95% ellipse of posterior draws; and where the slopes are taken (the sampling window, the OLS lines over it,
 and the imposed curves' local slope with their uniform regime); and the four grassland-prior series, data
 against the predicted curves, with the residual, data minus prediction, at each date; and per series, the range
 of the observed slope (± 2 SE) drawn on the data as a fan of lines through its centre, with the predicted slopes
-shifted onto that centre. Figures call the source
+shifted onto that centre; and the observed against the predicted slope, one point per series and source.
+Figures call the source
 'products' 'indirect estimates of NPP and radiocarbon' (SOURCE_LABELS); the tables keep 'products'.
 
 A side test at Versailles and Grignon (RAINFALL): T from rainfall-based plant growth (item 47) with products
@@ -99,7 +100,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from matplotlib import ticker
+from matplotlib import patheffects, ticker
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from scipy.optimize import brentq, minimize_scalar
@@ -1027,8 +1028,101 @@ def summary_grassland(data):
     plt.close(fig)
 
 
+PRIOR_COLORS = {'grassland': '#1b9e77', 'arable': '#d17a00'}  # prior use; not the sources' blue and red
+# Where each series' name sits beside its filled point, in points from it: hand-placed so that no two collide
+# (Grignon and Fagnières lie almost on one another, Askov B3 and B4 one above the other).
+SCATTER_LABELS = {'Rothamsted': ('Rothamsted', (-6, 5), 'right'), 'Versailles': ('Versailles', (-6, -9), 'right'),
+                  'Grignon': ('Grignon', (-6, 6), 'right'), 'Fagnières': ('Fagnières', (7, -10), 'left'),
+                  'Ultuna': ('Ultuna', (7, -9), 'left'), 'Askov B3': ('Askov B3', (7, 3), 'left'),
+                  'Askov B4': ('Askov B4', (7, -8), 'left'), 'Bad Lauchstädt': ('Bad L.', (-6, 7), 'right'),
+                  'Colmar': ('Colmar', (7, -9), 'left')}
+
+
+def scatter_rows(series_table, model_name):
+    """The points of the observed-against-predicted slope scatter for one model: one row per series for the
+    indirect estimates, and one per series with its own site data; never the pre-bomb or rainfall side rows."""
+    rows = series_table[series_table.model == model_name]
+    return rows[rows.source == 'products'], own_site_data(rows)
+
+
+def shallower_and_r(rows):
+    """How many predictions are too shallow (observed slope more negative than predicted) and Pearson's r of
+    observed against predicted."""
+    return int((rows.obs_slope < rows.imposed_slope).sum()), np.corrcoef(rows.imposed_slope, rows.obs_slope)[0, 1]
+
+
+def summary_slope_scatter(series_table):
+    """(h) Observed against predicted slope, one point per series and source, a panel per model: the vertical bar
+    is the observed ± 2 SE, the horizontal one the predicted slope over the inputs' uncertainty; below the 1:1
+    line the prediction is too shallow. Prints, per model, the count too shallow and r."""
+    fig, axes = plt.subplots(1, 2, figsize=(7.4, 5.4), layout='constrained', sharex=True, sharey=True)
+    headline = series_table[series_table.source.isin(SOURCES)]
+    values = headline[['obs_slope', 'imposed_slope', 'imposed_slope_lo', 'imposed_slope_hi']].to_numpy()
+    low = min(values.min(), (headline.obs_slope - 2 * headline.obs_slope_se).min())
+    high = max(values.max(), (headline.obs_slope + 2 * headline.obs_slope_se).max())
+    limits = (low - .03, high + .03)
+    diagonal = np.array(limits)
+    halo = [patheffects.withStroke(linewidth=2.5, foreground='white')]
+    for ax, model_name in zip(axes, MODELS):
+        products, site = scatter_rows(series_table, model_name)
+        ax.fill_between(diagonal, limits[0], diagonal, color=MUTED, alpha=.13, linewidth=0, zorder=0)
+        ax.plot(diagonal, diagonal, color=INK, linewidth=1, zorder=1)
+        ax.text(limits[0] + .06, limits[0] + .045, '1:1', rotation=45, ha='center', va='center', fontsize=KEY_SIZE - 1,
+                color=INK)
+        ax.text(.97, .04, 'prediction too shallow', transform=ax.transAxes, ha='right', va='bottom',
+                fontsize=KEY_SIZE - 1, color=MUTED, style='italic')
+        ax.text(.03, .96, 'prediction too steep', transform=ax.transAxes, ha='left', va='top',
+                fontsize=KEY_SIZE - 1, color=MUTED, style='italic')
+        for rows, filled in [(site, False), (products, True)]:
+            for row in rows.itertuples():
+                color = PRIOR_COLORS[row.group]
+                ax.errorbar(row.imposed_slope, row.obs_slope, yerr=2 * row.obs_slope_se,
+                            xerr=[[row.imposed_slope - row.imposed_slope_lo], [row.imposed_slope_hi - row.imposed_slope]],
+                            fmt='none', ecolor=color, elinewidth=1.4 if filled else .9, alpha=1 if filled else .6,
+                            capsize=0, zorder=2)
+                ax.scatter(row.imposed_slope, row.obs_slope, marker=MARKERS[model_name], s=46 if filled else 52,
+                           color=color if filled else 'white', edgecolor=color, linewidth=1.4, zorder=4 if filled else 3)
+        for row in products.itertuples():
+            label, offset, align = SCATTER_LABELS[row.name]
+            ax.annotate(label, (row.imposed_slope, row.obs_slope), xytext=offset, textcoords='offset points',
+                        ha=align, va='center', fontsize=KEY_SIZE - 1.5, color=INK, path_effects=halo, zorder=5)
+        count, r = shallower_and_r(products)
+        merged = pd.concat([products[~products.name.isin(site.name)], site])
+        site_count, site_r = shallower_and_r(merged)
+        print(f'{model_name}\tindirect estimates: {count} of {len(products)} too shallow, r = {r:.3f}\t'
+              f'site data where it exists: {site_count} of {len(merged)} too shallow, r = {site_r:.3f}')
+        ax.text(.03, .88, f'indirect estimates:\n{count} of {len(products)} too shallow\nr = {r:.2f}',
+                transform=ax.transAxes, ha='left', va='top', fontsize=KEY_SIZE - 1, color=INK, linespacing=1.3,
+                bbox=dict(facecolor='white', edgecolor='none', alpha=.85, pad=1.5), zorder=6)
+        ax.set_title(MODEL_LABELS[model_name], fontsize=KEY_SIZE, color=INK)
+        ax.set(xlim=limits, ylim=limits, aspect='equal')
+        ax.set_xlabel('predicted slope', fontsize=KEY_SIZE)
+        tidy(ax)
+        ax.tick_params(labelsize=9)
+    axes[0].set_ylabel('observed slope', fontsize=KEY_SIZE)
+    fig.suptitle('slope of C(t)/C(0) per tenfold time\n(fraction of the starting stock per log10 years)',
+                 fontsize=KEY_SIZE, color=INK)
+    # Two columns, read by rows: the colours beside filled and open, then the two bars; the long labels take two
+    # lines so the legend fits the figure's width.
+    colours = [Line2D([], [], linestyle='none', marker='o', markersize=8, color=PRIOR_COLORS[g], label=f'{g}-prior')
+               for g in PRIOR_COLORS]
+    filled_label = 'filled: ' + SHORT_SOURCE_LABELS['products'].replace(' and ', ' and\n')
+    sources = [Line2D([], [], linestyle='none', marker='o', markersize=8, color=MUTED, label=filled_label),
+               Line2D([], [], linestyle='none', marker='o', markersize=8, color=MUTED, markerfacecolor='white',
+                      markeredgewidth=1.4, label=f"open: {SOURCE_LABELS['site data']}")]
+    bars = [Line2D([], [], linestyle='none', marker='|', markersize=14, markeredgewidth=1.4, color=MUTED,
+                   label='vertical bar: observed ± 2 SE'),
+            Line2D([], [], linestyle='none', marker='_', markersize=14, markeredgewidth=1.4, color=MUTED,
+                   label='horizontal bar: predicted, over\nthe inputs’ uncertainty')]
+    handles = colours + bars[:1] + sources + bars[1:]
+    fig.legend(handles=handles, loc='outside lower center', ncols=2, fontsize=KEY_SIZE, frameon=False,
+               columnspacing=1.4)
+    save(fig, ROOT / 'figures/experimental/bare_fallow_imposed_check_summary_slope_scatter')
+    plt.close(fig)
+
+
 def summary_figures(reference, data):
-    """The seven summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
+    """The eight summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
 
     reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
     data: every series (series_data()); the saved tables must cover them all (a run with --only leaves one series).
@@ -1045,6 +1139,7 @@ def summary_figures(reference, data):
     summary_regime(data, names)
     summary_grassland(data)
     summary_slope_range(data, names)
+    summary_slope_scatter(series_table)
 
 
 # ---------------------------------------------------------------- checks
@@ -1104,7 +1199,7 @@ def main():
     parser.add_argument('--balesdent', help="a pipeline run's results folder, for the Balesdent RMSE")
     parser.add_argument('--wave1', help="note 0003's wave 1 table, to check every number comes back")
     parser.add_argument('--only', help='one series, for a test run: no pooled tables, checks or figures of others')
-    parser.add_argument('--summary-only', action='store_true', help='redraw the seven summary figures from the '
+    parser.add_argument('--summary-only', action='store_true', help='redraw the eight summary figures from the '
                         'saved tables and posterior draws (with --balesdent DIR for the reference lines)')
     args = parser.parse_args()
     if args.summary_only:
