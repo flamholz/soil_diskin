@@ -569,6 +569,8 @@ Job `j_hwuh71`: the full run again after the labels said what is estimated indir
 
 **Wave 2: done** (above). Its exit check passed.
 
+**Error maps over scaled A_r and T (item 62, Dan's scan, 2026-12-18):** note 0004.
+
 **Wave 3: what goes to Dan.** Lead and Yinon decide its form and whether to send it. Exit check: Yinon approves the text and figures.
 
 ## Open questions

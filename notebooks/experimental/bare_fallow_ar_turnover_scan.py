@@ -1,0 +1,385 @@
+"""Bare-fallow RMSE over scaled radiocarbon age and turnover: the Balesdent scan, on the fallows (item 62).
+
+Run: python -m notebooks.experimental.bare_fallow_ar_turnover_scan [--n-jobs 12] [--only NAME] [--figures-only]
+Needs the imposed check's saved tables first (python -m notebooks.experimental.bare_fallow_imposed_check).
+Decision note: docs/decisions/0003-bare-fallow-imposed-AT-check.md, section "Error maps over scaled A_r and T".
+
+Mirrors the Balesdent scan, notebooks/experimental/ar_turnover_scaling.py (its default convention): each series'
+turnover T is multiplied by c_T and its radiocarbon age A_r = -ln(Fm) / lambda by c_Ar, so Fm becomes Fm**c_Ar
+(soil_diskin.experimental.radiocarbon.scaled_fraction_modern, reference Fm 1). Both factors take that scan's
+step, 0.025 decades (ar_turnover_scaling.FACTORS), over 10**-2 to 10**2 (GRID, 161 values): widened from its
+10**-1 to 10**1, on whose edge most fallow minima sat; the maps outline its range. Each model is calibrated to
+(c_T T, Fm**c_Ar), Fm in 2000, by the imposed check's calibrate(), and scored as the check scores it: the RMSE
+of C(t)/C(0) = 1 - cdfA(t)
+about the data at the sampling dates after year zero. So at c_T = c_Ar = 1 every RMSE is the check's. A cell is
+blank (NaN) where the calibration finds no exact match to (c_T T, Fm**c_Ar) (status other than 'calibrated').
+Inputs: the check's two sources, indirect estimates of NPP and radiocarbon ('products') and site data (the site's
+values where it has them, else products'; a series whose site data are all products' copies its products grid).
+
+Writes results/experimental/bare_fallow_ar_turnover_scan_{grid,pooled,summary}.csv:
+  grid     per series, model, source and (c_T, c_Ar): T, Fm, calibration status, mean age A, n dates, RMSE
+  pooled   per group (grassland-prior, arable-prior, all nine), model, source and cell: the RMSE over every
+           sampling date of the group weighted equally (rmse_points, the headline: the Balesdent scan weights
+           every record equally), and with series weighted equally (rmse_series); blank where any series of the
+           group is blank, as the Balesdent bulk map is grey where any record fails
+  summary  per series (and per pooled group), model and source: the RMSE at (1, 1), the minimum and its
+           (c_T, c_Ar), whether it sits on the grid's edge; the free fit's RMSE with its shape reset to 1 at the
+           same dates (the check's free_rmse_anchored; pooled over dates like the map); the free fit's own
+           (c_T, c_Ar) = (T_free / T, ln Fm_free / ln Fm), NaN when Fm_free and Fm lie on opposite sides of 1
+           (no positive factor on A_r reaches it), and whether the minimum is within one grid step of it
+and figures/experimental/bare_fallow_ar_turnover_scan_{pooled_products,pooled_site_data,series_lognormal,
+series_powerlaw}.{png,svg}, one colour scale per figure (logarithmic where the RMSE spans more than tenfold).
+The series maps are on the products factors and mark the free fit (with the check's 95% ellipse of its draws in
+(log10 T, Fm)) and the site data; a point off the map sits on its edge as a triangle pointing outward, below the
+map when its Fm lies on the other side of 1 (c_Ar -> 0 takes Fm to 1). --figures-only redraws them from the saved
+tables.
+"""
+
+import argparse
+from importlib import import_module
+from pathlib import Path
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from joblib import Parallel, delayed
+from matplotlib import colors, ticker
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from notebooks.experimental.ar_turnover_scaling import FACTORS  # noqa: E402
+from notebooks.experimental.bare_fallow_grassland_ensembles import PRIORS, draws_table, ellipse  # noqa: E402
+from notebooks.experimental.bare_fallow_imposed_check import (  # noqa: E402
+    GROUPS, MODEL_LABELS, MODELS, RESULTS, SHORT_SOURCE_LABELS, SOURCES, calibrate, input_bands, saved,
+    series_data, survival)
+from notebooks.experimental.bare_fallow_rate_fits import TABLE, save  # noqa: E402
+from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
+from soil_diskin.experimental.radiocarbon import scaled_fraction_modern  # noqa: E402
+
+STEP = np.log10(FACTORS[1] / FACTORS[0])  # one grid step of the Balesdent scan, in decades (0.025)
+# Its grid widened to 10**-2 .. 10**2 at the same step, since most minima sat on its edge; 1 is exact.
+GRID = 10**(STEP * np.arange(-80, 81))
+KEYS = ['name', 'group', 'model', 'source']
+FIGURES = ROOT / 'figures/experimental'
+SCAN = 'bare_fallow_ar_turnover_scan'
+KEY_SIZE = 10.5  # type size of labels and legends, readable at phone width
+
+
+def table_path(key):
+    return RESULTS / f'{SCAN}_{key}.csv'
+
+
+# ---------------------------------------------------------------- the scan
+
+def scan_column(series, model_name, turnover, fm, c_t, factors=GRID):
+    """One column of the map: c_T fixed, every c_Ar. RMSE as the check computes it."""
+    t, ratio = series['t'], series['ratio']
+    rows = []
+    for c_ar, target in zip(factors, scaled_fraction_modern([fm], factors)[:, 0], strict=True):
+        model, status = calibrate(model_name, turnover * c_t, target)
+        row = dict(c_T=c_t, c_Ar=c_ar, turnover_years=turnover * c_t, fm=target, calibration_status=status,
+                   n=len(t), mean_age_years=np.nan, rmse=np.nan)
+        if model is not None:
+            residual = ratio - survival(model, t)
+            row |= dict(mean_age_years=float(model.A), rmse=np.sqrt(np.mean(residual**2)))
+        rows.append(row)
+    return rows
+
+
+def run_job(job):
+    rows = scan_column(job['series'], job['model'], job['turnover'], job['fm'], job['c_T'])
+    return [dict(name=job['series']['name'], group=job['series']['group'], model=job['model'],
+                 source=job['source']) | row for row in rows]
+
+
+def pooled(grid):
+    """Per group, model, source and cell: RMSE over dates (headline) and over series; blank if any series is."""
+    rows = []
+    for group, label in GROUPS.items():
+        part = grid if group == 'all' else grid[grid.group == group]
+        for (model_name, source, c_t, c_ar), g in part.groupby(['model', 'source', 'c_T', 'c_Ar'], sort=False):
+            blank = int(g.rmse.isna().sum())
+            rows.append(dict(group=label, model=model_name, source=source, c_T=c_t, c_Ar=c_ar, n_series=len(g),
+                             n_blank=blank, n_points=int(g.n.sum()),
+                             rmse_points=np.nan if blank else np.sqrt(np.sum(g.rmse**2 * g.n) / g.n.sum()),
+                             rmse_series=np.nan if blank else np.sqrt(np.mean(g.rmse**2))))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- the free fits, in scan coordinates
+
+def free_fits():
+    return read_output(TABLE).set_index(['model', 'name'], verify_integrity=True)
+
+
+def ar_factor(fm, reference):
+    """c_Ar taking `reference` to `fm`: ln fm / ln reference; NaN where it is not positive."""
+    with np.errstate(divide='ignore', invalid='ignore'):
+        factor = np.log(np.asarray(fm, dtype=float)) / np.log(reference)
+    return np.where(factor > 0, factor, np.nan)
+
+
+def free_region(draws, turnover, fm):
+    """The free fit's 95% region, the check's normal ellipse of the draws in (log10 T, Fm), in (c_T, c_Ar)."""
+    log_t, fm_edge = ellipse(np.log10(draws.turnover_years.to_numpy()), draws.fm.to_numpy()).T
+    return 10**log_t / turnover, ar_factor(fm_edge, fm)
+
+
+def inputs():
+    """Per series and source, the (T, Fm) the scan scales; site data equal to products marked as copies."""
+    bands = input_bands()
+    out = {}
+    for (source, name), band in bands.items():
+        out[(name, source)] = dict(turnover=band['turnover_years'][0], fm=band['fm'][0],
+                                   copy=source == 'site data' and band['used'] == 'products')
+    return out
+
+
+# ---------------------------------------------------------------- summary
+
+def minimum(cells, value):
+    best = cells.loc[cells[value].idxmin()]
+    edge = bool(any(c in (GRID[0], GRID[-1]) for c in (best.c_T, best.c_Ar)))
+    unit = cells[(cells.c_T == 1) & (cells.c_Ar == 1)][value]
+    return dict(rmse_unscaled=float(unit.iloc[0]) if len(unit) else np.nan, c_T_best=best.c_T, c_Ar_best=best.c_Ar,
+                rmse_best=best[value], best_on_edge=edge, n_cells=len(cells), n_blank=int(cells[value].isna().sum()))
+
+
+def summary(grid, pooled_table, check_series, fits, scanned):
+    anchored = check_series[check_series.source == 'products'].set_index(['name', 'model']).free_rmse_anchored
+    rows = []
+    for (name, group, model_name, source), cells in grid.groupby(KEYS, sort=False):
+        free = fits.loc[(model_name, name)]
+        point = scanned[(name, source)]
+        c_t, c_ar = free.turnover_years / point['turnover'], float(ar_factor(free.fm, point['fm']))
+        row = dict(level='series', name=name, group=group, model=model_name, source=source,
+                   turnover_years=point['turnover'], fm=point['fm']) | minimum(cells, 'rmse')
+        row |= dict(free_rmse_anchored=anchored[(name, model_name)], free_turnover_years=free.turnover_years,
+                    free_fm=free.fm, free_c_T=c_t, free_c_Ar=c_ar,
+                    best_within_one_step_of_free=bool(np.isfinite(c_ar) and abs(np.log10(row['c_T_best'] / c_t)) <=
+                                                      STEP * (1 + 1e-9) and abs(np.log10(row['c_Ar_best'] / c_ar))
+                                                      <= STEP * (1 + 1e-9)))
+        rows.append(row)
+    series_rows = pd.DataFrame(rows)
+    for (group, model_name, source), cells in pooled_table.groupby(['group', 'model', 'source'], sort=False):
+        members = series_rows[(series_rows.model == model_name) & (series_rows.source == source)]
+        if group != GROUPS['all']:
+            members = members[members.group.map(GROUPS) == group]
+        n = grid.drop_duplicates(['name']).set_index('name').n.loc[members.name]
+        free = np.sqrt(np.sum(members.free_rmse_anchored.to_numpy()**2 * n.to_numpy()) / n.sum())
+        rows.append(dict(level='pooled', name=group, group=group, model=model_name, source=source,
+                         free_rmse_anchored=free) | minimum(cells, 'rmse_points'))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------- figures
+
+FREE = '#111111'
+SITE = '#d33836'
+LEVEL_INK = '#38454e'
+FREE_LEVEL = '#e7298a'
+BALESDENT_INK = '#f4f4f4'
+BLANK = '#e3e6e8'
+
+
+def factor_axis(ax, left=True, bottom=True):
+    ax.set(xscale='log', yscale='log', xlim=(GRID[0], GRID[-1]), ylim=(GRID[0], GRID[-1]), aspect='equal')
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_major_locator(ticker.FixedLocator([.01, .1, 1, 10, 100]))
+        axis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'×{v:g}'))
+        axis.set_minor_locator(ticker.NullLocator())
+    ax.tick_params(labelsize=KEY_SIZE - 1.5, labelleft=left, labelbottom=bottom, length=3)
+
+
+def draw_map(ax, cells, value, norm, free_level):
+    """The RMSE map: the measured point, the minimum, 5% above it, the free fit's RMSE and the Balesdent range."""
+    matrix = cells.pivot(index='c_Ar', columns='c_T', values=value)
+    x, y, z = matrix.columns.to_numpy(), matrix.index.to_numpy(), matrix.to_numpy()
+    ax.set_facecolor(BLANK)
+    image = ax.pcolormesh(x, y, z, shading='nearest', norm=norm, cmap='viridis_r', rasterized=True)
+    filled = np.nan_to_num(z, nan=np.inf)
+    best = cells.loc[cells[value].idxmin()]
+    ax.contour(x, y, filled, levels=[best[value] * 1.05], colors=[LEVEL_INK], linewidths=1.1)
+    if np.nanmin(z) < free_level:
+        ax.contour(x, y, filled, levels=[free_level], colors=[FREE_LEVEL], linewidths=1.4, linestyles='--')
+    low, high = FACTORS[0], FACTORS[-1]
+    ax.plot([low, high, high, low, low], [low, low, high, high, low], color=BALESDENT_INK, lw=.9, ls=':', zorder=3)
+    ax.plot(best.c_T, best.c_Ar, '*', color='#faac32', mec='#232a30', mew=.75, ms=11, zorder=9, clip_on=False)
+    ax.plot(1, 1, 'o', mfc='white', mec=LEVEL_INK, ms=6, mew=1, zorder=6)
+    return image
+
+
+def mark(ax, c_t, c_ar, **style):
+    """A point in scan coordinates; one off the map sits on the nearest edge as a triangle pointing outward.
+
+    A NaN c_Ar (Fm on the other side of 1 from the scanned Fm) lies below the map: c_Ar -> 0 takes Fm to 1.
+    """
+    marker = style.pop('marker')
+    x = float(np.clip(c_t, GRID[0], GRID[-1]))
+    y = GRID[0] if not np.isfinite(c_ar) else float(np.clip(c_ar, GRID[0], GRID[-1]))
+    if not np.isfinite(c_ar) or c_ar < GRID[0]:
+        marker = 'v'
+    elif c_ar > GRID[-1]:
+        marker = '^'
+    elif c_t < GRID[0]:
+        marker = '<'
+    elif c_t > GRID[-1]:
+        marker = '>'
+    if marker in 'v^<>':
+        style |= dict(mfc=style.get('mfc', style.get('color')), mec='white', ms=8, mew=1)
+    ax.plot(x, y, marker=marker, clip_on=False, zorder=8, **style)
+
+
+def shared_norm(values):
+    low, high = np.nanmin(values), np.nanmax(values)
+    return colors.LogNorm(low, high) if high > 10 * low else colors.Normalize(low, high)
+
+
+def legend_items(free=True, site=False):
+    blank = 'no model matches that T and Fm' + ('' if free else ' at some series')
+    items = [Patch(facecolor=BLANK, label=blank),
+             Line2D([], [], marker='o', ls='', mfc='white', mec=LEVEL_INK, label='measured (×1, ×1)'),
+             Line2D([], [], marker='*', ls='', color='#faac32', mec='#232a30', ms=11, label='minimum'),
+             Line2D([], [], color=LEVEL_INK, label='5% above the minimum'),
+             Line2D([], [], color=FREE_LEVEL, ls='--', lw=1.4, label="free fit's RMSE (curve reset to 1)"),
+             Line2D([], [], color='#9a9a9a', ls=':', label="Balesdent scan's range (×0.1 to ×10)")]
+    if free:
+        items += [Line2D([], [], marker='+', ls='', color=FREE, ms=12, mew=1.6,
+                         label='free fit (95% region dotted)'),
+                  Line2D([], [], marker='v', ls='', mfc=FREE, mec='white', ms=7,
+                         label='on the edge: off the map that way')]
+    if site:
+        items += [Line2D([], [], marker='D', ls='', mfc=SITE, mec='white', ms=6, label='site data')]
+    return items
+
+
+def colour_bar(fig, image, axes):
+    bar = fig.colorbar(image, ax=axes, shrink=.7, aspect=30, pad=.02)
+    bar.set_label('RMSE of C(t)/C(0)', fontsize=KEY_SIZE)
+    bar.ax.tick_params(labelsize=KEY_SIZE - 1.5)
+    low, high = image.norm.vmin, image.norm.vmax
+    bar.set_ticks([v for v in (.01, .02, .03, .05, .1, .2, .3, .5, 1) if low <= v <= high])
+    bar.ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+    bar.ax.yaxis.set_minor_formatter(ticker.NullFormatter())
+
+
+def numbers(row):
+    return f'×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f} · free {row.free_rmse_anchored:.3f}'
+
+
+def pooled_figure(pooled_table, summary_table, source):
+    part = pooled_table[pooled_table.source == source]
+    rows = summary_table[(summary_table.level == 'pooled') & (summary_table.source == source)].set_index(
+        ['name', 'model'])
+    norm = shared_norm(part.rmse_points)
+    fig, axes = plt.subplots(len(GROUPS), len(MODELS), figsize=(7.2, 10.6), layout='constrained')
+    for i, label in enumerate(GROUPS.values()):
+        for j, model_name in enumerate(MODELS):
+            ax = axes[i, j]
+            row = rows.loc[(label, model_name)]
+            image = draw_map(ax, part[(part.group == label) & (part.model == model_name)], 'rmse_points', norm,
+                             row.free_rmse_anchored)
+            factor_axis(ax, left=j == 0, bottom=i == len(GROUPS) - 1)
+            ax.set_title(f'{label}, {MODEL_LABELS[model_name]}\n{numbers(row)}', fontsize=KEY_SIZE - 1, loc='left')
+    for ax in axes[-1]:
+        ax.set_xlabel('turnover T factor', fontsize=KEY_SIZE)
+    for ax in axes[:, 0]:
+        ax.set_ylabel('radiocarbon age A$_r$ factor', fontsize=KEY_SIZE)
+    colour_bar(fig, image, axes)
+    fig.suptitle(f'Bare fallows, every sampling date pooled\nfactors on the {SHORT_SOURCE_LABELS[source]}',
+                 fontsize=KEY_SIZE, x=.02, ha='left')
+    fig.legend(handles=legend_items(free=False), loc='outside lower center', ncols=2, frameon=False,
+               fontsize=KEY_SIZE - 1)
+    save(fig, FIGURES / f"{SCAN}_pooled_{source.replace(' ', '_')}")
+    plt.close(fig)
+
+
+def series_figure(grid, summary_table, scanned, draws, model_name):
+    part = grid[(grid.model == model_name) & (grid.source == 'products')]
+    rows = summary_table[(summary_table.level == 'series') & (summary_table.model == model_name) &
+                         (summary_table.source == 'products')].set_index('name')
+    norm = shared_norm(part.rmse)
+    names = list(part.name.drop_duplicates())
+    fig, axes = plt.subplots(3, 3, figsize=(7.4, 9.6), layout='constrained')
+    for k, (ax, name) in enumerate(zip(axes.flat, names, strict=True)):
+        row = rows.loc[name]
+        image = draw_map(ax, part[part.name == name], 'rmse', norm, row.free_rmse_anchored)
+        x, y = free_region(draws[(draws.name == name) & (draws.model == model_name)], row.turnover_years, row.fm)
+        ax.plot(x, y, color=FREE, lw=1.1, ls=':', zorder=4)
+        mark(ax, row.free_c_T, row.free_c_Ar, marker='+', color=FREE, mec=FREE, ms=14, mew=1.6)
+        site = scanned[(name, 'site data')]
+        if not site['copy']:
+            mark(ax, site['turnover'] / row.turnover_years, float(ar_factor(site['fm'], row.fm)), marker='D',
+                 mfc=SITE, mec='white', ms=6)
+        factor_axis(ax, left=k % 3 == 0, bottom=k >= 6)
+        ax.set_title(f'{name}\n×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f}\n'
+                     f'free fit {row.free_rmse_anchored:.3f}', fontsize=KEY_SIZE - 1.5, loc='left')
+    for ax in axes[-1]:
+        ax.set_xlabel('T factor', fontsize=KEY_SIZE)
+    for ax in axes[:, 0]:
+        ax.set_ylabel('A$_r$ factor', fontsize=KEY_SIZE)
+    colour_bar(fig, image, axes)
+    fig.suptitle(f'{MODEL_LABELS[model_name].capitalize()}, each series: factors on the '
+                 f'{SHORT_SOURCE_LABELS["products"]}', fontsize=KEY_SIZE, x=.02, ha='left')
+    fig.legend(handles=legend_items(site=True), loc='outside lower center', ncols=2, frameon=False,
+               fontsize=KEY_SIZE - 1)
+    save(fig, FIGURES / f'{SCAN}_series_{model_name}')
+    plt.close(fig)
+
+
+def figures():
+    grid, pooled_table, summary_table = (read_output(table_path(key)) for key in ('grid', 'pooled', 'summary'))
+    draws = pd.concat([read_output(draws_table(prior)) for prior in PRIORS])
+    scanned = inputs()
+    for source in SOURCES:
+        pooled_figure(pooled_table, summary_table, source)
+    for model_name in MODELS:
+        series_figure(grid, summary_table, scanned, draws, model_name)
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--n-jobs', type=int, default=1)
+    parser.add_argument('--only', help='one series, to time the scan: its grid only, no pooled tables or figures')
+    parser.add_argument('--figures-only', action='store_true', help='redraw the figures from the saved tables')
+    args = parser.parse_args()
+    if args.figures_only:
+        figures()
+        return
+
+    data = series_data()
+    if args.only:
+        data = {args.only: data[args.only]}
+    scanned = inputs()
+    jobs = [dict(series=series, model=model_name, source=source, c_T=c_t, **scanned[(name, source)])
+            for name, series in data.items() for model_name in MODELS for source in SOURCES
+            if not scanned[(name, source)]['copy'] for c_t in GRID]
+    # Workers import this module by name: run as __main__, its functions would not unpickle there.
+    run = import_module('notebooks.experimental.bare_fallow_ar_turnover_scan').run_job
+    grid = pd.DataFrame([row for rows in Parallel(n_jobs=args.n_jobs)(delayed(run)(job) for job in jobs)
+                         for row in rows])
+    copies = [grid[(grid.name == name) & (grid.source == 'products')].assign(source='site data')
+              for name in data if scanned[(name, 'site data')]['copy']]
+    grid = pd.concat([grid, *copies], ignore_index=True)
+    order = {name: i for i, name in enumerate(data)}
+    grid = grid.sort_values(['model', 'source', 'name', 'c_T', 'c_Ar'], key=lambda c: c.map(order) if
+                            c.name == 'name' else c, kind='stable', ignore_index=True)
+    if args.only:
+        print(grid.groupby(KEYS).rmse.agg(['count', 'min']).to_string())
+        return
+    pooled_table = pooled(grid)
+    summary_table = summary(grid, pooled_table, saved('series'), free_fits(), scanned)
+    for key, frame in dict(grid=grid, pooled=pooled_table, summary=summary_table).items():
+        frame.to_csv(table_path(key), index=False)
+    print(summary_table.to_string(index=False, float_format=lambda v: f'{v:.4g}'))
+    figures()
+
+
+if __name__ == '__main__':
+    main()
