@@ -1,8 +1,9 @@
 """Bare-fallow RMSE over scaled radiocarbon age and turnover: the Balesdent scan, on the fallows (item 62).
 
 Run: python -m notebooks.experimental.bare_fallow_ar_turnover_scan [--n-jobs 12] [--only NAME] [--figures-only]
+                                                                      [--bomb-reference soil]
 Needs the imposed check's saved tables first (python -m notebooks.experimental.bare_fallow_imposed_check).
-Decision note: docs/decisions/0003-bare-fallow-imposed-AT-check.md, section "Error maps over scaled A_r and T".
+Decision note: docs/decisions/0004-bare-fallow-ar-turnover-scan.md.
 
 Mirrors the Balesdent scan, notebooks/experimental/ar_turnover_scaling.py (its default convention): each series'
 turnover T is multiplied by c_T and its radiocarbon age A_r = -ln(Fm) / lambda by c_Ar, so Fm becomes Fm**c_Ar
@@ -33,6 +34,15 @@ The series maps are on the products factors and mark the free fit (with the chec
 (log10 T, Fm)) and the site data; a point off the map sits on its edge as a triangle pointing outward, below the
 map when its Fm lies on the other side of 1 (c_Ar -> 0 takes Fm to 1). --figures-only redraws them from the saved
 tables.
+
+--bomb-reference soil mirrors the Balesdent scan's variant of that name (its outputs in
+figures/experimental/ar_turnover_scaling/bomb_peak_soil/): the factor scales the log-distance from a bomb peak B
+instead of from Fm 1, so Fm becomes B (Fm / B)**c_Ar (scaled_fraction_modern with reference B), and the free fit's
+c_Ar is ln(Fm_free / B) / ln(Fm / B). B is soil_diskin.experimental.lognormal.single_pool_radiocarbon_peak of the
+check's atmosphere (Fm 1.2123 for a single pool of turnover 22 years in 2000): no steady mixture of pools holds more,
+so every Fm below B is reachable from every Fm below B, across Fm = 1. Its tables and figures take the name
+bare_fallow_ar_turnover_scan_bomb_peak_soil_*, with the summary's reference_fm, reference_apparent_age_years and
+reference_pool_turnover_years as in the Balesdent scan; the default outputs are left as they are.
 """
 
 import argparse
@@ -54,9 +64,11 @@ sys.path.insert(0, str(ROOT))
 from notebooks.experimental.ar_turnover_scaling import FACTORS  # noqa: E402
 from notebooks.experimental.bare_fallow_grassland_ensembles import PRIORS, draws_table, ellipse  # noqa: E402
 from notebooks.experimental.bare_fallow_imposed_check import (  # noqa: E402
-    GROUPS, MODEL_LABELS, MODELS, RESULTS, SHORT_SOURCE_LABELS, SOURCES, calibrate, input_bands, saved,
-    series_data, survival)
+    GROUPS, MODEL_LABELS, MODELS, RESULTS, SHORT_SOURCE_LABELS, SOURCES, calibrate, input_bands,
+    radiocarbon_tools, saved, series_data, survival)
 from notebooks.experimental.bare_fallow_rate_fits import TABLE, save  # noqa: E402
+from soil_diskin.constants import LAMBDA_14C  # noqa: E402
+from soil_diskin.experimental.lognormal import single_pool_radiocarbon_peak  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
 from soil_diskin.experimental.radiocarbon import scaled_fraction_modern  # noqa: E402
 
@@ -69,17 +81,27 @@ SCAN = 'bare_fallow_ar_turnover_scan'
 KEY_SIZE = 10.5  # type size of labels and legends, readable at phone width
 
 
-def table_path(key):
-    return RESULTS / f'{SCAN}_{key}.csv'
+VARIANTS = {None: '', 'soil': '_bomb_peak_soil'}  # --bomb-reference, and the suffix of its outputs
+
+
+def table_path(key, variant=None):
+    return RESULTS / f'{SCAN}{VARIANTS[variant]}_{key}.csv'
+
+
+def bomb_peak(variant):
+    """The reference Fm B the age factor scales from, and the single pool's turnover there (None at B = 1)."""
+    if variant is None:
+        return 1., None
+    return single_pool_radiocarbon_peak(radiocarbon_tools(2000.)[0])
 
 
 # ---------------------------------------------------------------- the scan
 
-def scan_column(series, model_name, turnover, fm, c_t, factors=GRID):
-    """One column of the map: c_T fixed, every c_Ar. RMSE as the check computes it."""
+def scan_column(series, model_name, turnover, fm, c_t, factors=GRID, peak=1.):
+    """One column of the map: c_T fixed, every c_Ar, Fm -> peak (Fm / peak)**c_Ar. RMSE as the check's."""
     t, ratio = series['t'], series['ratio']
     rows = []
-    for c_ar, target in zip(factors, scaled_fraction_modern([fm], factors)[:, 0], strict=True):
+    for c_ar, target in zip(factors, scaled_fraction_modern([fm], factors, peak)[:, 0], strict=True):
         model, status = calibrate(model_name, turnover * c_t, target)
         row = dict(c_T=c_t, c_Ar=c_ar, turnover_years=turnover * c_t, fm=target, calibration_status=status,
                    n=len(t), mean_age_years=np.nan, rmse=np.nan)
@@ -91,7 +113,7 @@ def scan_column(series, model_name, turnover, fm, c_t, factors=GRID):
 
 
 def run_job(job):
-    rows = scan_column(job['series'], job['model'], job['turnover'], job['fm'], job['c_T'])
+    rows = scan_column(job['series'], job['model'], job['turnover'], job['fm'], job['c_T'], peak=job['peak'])
     return [dict(name=job['series']['name'], group=job['series']['group'], model=job['model'],
                  source=job['source']) | row for row in rows]
 
@@ -116,17 +138,17 @@ def free_fits():
     return read_output(TABLE).set_index(['model', 'name'], verify_integrity=True)
 
 
-def ar_factor(fm, reference):
-    """c_Ar taking `reference` to `fm`: ln fm / ln reference; NaN where it is not positive."""
+def ar_factor(fm, reference, peak=1.):
+    """c_Ar taking `reference` to `fm`: ln(fm / peak) / ln(reference / peak); NaN where it is not positive."""
     with np.errstate(divide='ignore', invalid='ignore'):
-        factor = np.log(np.asarray(fm, dtype=float)) / np.log(reference)
+        factor = np.log(np.asarray(fm, dtype=float) / peak) / np.log(reference / peak)
     return np.where(factor > 0, factor, np.nan)
 
 
-def free_region(draws, turnover, fm):
+def free_region(draws, turnover, fm, peak=1.):
     """The free fit's 95% region, the check's normal ellipse of the draws in (log10 T, Fm), in (c_T, c_Ar)."""
     log_t, fm_edge = ellipse(np.log10(draws.turnover_years.to_numpy()), draws.fm.to_numpy()).T
-    return 10**log_t / turnover, ar_factor(fm_edge, fm)
+    return 10**log_t / turnover, ar_factor(fm_edge, fm, peak)
 
 
 def inputs():
@@ -149,13 +171,13 @@ def minimum(cells, value):
                 rmse_best=best[value], best_on_edge=edge, n_cells=len(cells), n_blank=int(cells[value].isna().sum()))
 
 
-def summary(grid, pooled_table, check_series, fits, scanned):
+def summary(grid, pooled_table, check_series, fits, scanned, peak=1.):
     anchored = check_series[check_series.source == 'products'].set_index(['name', 'model']).free_rmse_anchored
     rows = []
     for (name, group, model_name, source), cells in grid.groupby(KEYS, sort=False):
         free = fits.loc[(model_name, name)]
         point = scanned[(name, source)]
-        c_t, c_ar = free.turnover_years / point['turnover'], float(ar_factor(free.fm, point['fm']))
+        c_t, c_ar = free.turnover_years / point['turnover'], float(ar_factor(free.fm, point['fm'], peak))
         row = dict(level='series', name=name, group=group, model=model_name, source=source,
                    turnover_years=point['turnover'], fm=point['fm']) | minimum(cells, 'rmse')
         row |= dict(free_rmse_anchored=anchored[(name, model_name)], free_turnover_years=free.turnover_years,
@@ -186,13 +208,19 @@ BALESDENT_INK = '#f4f4f4'
 BLANK = '#e3e6e8'
 
 
-def factor_axis(ax, left=True, bottom=True):
+def factor_axis(ax, left=True, bottom=True, sparse=False):
+    """Log factor axes; `sparse` labels only ×0.01, ×1 and ×100, for the narrow phone layout."""
     ax.set(xscale='log', yscale='log', xlim=(GRID[0], GRID[-1]), ylim=(GRID[0], GRID[-1]), aspect='equal')
     for axis in (ax.xaxis, ax.yaxis):
         axis.set_major_locator(ticker.FixedLocator([.01, .1, 1, 10, 100]))
-        axis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'×{v:g}'))
+        axis.set_major_formatter(ticker.FuncFormatter(
+            lambda v, _: '' if sparse and v in (.1, 10) else f'×{v:g}'))
         axis.set_minor_locator(ticker.NullLocator())
     ax.tick_params(labelsize=KEY_SIZE - 1.5, labelleft=left, labelbottom=bottom, length=3)
+    if sparse:  # the end labels inside their own map, clear of the neighbour's
+        ticks = ax.xaxis.get_major_ticks()
+        ticks[0].label1.set_horizontalalignment('left')
+        ticks[-1].label1.set_horizontalalignment('right')
 
 
 def draw_map(ax, cells, value, norm, free_level):
@@ -216,7 +244,8 @@ def draw_map(ax, cells, value, norm, free_level):
 def mark(ax, c_t, c_ar, **style):
     """A point in scan coordinates; one off the map sits on the nearest edge as a triangle pointing outward.
 
-    A NaN c_Ar (Fm on the other side of 1 from the scanned Fm) lies below the map: c_Ar -> 0 takes Fm to 1.
+    A NaN c_Ar (Fm on the other side of the reference, 1 or B, from the scanned Fm) lies below the map: c_Ar -> 0
+    takes Fm to the reference.
     """
     marker = style.pop('marker')
     x = float(np.clip(c_t, GRID[0], GRID[-1]))
@@ -257,88 +286,129 @@ def legend_items(free=True, site=False):
     return items
 
 
-def colour_bar(fig, image, axes):
-    bar = fig.colorbar(image, ax=axes, shrink=.7, aspect=30, pad=.02)
+def colour_bar(fig, image, axes, horizontal=False):
+    if horizontal:  # the phone layout: under the maps, the full width
+        bar = fig.colorbar(image, ax=axes, location='bottom', shrink=.85, aspect=40, pad=.015)
+        axis = bar.ax.xaxis
+    else:
+        bar = fig.colorbar(image, ax=axes, shrink=.7, aspect=30, pad=.02)
+        axis = bar.ax.yaxis
     bar.set_label('RMSE of C(t)/C(0)', fontsize=KEY_SIZE)
     bar.ax.tick_params(labelsize=KEY_SIZE - 1.5)
     low, high = image.norm.vmin, image.norm.vmax
     bar.set_ticks([v for v in (.01, .02, .03, .05, .1, .2, .3, .5, 1) if low <= v <= high])
-    bar.ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
-    bar.ax.yaxis.set_minor_formatter(ticker.NullFormatter())
+    axis.set_major_formatter(ticker.FuncFormatter(lambda v, _: f'{v:g}'))
+    axis.set_minor_formatter(ticker.NullFormatter())
+
+
+# The default figures' layout, and the variant's, made for a phone's width: two maps across, larger type, the colour
+# bar under the maps and the series figure's legend in its spare cell.
+LAYOUTS = {None: dict(series_grid=(3, 3), series_size=(7.4, 9.6), series_title=KEY_SIZE - 1.5,
+                      pooled_size=(7.2, 10.6), phone=False),
+           'soil': dict(series_grid=(5, 2), series_size=(5.6, 15.4), series_title=KEY_SIZE - .5,
+                        pooled_size=(5.6, 12.4), phone=True)}
+
+
+AGE_LABELS = {None: ('radiocarbon age A$_r$ factor', 'A$_r$ factor'),
+              'soil': ('peak-relative age factor', 'peak-relative age factor')}
+
+
+def heading(variant, peak, text):
+    """A figure's title: the default's text, or the variant's with how its factor maps to Fm."""
+    if variant is None:
+        return text
+    return f'{text}\nage factor c scales ln(B/Fm): Fm → B (Fm/B)$^c$,\nB = {peak:.3f}, the soil bomb peak'
 
 
 def numbers(row):
     return f'×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f} · free {row.free_rmse_anchored:.3f}'
 
 
-def pooled_figure(pooled_table, summary_table, source):
+def pooled_figure(pooled_table, summary_table, source, variant=None, peak=1.):
     part = pooled_table[pooled_table.source == source]
     rows = summary_table[(summary_table.level == 'pooled') & (summary_table.source == source)].set_index(
         ['name', 'model'])
     norm = shared_norm(part.rmse_points)
-    fig, axes = plt.subplots(len(GROUPS), len(MODELS), figsize=(7.2, 10.6), layout='constrained')
+    layout = LAYOUTS[variant]
+    fig, axes = plt.subplots(len(GROUPS), len(MODELS), figsize=layout['pooled_size'], layout='constrained')
     for i, label in enumerate(GROUPS.values()):
         for j, model_name in enumerate(MODELS):
             ax = axes[i, j]
             row = rows.loc[(label, model_name)]
             image = draw_map(ax, part[(part.group == label) & (part.model == model_name)], 'rmse_points', norm,
                              row.free_rmse_anchored)
-            factor_axis(ax, left=j == 0, bottom=i == len(GROUPS) - 1)
-            ax.set_title(f'{label}, {MODEL_LABELS[model_name]}\n{numbers(row)}', fontsize=KEY_SIZE - 1, loc='left')
+            factor_axis(ax, left=j == 0, bottom=i == len(GROUPS) - 1, sparse=layout['phone'])
+            title = (f'{label}, {MODEL_LABELS[model_name]}\n×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f}\n'
+                     f'free fit {row.free_rmse_anchored:.3f}' if layout['phone'] else
+                     f'{label}, {MODEL_LABELS[model_name]}\n{numbers(row)}')
+            ax.set_title(title, fontsize=KEY_SIZE - 1, loc='left')
     for ax in axes[-1]:
         ax.set_xlabel('turnover T factor', fontsize=KEY_SIZE)
     for ax in axes[:, 0]:
-        ax.set_ylabel('radiocarbon age A$_r$ factor', fontsize=KEY_SIZE)
-    colour_bar(fig, image, axes)
-    fig.suptitle(f'Bare fallows, every sampling date pooled\nfactors on the {SHORT_SOURCE_LABELS[source]}',
-                 fontsize=KEY_SIZE, x=.02, ha='left')
-    fig.legend(handles=legend_items(free=False), loc='outside lower center', ncols=2, frameon=False,
-               fontsize=KEY_SIZE - 1)
-    save(fig, FIGURES / f"{SCAN}_pooled_{source.replace(' ', '_')}")
+        ax.set_ylabel(AGE_LABELS[variant][0], fontsize=KEY_SIZE)
+    colour_bar(fig, image, axes, horizontal=layout['phone'])
+    fig.suptitle(heading(variant, peak, f'Bare fallows, every sampling date pooled\nfactors on the '
+                                        f'{SHORT_SOURCE_LABELS[source]}'), fontsize=KEY_SIZE, x=.02, ha='left')
+    fig.legend(handles=legend_items(free=False), loc='outside lower center', ncols=1 if layout['phone'] else 2,
+               frameon=False, fontsize=KEY_SIZE - 1)
+    save(fig, FIGURES / f"{SCAN}{VARIANTS[variant]}_pooled_{source.replace(' ', '_')}")
     plt.close(fig)
 
 
-def series_figure(grid, summary_table, scanned, draws, model_name):
+def series_figure(grid, summary_table, scanned, draws, model_name, variant=None, peak=1.):
     part = grid[(grid.model == model_name) & (grid.source == 'products')]
     rows = summary_table[(summary_table.level == 'series') & (summary_table.model == model_name) &
                          (summary_table.source == 'products')].set_index('name')
     norm = shared_norm(part.rmse)
     names = list(part.name.drop_duplicates())
-    fig, axes = plt.subplots(3, 3, figsize=(7.4, 9.6), layout='constrained')
-    for k, (ax, name) in enumerate(zip(axes.flat, names, strict=True)):
+    layout = LAYOUTS[variant]
+    n_rows, n_columns = layout['series_grid']
+    fig, axes = plt.subplots(n_rows, n_columns, figsize=layout['series_size'], layout='constrained')
+    for k, (ax, name) in enumerate(zip(axes.flat[:len(names)], names, strict=True)):
         row = rows.loc[name]
         image = draw_map(ax, part[part.name == name], 'rmse', norm, row.free_rmse_anchored)
-        x, y = free_region(draws[(draws.name == name) & (draws.model == model_name)], row.turnover_years, row.fm)
+        x, y = free_region(draws[(draws.name == name) & (draws.model == model_name)], row.turnover_years, row.fm,
+                           peak)
         ax.plot(x, y, color=FREE, lw=1.1, ls=':', zorder=4)
         mark(ax, row.free_c_T, row.free_c_Ar, marker='+', color=FREE, mec=FREE, ms=14, mew=1.6)
         site = scanned[(name, 'site data')]
         if not site['copy']:
-            mark(ax, site['turnover'] / row.turnover_years, float(ar_factor(site['fm'], row.fm)), marker='D',
+            mark(ax, site['turnover'] / row.turnover_years, float(ar_factor(site['fm'], row.fm, peak)), marker='D',
                  mfc=SITE, mec='white', ms=6)
-        factor_axis(ax, left=k % 3 == 0, bottom=k >= 6)
+        factor_axis(ax, left=k % n_columns == 0, bottom=k >= len(names) - n_columns, sparse=layout['phone'])
         ax.set_title(f'{name}\n×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f}\n'
-                     f'free fit {row.free_rmse_anchored:.3f}', fontsize=KEY_SIZE - 1.5, loc='left')
-    for ax in axes[-1]:
-        ax.set_xlabel('T factor', fontsize=KEY_SIZE)
-    for ax in axes[:, 0]:
-        ax.set_ylabel('A$_r$ factor', fontsize=KEY_SIZE)
-    colour_bar(fig, image, axes)
-    fig.suptitle(f'{MODEL_LABELS[model_name].capitalize()}, each series: factors on the '
-                 f'{SHORT_SOURCE_LABELS["products"]}', fontsize=KEY_SIZE, x=.02, ha='left')
-    fig.legend(handles=legend_items(site=True), loc='outside lower center', ncols=2, frameon=False,
-               fontsize=KEY_SIZE - 1)
-    save(fig, FIGURES / f'{SCAN}_series_{model_name}')
+                     f'free fit {row.free_rmse_anchored:.3f}', fontsize=layout['series_title'], loc='left')
+        if k >= len(names) - n_columns:
+            ax.set_xlabel('T factor', fontsize=KEY_SIZE)
+        if k % n_columns == 0:
+            ax.set_ylabel(AGE_LABELS[variant][1], fontsize=KEY_SIZE)
+    colour_bar(fig, image, axes, horizontal=layout['phone'])
+    gap = '\n' if layout['phone'] else ' '
+    fig.suptitle(heading(variant, peak, f'{MODEL_LABELS[model_name].capitalize()}, each series:{gap}factors on the '
+                                        f'{SHORT_SOURCE_LABELS["products"]}'), fontsize=KEY_SIZE, x=.02, ha='left')
+    if layout['phone']:
+        for spare in axes.flat[len(names):]:
+            spare.axis('off')
+        # Its left edge in the spare cell's unused label margin, so the longest entry stays inside the figure.
+        axes.flat[-1].legend(handles=legend_items(site=True), loc='center left', bbox_to_anchor=(-.28, .5),
+                             handlelength=1.5, frameon=False, fontsize=KEY_SIZE - 1.5)
+    else:
+        fig.legend(handles=legend_items(site=True), loc='outside lower center', ncols=2, frameon=False,
+                   fontsize=KEY_SIZE - 1)
+    save(fig, FIGURES / f'{SCAN}{VARIANTS[variant]}_series_{model_name}')
     plt.close(fig)
 
 
-def figures():
-    grid, pooled_table, summary_table = (read_output(table_path(key)) for key in ('grid', 'pooled', 'summary'))
+def figures(variant=None):
+    grid, pooled_table, summary_table = (read_output(table_path(key, variant))
+                                         for key in ('grid', 'pooled', 'summary'))
     draws = pd.concat([read_output(draws_table(prior)) for prior in PRIORS])
     scanned = inputs()
+    peak = bomb_peak(variant)[0]
     for source in SOURCES:
-        pooled_figure(pooled_table, summary_table, source)
+        pooled_figure(pooled_table, summary_table, source, variant, peak)
     for model_name in MODELS:
-        series_figure(grid, summary_table, scanned, draws, model_name)
+        series_figure(grid, summary_table, scanned, draws, model_name, variant, peak)
 
 
 # ---------------------------------------------------------------- main
@@ -348,16 +418,20 @@ def main():
     parser.add_argument('--n-jobs', type=int, default=1)
     parser.add_argument('--only', help='one series, to time the scan: its grid only, no pooled tables or figures')
     parser.add_argument('--figures-only', action='store_true', help='redraw the figures from the saved tables')
+    parser.add_argument('--bomb-reference', choices=['soil'],
+                        help="the Balesdent scan's variant: scale ln(B/Fm), B the single-pool bomb peak")
     args = parser.parse_args()
+    variant = args.bomb_reference
     if args.figures_only:
-        figures()
+        figures(variant)
         return
+    peak, peak_turnover = bomb_peak(variant)
 
     data = series_data()
     if args.only:
         data = {args.only: data[args.only]}
     scanned = inputs()
-    jobs = [dict(series=series, model=model_name, source=source, c_T=c_t, **scanned[(name, source)])
+    jobs = [dict(series=series, model=model_name, source=source, c_T=c_t, peak=peak, **scanned[(name, source)])
             for name, series in data.items() for model_name in MODELS for source in SOURCES
             if not scanned[(name, source)]['copy'] for c_t in GRID]
     # Workers import this module by name: run as __main__, its functions would not unpickle there.
@@ -374,11 +448,15 @@ def main():
         print(grid.groupby(KEYS).rmse.agg(['count', 'min']).to_string())
         return
     pooled_table = pooled(grid)
-    summary_table = summary(grid, pooled_table, saved('series'), free_fits(), scanned)
+    summary_table = summary(grid, pooled_table, saved('series'), free_fits(), scanned, peak)
+    if variant is not None:  # as the Balesdent scan's summary of this variant
+        summary_table['reference_fm'] = peak
+        summary_table['reference_apparent_age_years'] = -np.log(peak) / LAMBDA_14C
+        summary_table['reference_pool_turnover_years'] = peak_turnover
     for key, frame in dict(grid=grid, pooled=pooled_table, summary=summary_table).items():
-        frame.to_csv(table_path(key), index=False)
+        frame.to_csv(table_path(key, variant), index=False)
     print(summary_table.to_string(index=False, float_format=lambda v: f'{v:.4g}'))
-    figures()
+    figures(variant)
 
 
 if __name__ == '__main__':

@@ -2,8 +2,9 @@
 
 notebooks/experimental/bare_fallow_ar_turnover_scan.py scales T by c_T and A_r by c_Ar and scores each cell as
 the imposed check scores its one imposed curve. At c_T = c_Ar = 1 it must give back the check's RMSE exactly; the
-first test reads both saved tables, so it runs where the scan has run (it skips without them). The pooled map
-weights every sampling date equally and is blank where any series is.
+first test reads both saved tables, so it runs where the scan has run (it skips without them), for the default
+scaling and for the Balesdent scan's bomb-peak variant. The pooled map weights every sampling date equally and is
+blank where any series is. The variant maps a factor c to Fm = B (Fm / B)**c, and the free fit's coordinate inverts it.
 """
 import numpy as np
 import pandas as pd
@@ -11,10 +12,12 @@ import pytest
 
 import notebooks.experimental.bare_fallow_ar_turnover_scan as scan
 from notebooks.experimental.bare_fallow_imposed_check import GROUPS, MODELS, SOURCES
+from soil_diskin.experimental.radiocarbon import scaled_fraction_modern
 
 
-def test_unit_cell_is_the_imposed_check():
-    grid_path, check_path = scan.table_path('grid'), scan.RESULTS / 'bare_fallow_imposed_check_series.csv'
+@pytest.mark.parametrize('variant', list(scan.VARIANTS))
+def test_unit_cell_is_the_imposed_check(variant):
+    grid_path, check_path = scan.table_path('grid', variant), scan.RESULTS / 'bare_fallow_imposed_check_series.csv'
     if not (grid_path.exists() and check_path.exists()):
         pytest.skip('needs the saved scan and check tables (run both scripts first)')
     grid = pd.read_csv(grid_path)
@@ -51,3 +54,16 @@ def test_pooled_weights_every_date_and_blanks_a_failed_cell():
     assert np.isnan(pooled.loc[(GROUPS['all'], 2.)].rmse_series)
     assert pooled.loc[(GROUPS['all'], 2.)].n_blank == 1
     np.testing.assert_allclose(pooled.loc[(GROUPS['arable'], 2.)].rmse_points, .5, rtol=1e-15)
+
+
+def test_bomb_peak_factor_maps_fm_across_one_and_back():
+    peak, fm = 1.2123, np.array([.924, .988, 1.011])
+    factors = np.array([.01, .5, 1., 3.])
+    targets = scaled_fraction_modern(fm, factors, peak)
+    np.testing.assert_allclose(targets, peak * (fm / peak)**factors[:, None], rtol=1e-14)
+    assert targets[0].min() > 1.2 and targets[-1].max() < fm.min()  # c -> 0 nears B, above 1; c > 1 goes older
+    for i, factor in enumerate(factors):
+        np.testing.assert_allclose(scan.ar_factor(targets[i], fm, peak), factor, rtol=1e-12)
+    # Fm 1.07, a free fit's, sits at a positive factor from 0.924 under the variant, at none under the default.
+    assert scan.ar_factor(1.07, .924, peak) > 0 and np.isnan(scan.ar_factor(1.07, .924))
+    assert np.isnan(scan.ar_factor(1.3, .924, peak))  # beyond B: on the other side of the reference
