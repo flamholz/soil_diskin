@@ -7,7 +7,8 @@ scaling and for the Balesdent scan's bomb-peak variant. The pooled map weights e
 blank where any series is. The variant maps a factor c to Fm = B (Fm / B)**c, and the free fit's coordinate inverts it.
 The scan raises the caps on the age distribution's width and every other analysis keeps the packages' own; the
 lognormal's wider evaluator agrees with the narrow one inside its bounds, and the power law past width 700, which keeps
-its width instead of t_max, is the power law up to 700 and its definition beyond.
+its width instead of t_max, is the power law up to 700 and its definition beyond, with t_max and the mean age the
+floats they are wherever a float holds them. The caps check's ceiling and its table are checked on known cases.
 """
 import inspect
 
@@ -17,9 +18,13 @@ import pandas as pd
 import pytest
 
 import notebooks.experimental.bare_fallow_ar_turnover_scan as scan
-from notebooks.experimental.bare_fallow_imposed_check import ATMOSPHERE_CSV, GROUPS, MODELS, SOURCES, calibrate
+import notebooks.experimental.bare_fallow_ar_turnover_scan_caps_check as caps_check
+from notebooks.experimental.bare_fallow_imposed_check import (ATMOSPHERE_CSV, GROUPS, MODELS, SOURCES, calibrate,
+                                                              radiocarbon_tools)
+from soil_diskin import powerlaw_calibration
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.continuum_models import PowerLawDisKin
+from soil_diskin.experimental import lognormal
 from soil_diskin.experimental.lognormal import BOUNDS, cached_radiocarbon, fit_observation as fit_lognormal
 from soil_diskin.experimental.radiocarbon import scaled_fraction_modern
 from soil_diskin.powerlaw_calibration import (WIDE, WIDTH_GRID, PowerLawAtmosphere, WidePowerLaw, fit_model,
@@ -81,13 +86,42 @@ def test_bomb_peak_factor_maps_fm_across_one_and_back():
     assert np.isnan(scan.ar_factor(1.3, .924, peak))  # beyond B: on the other side of the reference
 
 
-def test_package_caps_are_unchanged_and_the_scan_raises_them():
-    # Every other analysis calibrates with the packages' caps: lognormal (mu, sigma) <= (10, 5), width <= 600.
-    assert BOUNDS == ((-15., .01), (10., 5.))
-    np.testing.assert_array_equal(WIDTH_GRID, np.r_[1e-8, np.arange(.25, 32., .25), np.geomspace(32., 600., 24)])
-    defaults = inspect.signature(calibrate).parameters
-    assert defaults['lognormal_bounds'].default is BOUNDS and defaults['width_grid'].default is WIDTH_GRID
-    assert defaults['lognormal_tails'].default is None  # every node summed, as 03b did
+# The packages' caps, written out: every other analysis calibrates with them.
+PACKAGE_LOGNORMAL_BOUNDS = ((-15., .01), (10., 5.))  # (mu, sigma) lower, upper
+PACKAGE_WIDTH_GRID = np.r_[1e-8, np.arange(.25, 32., .25), np.geomspace(32., 600., 24)]
+
+
+def test_package_caps_are_unchanged_and_the_scan_raises_them(monkeypatch):
+    # By value, at every default that carries a cap, and at the bounds each fit hands its least squares.
+    assert BOUNDS == PACKAGE_LOGNORMAL_BOUNDS
+    np.testing.assert_array_equal(WIDTH_GRID, PACKAGE_WIDTH_GRID)
+    for function, bounds, tails in [(cached_radiocarbon, 'bounds', 'tails'),
+                                    (radiocarbon_tools, 'lognormal_bounds', 'lognormal_tails'),
+                                    (calibrate, 'lognormal_bounds', 'lognormal_tails')]:
+        parameters = inspect.signature(function).parameters
+        assert parameters[bounds].default == PACKAGE_LOGNORMAL_BOUNDS, function.__name__
+        assert parameters[tails].default is None, function.__name__  # every node summed, as 03b did
+    for function in [fit_observation, fit_model, calibrate]:
+        np.testing.assert_array_equal(inspect.signature(function).parameters['width_grid'].default,
+                                      PACKAGE_WIDTH_GRID, err_msg=function.__name__)
+    assert cached_radiocarbon(ATMOSPHERE).bounds == PACKAGE_LOGNORMAL_BOUNDS
+    handed = []
+
+    def spy(least_squares):
+        def recorded(*args, bounds, **kwargs):
+            handed.append(np.array(bounds))
+            return least_squares(*args, bounds=bounds, **kwargs)
+        return recorded
+    monkeypatch.setattr(lognormal, 'least_squares', spy(lognormal.least_squares))
+    monkeypatch.setattr(powerlaw_calibration, 'least_squares', spy(powerlaw_calibration.least_squares))
+    evaluator = cached_radiocarbon(ATMOSPHERE)
+    fit_lognormal(ATMOSPHERE, evaluator, 10., .5)
+    fit_lognormal(ATMOSPHERE, lambda mu, sigma: evaluator(mu, sigma), 10., .5)  # an evaluator without .bounds
+    assert len(handed) == 6 and all(np.array_equal(bounds, PACKAGE_LOGNORMAL_BOUNDS) for bounds in handed)
+    handed.clear()
+    fit_observation(PowerLawAtmosphere(ATMOSPHERE), 10., 1e-32)  # no root: the least-squares fallback
+    assert len(handed) == 5 and all(np.array_equal(bounds, [[-20., 1e-8], [20., 600.]]) for bounds in handed)
+    # The scan raises them: the lognormal's upper bounds, the widths past 600.
     (mu_lo, sigma_lo), (mu_hi, sigma_hi) = scan.CAPS['lognormal_bounds']
     assert (mu_lo, sigma_lo) == BOUNDS[0] and mu_hi > BOUNDS[1][0] and sigma_hi > BOUNDS[1][1]
     np.testing.assert_array_equal(scan.CAPS['width_grid'][:len(WIDTH_GRID)], WIDTH_GRID)
@@ -138,6 +172,45 @@ def test_wide_power_law_is_the_power_law_up_to_700_and_its_limit_past_it():
     np.testing.assert_allclose(fitted.width, width, rtol=1e-10)
 
 
+@pytest.mark.parametrize('t_min, width', [
+    (0.003211758800472591, 709.9583465885339),  # Rothamsted, bomb-peak map, T x10^(-33/40), A_r x10^(53/40): A ~1e303
+    (1., 712.),  # t_max = e^712 overflows a float, A = t_max / (w - gamma) does not
+    (0.002906198591868761, 1231.0517015004452),  # A ~ 1e529: no float holds it; its log10 is kept
+])
+def test_wide_power_law_mean_age_and_t_max_are_finite_wherever_a_float_holds_them(t_min, width):
+    mpmath.mp.dps = 60
+    tmin, w = mpmath.mpf(t_min), mpmath.mpf(width)
+    t_max = tmin * mpmath.exp(w)
+    age = t_max * mpmath.exp(-mpmath.exp(-w)) / mpmath.e1(mpmath.exp(-w)) - tmin
+    model = WidePowerLaw(t_min, width)
+    for value, log10_value, exact in [(model.t_max, model.log10_t_max, t_max), (model.A, model.log10_A, age)]:
+        np.testing.assert_allclose(log10_value, float(mpmath.log10(exact)), rtol=1e-14)
+        if exact < np.finfo(float).max:
+            np.testing.assert_allclose(value, float(exact), rtol=1e-12)
+        else:
+            assert value == np.inf
+    # Its radiocarbon and survival are those of t_max = inf, bit for bit: 1/t_max is below 1e-305.
+    evaluator, ages = PowerLawAtmosphere(ATMOSPHERE), np.array([1., 10., 80.])
+    limit = WidePowerLaw(t_min, width)
+    limit.t_max = np.inf
+    np.testing.assert_array_equal(np.r_[model.T, model.cdfA(ages), evaluator(model), evaluator.exact(model)],
+                                  np.r_[limit.T, limit.cdfA(ages), evaluator(limit), evaluator.exact(limit)])
+
+
+def test_scan_exports_the_finite_mean_age_and_its_log10():
+    # Both power-law cells of Rothamsted at T x10^(-33/40), A_r x10^(53/40) on the bomb-peak map.
+    series = dict(t=np.array([1., 10.]), ratio=np.array([.9, .6]))
+    rows = [scan.scan_column(series, 'powerlaw', turnover, fm, 1., factors=np.array([1.]))[0]
+            for turnover, fm in [(2.2783610901331754, 0.02181770799749847),  # products: width 709.96
+                                 (3.576003218065695, 0.01266615947337948)]]  # site data: width 1231
+    assert [row['calibration_status'] for row in rows] == ['calibrated'] * 2
+    np.testing.assert_allclose([row['log10_mean_age_years'] for row in rows], [302.98686, 529.01221], atol=1e-5)
+    np.testing.assert_allclose(rows[0]['mean_age_years'], 10**rows[0]['log10_mean_age_years'], rtol=1e-12)
+    assert rows[1]['mean_age_years'] == np.inf
+    lognormal = scan.scan_column(series, 'lognormal', 10., .5, 1., factors=np.array([1.]))[0]
+    np.testing.assert_allclose(lognormal['log10_mean_age_years'], np.log10(lognormal['mean_age_years']), rtol=1e-15)
+
+
 @pytest.mark.parametrize('turnover, fm', [(0.1708529788259249, 1.118951408124295),  # Rothamsted (x0.011, x0.42)
                                           (5.852638124670987, 1.1612763819818537)])  # Askov B4 site (x0.63, x0.21)
 def test_wider_widths_keep_a_fallback_fit_the_default_calibrates(turnover, fm):
@@ -148,3 +221,30 @@ def test_wider_widths_keep_a_fallback_fit_the_default_calibrates(turnover, fm):
     new, _ = fit_model(evaluator, turnover, fm, scan.CAPS['width_grid'])
     assert old['calibration_status'] == new['calibration_status'] == 'calibrated' and old['n_roots'] == 0
     assert (new['t_min'], new['t_max']) == (old['t_min'], old['t_max'])
+
+
+def test_fallback_starts_inside_its_bounds_when_the_target_is_out_of_reach():
+    # Fm 1e-32 at T = 10 is below every width's: the grid's nearest is its widest, 1e30, past the fallback's bound.
+    evaluator = PowerLawAtmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
+    fit, _ = fit_model(evaluator, 10., 1e-32, scan.CAPS['width_grid'])
+    assert fit['calibration_status'] != 'calibrated' and fit['n_roots'] == 0
+
+
+def test_caps_check_ceiling_is_the_single_pools_peak_and_its_table_flags_a_broken_claim():
+    peak, peak_turnover = scan.bomb_peak('soil')
+    lognormal_top, powerlaw_top = (caps_check.ceiling(model, peak_turnover) for model in ('lognormal', 'powerlaw'))
+    assert peak - 1e-4 < lognormal_top <= peak * (1 + 1e-9)  # the narrowest lognormal is nearly the single pool
+    assert 1.19 < powerlaw_top < peak
+    cells = pd.DataFrame(dict(name='a', model=['lognormal'] * 3 + ['powerlaw'] * 3, source='products', c_T=1.,
+                              c_Ar=[1., 2., 3.] * 2, turnover_years=10., fm=[.5, .9, 1.5] * 2,
+                              mean_age_years=[50., np.nan, np.nan] * 2, rmse=[.1, np.nan, np.nan] * 2))
+    after = cells.assign(mean_age_years=[50., 70., np.nan] * 2, rmse=[.1, .2, np.nan] * 2)
+    ceiling_at = {model: {10.: 1.} for model in MODELS}
+    table = caps_check.compare(cells, after, ceiling_at)
+    assert table[['calibrated_before', 'still_calibrated', 'moved', 'calibrated_now', 'grey_above_ceiling',
+                  'grey_at_or_below_ceiling']].values.tolist() == [[1, 1, 0, 2, 1, 0]] * 2
+    assert caps_check.failures(table).empty
+    moved = after.assign(rmse=[.1 + 1e-6, .2, np.nan, .1, .2, np.nan])
+    reachable = after.assign(rmse=[.1, np.nan, np.nan] * 2, mean_age_years=[50., np.nan, np.nan] * 2)
+    assert caps_check.failures(caps_check.compare(cells, moved, ceiling_at)).model.tolist() == ['lognormal']
+    assert caps_check.failures(caps_check.compare(cells, reachable, ceiling_at)).model.tolist() == list(MODELS)

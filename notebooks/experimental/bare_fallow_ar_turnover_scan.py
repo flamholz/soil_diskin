@@ -22,7 +22,9 @@ Inputs: the check's two sources, indirect estimates of NPP and radiocarbon ('pro
 values where it has them, else products'; a series whose site data are all products' copies its products grid).
 
 Writes results/experimental/bare_fallow_ar_turnover_scan_{grid,pooled,summary}.csv:
-  grid     per series, model, source and (c_T, c_Ar): T, Fm, calibration status, mean age A, n dates, RMSE
+  grid     per series, model, source and (c_T, c_Ar): T, Fm, calibration status, n dates, RMSE, mean age A and
+           log10 A: past a width of 700 the power law's A may pass the largest float (1.8e308), where A is inf
+           and log10 A still gives it
   pooled   per group (grassland-prior, arable-prior, all nine), model, source and cell: the RMSE over every
            sampling date of the group weighted equally (rmse_points, the headline: the Balesdent scan weights
            every record equally), and with series weighted equally (rmse_series); blank where any series of the
@@ -86,7 +88,8 @@ SCAN = 'bare_fallow_ar_turnover_scan'
 KEY_SIZE = 10.5  # type size of labels and legends, readable at phone width
 # The caps on the age distribution's width, raised from the packages' (lognormal sigma <= 5 with mu <= 10, power-law
 # width ln(t_max / t_min) <= 600) so the top of the maps fills (Yinon, 2026-12-19). Lognormal sigma <= 20 with
-# mu <= 210 reaches Fm 1e-21 at every T on the maps, below their lowest Fm (4e-18); its cached radiocarbon stays
+# mu <= 210 reaches Fm 3.4e-21 at the shortest T on the maps (0.08 years) and less at longer T (1e-23 at 8928
+# years), below their lowest Fm (4.5e-18); its cached radiocarbon stays
 # within 1e-12 of adaptive quadrature there, and its sum over the 14 sigma about the stock's centre (lognormal_tails)
 # within 1e-13 of the whole grid's. The power law's Fm falls only as ln(w)/w, so its widths continue geometrically
 # (factor ~2) to 1e30 (Fm ~ 1e-29), past 700 as soil_diskin.powerlaw_calibration.WidePowerLaw.
@@ -117,10 +120,12 @@ def scan_column(series, model_name, turnover, fm, c_t, factors=GRID, peak=1.):
     for c_ar, target in zip(factors, scaled_fraction_modern([fm], factors, peak)[:, 0], strict=True):
         model, status = calibrate(model_name, turnover * c_t, target, **CAPS)
         row = dict(c_T=c_t, c_Ar=c_ar, turnover_years=turnover * c_t, fm=target, calibration_status=status,
-                   n=len(t), mean_age_years=np.nan, rmse=np.nan)
+                   n=len(t), mean_age_years=np.nan, log10_mean_age_years=np.nan, rmse=np.nan)
         if model is not None:
             residual = ratio - survival(model, t)
-            row |= dict(mean_age_years=float(model.A), rmse=np.sqrt(np.mean(residual**2)))
+            row |= dict(mean_age_years=float(model.A), log10_mean_age_years=float(getattr(model, 'log10_A',
+                                                                                          np.log10(model.A))),
+                        rmse=np.sqrt(np.mean(residual**2)))
         rows.append(row)
     return rows
 

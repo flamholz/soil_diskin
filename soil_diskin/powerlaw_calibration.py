@@ -87,24 +87,32 @@ WIDE = 700.
 class WidePowerLaw(PowerLawDisKin):
     """The alpha = 1 power law of t_min and width w = ln(t_max / t_min), at any width.
 
-    Up to WIDE it is PowerLawDisKin(t_min, t_min / e^-w), number for number. Past WIDE it keeps w instead of
-    t_max, which is inf: E1(t_min / t_max) is w - gamma, so T = t_min (w - gamma); the radiocarbon decay rate
-    1/t_max + lambda is lambda, as PowerLawAtmosphere computes it; and the age CDF,
+    Up to WIDE it is PowerLawDisKin(t_min, t_min / e^-w), number for number. Past WIDE it works from w, not from
+    t_max, which nears or passes float overflow: E1(t_min / t_max) is w - gamma, so T = t_min (w - gamma); the
+    radiocarbon decay rate 1/t_max + lambda is lambda, as PowerLawAtmosphere computes it; and the age CDF,
     1 - E1((t_min + a) / t_max) / E1(t_min / t_max), is ln(1 + a / t_min) / (w - gamma), the two E1 differenced
     in closed form (the terms dropped are below e^-w (1 + a / t_min) < 1e-290 at the ages and widths used).
-    The mean age, about t_min e^w / (w - gamma), overflows to inf.
+    t_max = t_min e^w and the mean age A = t_max e^-r / E1(r) - t_min (r = e^-w, so e^-r = 1) are taken from
+    their logarithms: each is the float it is where a float holds it, inf (np.exp's overflow) where none does, and
+    log10_t_max and log10_A keep the value either way. 1/t_max < 1e-305 then leaves the radiocarbon decay rate at
+    lambda to the bit, so the radiocarbon and the age CDF are those of t_max = inf.
     """
 
     def __init__(self, t_min, width, atm=None):
         self.width = width
         if width <= WIDE:
             super().__init__(t_min, t_min / np.exp(-width), atm=atm)
+            self.log10_t_max, self.log10_A = np.log10(self.t_max), np.log10(self.A)
             return
         super(PowerLawDisKin, self).__init__(atm=atm)
-        self.t_min, self.t_max, self.I = t_min, np.inf, None
+        self.t_min, self.I = t_min, None
         self.e1_term = width - np.euler_gamma
         self.T = t_min * self.e1_term
-        self.A = np.inf
+        log_t_max = np.log(t_min) + width
+        log_age = log_t_max - np.log(self.e1_term)  # t_min is below e^-w of A: it drops out of the log
+        with np.errstate(over='ignore'):
+            self.t_max, self.A = np.exp(log_t_max), np.exp(log_age) - t_min
+        self.log10_t_max, self.log10_A = log_t_max / np.log(10), log_age / np.log(10)
 
     def cdfA(self, a):
         if self.width <= WIDE:
@@ -152,10 +160,12 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
             scale = np.exp(params[0])
             return [scale - 1., atmosphere_evaluator(model_at(params[1], scale)) / fm - 1.]
 
-        # Bounded by the widest trial width a float t_max holds: the least squares' path depends on its bounds, and
-        # where two exact widths share one grid step near the peak of Fm, on which one it reaches.
+        # Bounded by the widest trial width up to WIDE (600 on both grids, as before widths past it): the least
+        # squares' path depends on its bounds, and where two exact widths share one grid step near the peak of Fm,
+        # on which one it reaches. The starts are clipped to the bounds: the grid's nearest width lies past them
+        # when the target is below every width's Fm (Fm 1e-32 at T = 10).
         widest = width_grid[width_grid <= WIDE][-1]
-        starts = np.unique([width_grid[np.argmin(np.abs(errors))], .1, 5., 15., 35.])
+        starts = np.unique(np.clip([width_grid[np.argmin(np.abs(errors))], .1, 5., 15., 35.], width_grid[0], widest))
         fits = [least_squares(residual, [0., start], bounds=([-20., width_grid[0]],
                              [20., widest]), ftol=1e-13, xtol=1e-13, gtol=1e-13)
                 for start in starts]
