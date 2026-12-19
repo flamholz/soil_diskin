@@ -223,8 +223,11 @@ def factor_axis(ax, left=True, bottom=True, sparse=False):
         ticks[-1].label1.set_horizontalalignment('right')
 
 
-def draw_map(ax, cells, value, norm, free_level):
-    """The RMSE map: the measured point, the minimum, 5% above it, the free fit's RMSE and the Balesdent range."""
+def draw_map(ax, cells, value, norm, free_level, ring=False):
+    """The RMSE map: the measured point, the minimum, 5% above it, the free fit's RMSE and the Balesdent range.
+
+    `ring` draws the measured point as an open ring over every other mark, so a site-data diamond on it shows.
+    """
     matrix = cells.pivot(index='c_Ar', columns='c_T', values=value)
     x, y, z = matrix.columns.to_numpy(), matrix.index.to_numpy(), matrix.to_numpy()
     ax.set_facecolor(BLANK)
@@ -237,7 +240,10 @@ def draw_map(ax, cells, value, norm, free_level):
     low, high = FACTORS[0], FACTORS[-1]
     ax.plot([low, high, high, low, low], [low, low, high, high, low], color=BALESDENT_INK, lw=.9, ls=':', zorder=3)
     ax.plot(best.c_T, best.c_Ar, '*', color='#faac32', mec='#232a30', mew=.75, ms=11, zorder=9, clip_on=False)
-    ax.plot(1, 1, 'o', mfc='white', mec=LEVEL_INK, ms=6, mew=1, zorder=6)
+    if ring:
+        ax.plot(1, 1, 'o', mfc='none', mec=LEVEL_INK, ms=11, mew=1.4, zorder=10)
+    else:
+        ax.plot(1, 1, 'o', mfc='white', mec=LEVEL_INK, ms=6, mew=1, zorder=6)
     return image
 
 
@@ -268,13 +274,19 @@ def shared_norm(values):
     return colors.LogNorm(low, high) if high > 10 * low else colors.Normalize(low, high)
 
 
-def legend_items(free=True, site=False):
+def legend_items(free=True, site=False, phone=False):
+    """The maps' key; `phone` is the variant's wording: grey as a failed calibration, the free fit's RMSE as reset."""
     blank = 'no model matches that T and Fm' + ('' if free else ' at some series')
+    if phone:
+        blank = 'grey: calibration failed' + ('\n(no model gives that T and Fm)' if free else ' at a series of the group')
+    measured = (dict(mfc='none', mec=LEVEL_INK, ms=10, mew=1.4) if phone else dict(mfc='white', mec=LEVEL_INK))
+    reset = 'reset free fit: the free-fit curve\nset to C(0) = 1, not refitted'
     items = [Patch(facecolor=BLANK, label=blank),
-             Line2D([], [], marker='o', ls='', mfc='white', mec=LEVEL_INK, label='measured (×1, ×1)'),
+             Line2D([], [], marker='o', ls='', label='measured (×1, ×1)', **measured),
              Line2D([], [], marker='*', ls='', color='#faac32', mec='#232a30', ms=11, label='minimum'),
              Line2D([], [], color=LEVEL_INK, label='5% above the minimum'),
-             Line2D([], [], color=FREE_LEVEL, ls='--', lw=1.4, label="free fit's RMSE (curve reset to 1)"),
+             Line2D([], [], color=FREE_LEVEL, ls='--', lw=1.4,
+                    label="reset free fit's RMSE" if phone else "free fit's RMSE (curve reset to 1)"),
              Line2D([], [], color='#9a9a9a', ls=':', label="Balesdent scan's range (×0.1 to ×10)")]
     if free:
         items += [Line2D([], [], marker='+', ls='', color=FREE, ms=12, mew=1.6,
@@ -283,6 +295,8 @@ def legend_items(free=True, site=False):
                          label='on the edge: off the map that way')]
     if site:
         items += [Line2D([], [], marker='D', ls='', mfc=SITE, mec='white', ms=6, label='site data')]
+    if phone:
+        items += [Line2D([], [], ls='', label=reset)]
     return items
 
 
@@ -336,10 +350,10 @@ def pooled_figure(pooled_table, summary_table, source, variant=None, peak=1.):
             ax = axes[i, j]
             row = rows.loc[(label, model_name)]
             image = draw_map(ax, part[(part.group == label) & (part.model == model_name)], 'rmse_points', norm,
-                             row.free_rmse_anchored)
+                             row.free_rmse_anchored, ring=layout['phone'])
             factor_axis(ax, left=j == 0, bottom=i == len(GROUPS) - 1, sparse=layout['phone'])
             title = (f'{label}, {MODEL_LABELS[model_name]}\n×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f}\n'
-                     f'free fit {row.free_rmse_anchored:.3f}' if layout['phone'] else
+                     f'reset free fit {row.free_rmse_anchored:.3f}' if layout['phone'] else
                      f'{label}, {MODEL_LABELS[model_name]}\n{numbers(row)}')
             ax.set_title(title, fontsize=KEY_SIZE - 1, loc='left')
     for ax in axes[-1]:
@@ -349,7 +363,7 @@ def pooled_figure(pooled_table, summary_table, source, variant=None, peak=1.):
     colour_bar(fig, image, axes, horizontal=layout['phone'])
     fig.suptitle(heading(variant, peak, f'Bare fallows, every sampling date pooled\nfactors on the '
                                         f'{SHORT_SOURCE_LABELS[source]}'), fontsize=KEY_SIZE, x=.02, ha='left')
-    fig.legend(handles=legend_items(free=False), loc='outside lower center', ncols=1 if layout['phone'] else 2,
+    fig.legend(handles=legend_items(free=False, phone=layout['phone']), loc='outside lower center', ncols=1 if layout['phone'] else 2,
                frameon=False, fontsize=KEY_SIZE - 1)
     save(fig, FIGURES / f"{SCAN}{VARIANTS[variant]}_pooled_{source.replace(' ', '_')}")
     plt.close(fig)
@@ -366,7 +380,7 @@ def series_figure(grid, summary_table, scanned, draws, model_name, variant=None,
     fig, axes = plt.subplots(n_rows, n_columns, figsize=layout['series_size'], layout='constrained')
     for k, (ax, name) in enumerate(zip(axes.flat[:len(names)], names, strict=True)):
         row = rows.loc[name]
-        image = draw_map(ax, part[part.name == name], 'rmse', norm, row.free_rmse_anchored)
+        image = draw_map(ax, part[part.name == name], 'rmse', norm, row.free_rmse_anchored, ring=layout['phone'])
         x, y = free_region(draws[(draws.name == name) & (draws.model == model_name)], row.turnover_years, row.fm,
                            peak)
         ax.plot(x, y, color=FREE, lw=1.1, ls=':', zorder=4)
@@ -377,7 +391,8 @@ def series_figure(grid, summary_table, scanned, draws, model_name, variant=None,
                  mfc=SITE, mec='white', ms=6)
         factor_axis(ax, left=k % n_columns == 0, bottom=k >= len(names) - n_columns, sparse=layout['phone'])
         ax.set_title(f'{name}\n×1 {row.rmse_unscaled:.3f} · min {row.rmse_best:.3f}\n'
-                     f'free fit {row.free_rmse_anchored:.3f}', fontsize=layout['series_title'], loc='left')
+                     f"{'reset free fit' if layout['phone'] else 'free fit'} {row.free_rmse_anchored:.3f}",
+                     fontsize=layout['series_title'], loc='left')
         if k >= len(names) - n_columns:
             ax.set_xlabel('T factor', fontsize=KEY_SIZE)
         if k % n_columns == 0:
@@ -390,7 +405,7 @@ def series_figure(grid, summary_table, scanned, draws, model_name, variant=None,
         for spare in axes.flat[len(names):]:
             spare.axis('off')
         # Its left edge in the spare cell's unused label margin, so the longest entry stays inside the figure.
-        axes.flat[-1].legend(handles=legend_items(site=True), loc='center left', bbox_to_anchor=(-.28, .5),
+        axes.flat[-1].legend(handles=legend_items(site=True, phone=True), loc='center left', bbox_to_anchor=(-.28, .5),
                              handlelength=1.5, frameon=False, fontsize=KEY_SIZE - 1.5)
     else:
         fig.legend(handles=legend_items(site=True), loc='outside lower center', ncols=2, frameon=False,
