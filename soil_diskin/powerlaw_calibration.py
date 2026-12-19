@@ -79,28 +79,70 @@ class PowerLawAtmosphere:
 # allow a long slow tail. Both endpoints preserve finite, strictly ordered times.
 WIDTH_GRID = np.r_[1e-8, np.arange(.25, 32., .25), np.geomspace(32., 600., 24)]
 
+# Past this width t_max = t_min e^w nears float overflow (at w ~ 705 for T ~ 10^4 years), while
+# E1(e^-w) = w - gamma + e^-w - ... is w - gamma to double precision (e^-w < 1e-304).
+WIDE = 700.
 
-def fit_observation(atmosphere_evaluator, turnover, fm):
+
+class WidePowerLaw(PowerLawDisKin):
+    """The alpha = 1 power law of t_min and width w = ln(t_max / t_min), at any width.
+
+    Up to WIDE it is PowerLawDisKin(t_min, t_min / e^-w), number for number. Past WIDE it keeps w instead of
+    t_max, which is inf: E1(t_min / t_max) is w - gamma, so T = t_min (w - gamma); the radiocarbon decay rate
+    1/t_max + lambda is lambda, as PowerLawAtmosphere computes it; and the age CDF,
+    1 - E1((t_min + a) / t_max) / E1(t_min / t_max), is ln(1 + a / t_min) / (w - gamma), the two E1 differenced
+    in closed form (the terms dropped are below e^-w (1 + a / t_min) < 1e-290 at the ages and widths used).
+    The mean age, about t_min e^w / (w - gamma), overflows to inf.
+    """
+
+    def __init__(self, t_min, width, atm=None):
+        self.width = width
+        if width <= WIDE:
+            super().__init__(t_min, t_min / np.exp(-width), atm=atm)
+            return
+        super(PowerLawDisKin, self).__init__(atm=atm)
+        self.t_min, self.t_max, self.I = t_min, np.inf, None
+        self.e1_term = width - np.euler_gamma
+        self.T = t_min * self.e1_term
+        self.A = np.inf
+
+    def cdfA(self, a):
+        if self.width <= WIDE:
+            return super().cdfA(a)
+        return np.log1p(np.asarray(a, dtype=float) / self.t_min) / self.e1_term
+
+
+def fit_observation(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
     """Match turnover and Fm, preferring the broadest detected exact solution.
 
     At each trial width the turnover identity determines t_min. When Fm has
     no root at the target turnover, minimize the two relative errors jointly.
+    `width_grid` holds the trial widths, its ends the widths allowed.
     """
+    return fit_model(atmosphere_evaluator, turnover, fm, width_grid)[0]
+
+
+def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
+    """fit_observation's result and the WidePowerLaw it describes, which widths past WIDE need."""
     if not np.isfinite([turnover, fm]).all() or min(turnover, fm) <= 0:
         raise ValueError("positive finite turnover and Fm required")
 
     def model_at(width, scale=1.):
-        ratio = np.exp(-width)
-        t_min = turnover * scale / (np.exp(ratio) * exp1(ratio))
-        return PowerLawDisKin(t_min, t_min / ratio, atm=atmosphere_evaluator.atmosphere)
+        if width <= WIDE:
+            ratio = np.exp(-width)
+            t_min = turnover * scale / (np.exp(ratio) * exp1(ratio))
+        else:
+            t_min = turnover * scale / (width - np.euler_gamma)
+        return WidePowerLaw(t_min, width, atm=atmosphere_evaluator.atmosphere)
 
     def fm_error(width):
         return atmosphere_evaluator(model_at(width)) - fm
 
-    errors = np.array([fm_error(width) for width in WIDTH_GRID])
-    roots = list(WIDTH_GRID[errors == 0])
+    errors = np.array([fm_error(width) for width in width_grid])
+    roots = list(width_grid[errors == 0])
     for i in np.flatnonzero(errors[1:] * errors[:-1] < 0):
-        roots.append(brentq(fm_error, WIDTH_GRID[i], WIDTH_GRID[i+1], xtol=1e-12))
+        roots.append(brentq(fm_error, width_grid[i], width_grid[i+1], xtol=1e-12))
+    widest = width_grid[-1]
     if roots:
         width = max(roots)
         model = model_at(width)
@@ -110,9 +152,12 @@ def fit_observation(atmosphere_evaluator, turnover, fm):
             scale = np.exp(params[0])
             return [scale - 1., atmosphere_evaluator(model_at(params[1], scale)) / fm - 1.]
 
-        starts = np.unique([WIDTH_GRID[np.argmin(np.abs(errors))], .1, 5., 15., 35.])
-        fits = [least_squares(residual, [0., start], bounds=([-20., WIDTH_GRID[0]],
-                             [20., WIDTH_GRID[-1]]), ftol=1e-13, xtol=1e-13, gtol=1e-13)
+        # Bounded by the widest trial width a float t_max holds: the least squares' path depends on its bounds, and
+        # where two exact widths share one grid step near the peak of Fm, on which one it reaches.
+        widest = width_grid[width_grid <= WIDE][-1]
+        starts = np.unique([width_grid[np.argmin(np.abs(errors))], .1, 5., 15., 35.])
+        fits = [least_squares(residual, [0., start], bounds=([-20., width_grid[0]],
+                             [20., widest]), ftol=1e-13, xtol=1e-13, gtol=1e-13)
                 for start in starts]
         fit = min(fits, key=lambda r: (not r.success, r.cost))
         log_scale, width = fit.x
@@ -130,6 +175,6 @@ def fit_observation(atmosphere_evaluator, turnover, fm):
                 turnover_relative_residual=turnover_error, fm_residual=fm_residual,
                 objective=turnover_error**2 + (fm_residual / fm)**2,
                 calibration_status=("calibrated" if exact else "approximate_fit") if success else "fit_failed",
-                at_bound=bool(width <= WIDTH_GRID[0] + 1e-7 or width >= WIDTH_GRID[-1] - 1e-7
+                at_bound=bool(width <= width_grid[0] + 1e-7 or width >= widest - 1e-7
                               or (not roots and abs(log_scale) >= 20 - 1e-7)),
-                n_roots=len(roots), radiocarbon_quadrature_error=quadrature_error)
+                n_roots=len(roots), radiocarbon_quadrature_error=quadrature_error), model

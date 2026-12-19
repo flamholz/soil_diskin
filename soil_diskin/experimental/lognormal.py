@@ -21,6 +21,7 @@ from soil_diskin.radiocarbon_utils import AtmC14, load_atm14c
 from soil_diskin.experimental.pipeline_tables import read_output
 
 __all__ = [
+    "BOUNDS",
     "inner_integral",
     "single_pool_radiocarbon_peak",
     "lognormal_radiocarbon",
@@ -89,26 +90,45 @@ def single_pool_radiocarbon_peak(atmosphere: AtmC14) -> tuple[float, float]:
     return best_fm, turnover
 
 
-def cached_radiocarbon(atm: AtmC14):
-    """Build an Fm(mu, sigma) evaluator once per atmosphere for 03b's bounds."""
+# (mu, sigma) lower and upper bounds of 03b's fit, which the cached evaluator covers.
+BOUNDS = ((-15., .01), (10., 5.))
+
+
+def cached_radiocarbon(atm: AtmC14, bounds=BOUNDS, tails=None):
+    """Build an Fm(mu, sigma) evaluator once per atmosphere for 03b's bounds, or wider ones.
+
+    `bounds` is ((mu_lo, sigma_lo), (mu_hi, sigma_hi)); the evaluator carries it as .bounds, and
+    fit_observation fits within it. With `tails`, each evaluation sums only the nodes within that
+    many sigma of the stock's ln k centre, mu - sigma**2 (the Gaussian mass outside 14 sigma is
+    below 1e-44), which wide bounds' long grid needs for speed; None sums every node, as 03b did.
+    """
     ages, fm = atm.ages, atm.fm
     if (ages.ndim != 1 or not len(ages) or fm.shape != ages.shape
             or not np.isfinite(ages).all() or not np.isfinite(fm).all()
             or ages[0] != 0 or np.any(np.diff(ages) <= 0) or np.any(fm < 0)
             or not np.isfinite(atm.tail_fm) or atm.tail_fm < 0):
         raise ValueError('atmosphere needs increasing ages from zero and finite nonnegative fm')
-    # Step 0.005; covers mu [-15, 10], sigma [0.01, 5], plus 12-sigma tails.
-    u = np.linspace(-100., 70., 34001)
+    # Step 0.005; covers the bounds' mu and sigma plus 12-sigma tails of the stock's ln k, centred on
+    # mu - sigma**2: for the default bounds -100 to 70, 34001 nodes.
+    (mu_lo, sigma_lo), (mu_hi, sigma_hi) = bounds
+    u_lo, u_hi = mu_lo - sigma_hi**2 - 12*sigma_hi, mu_hi + 12*sigma_hi
+    u = np.linspace(u_lo, u_hi, round((u_hi-u_lo)/.005) + 1)
     response = np.array([k*inner_integral(atm, k+1/C14_MEAN_LIFE) for k in np.exp(u)])
 
     def predict_fm(mu, sigma):
-        if not (-15 <= mu <= 10 and .01 <= sigma <= 5):
+        if not (mu_lo <= mu <= mu_hi and sigma_lo <= sigma <= sigma_hi):
             raise ValueError('parameters outside the cached fitting bounds')
-        z = (u-(mu-sigma**2))/sigma
+        if tails is None:
+            nodes, values = u, response
+        else:
+            lo, hi = np.searchsorted(u, [mu-sigma**2-tails*sigma, mu-sigma**2+tails*sigma])
+            nodes, values = u[lo:hi+1], response[lo:hi+1]
+        z = (nodes-(mu-sigma**2))/sigma
         weights = np.exp(-.5*z*z)*(u[1]-u[0])/(sigma*np.sqrt(2*np.pi))
         weights[[0, -1]] *= .5
-        return float(np.sum(weights*response))
+        return float(np.sum(weights*values))
 
+    predict_fm.bounds = bounds
     return predict_fm
 
 
@@ -228,14 +248,15 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
     """Fit lognormal (mu, sigma) to one turnover and Fm, as script 03b did before Avi's refactor.
 
     Minimizes squared relative turnover/Fm errors and prefers the highest-sigma
-    exact fit. fm_evaluator is cached_radiocarbon(atm). The pipeline now fits with
+    exact fit, within the evaluator's bounds (BOUNDS for one without them).
+    fm_evaluator is cached_radiocarbon(atm). The pipeline now fits with
     soil_diskin.calibration.fit_observation(lognormal_spec(), ...), the same
     algorithm with other result names; the experiments keep this one.
     """
     del atm  # The evaluator was built for it; kept for the old call signature.
     if not np.isfinite([turnover, fm]).all() or min(turnover, fm) <= 0:
         raise ValueError('positive finite turnover and fm required')
-    lower, upper = [-15., .01], [10., 5.]  # Must match cached_radiocarbon's bounds.
+    lower, upper = (list(bound) for bound in getattr(fm_evaluator, 'bounds', BOUNDS))
 
     def moments(mu, sigma):
         T = np.exp(-mu + sigma**2/2)

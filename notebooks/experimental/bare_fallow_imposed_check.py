@@ -144,9 +144,10 @@ from notebooks.experimental.bare_fallow_prediction_tests import estimates  # noq
 from notebooks.experimental.bare_fallow_rate_fits import (  # noqa: E402
     BANDS, GRID, INK, MUTED, SEARCH, STYLES, TABLE, save)
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin  # noqa: E402
-from soil_diskin.experimental.lognormal import cached_radiocarbon, fit_observation as fit_lognormal  # noqa: E402
+from soil_diskin.experimental.lognormal import BOUNDS, cached_radiocarbon, fit_observation as fit_lognormal  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
-from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, fit_observation as fit_powerlaw  # noqa: E402
+from soil_diskin.powerlaw_calibration import (  # noqa: E402
+    WIDTH_GRID, PowerLawAtmosphere, fit_model as fit_powerlaw)
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
 RESULTS = ROOT / 'results/experimental'
@@ -179,18 +180,26 @@ SCAN = np.log(1e3)  # factors are searched within 1000-fold either way
 # ---------------------------------------------------------------- models
 
 @cache
-def radiocarbon_tools(year):
-    """Atmosphere counted back from `year`, with each calibration's evaluator."""
+def radiocarbon_tools(year, lognormal_bounds=BOUNDS, lognormal_tails=None):
+    """Atmosphere counted back from `year`, with each calibration's evaluator (the lognormal's as cached_radiocarbon
+    takes its bounds and tails)."""
     atmosphere = load_atm14c(ATMOSPHERE_CSV, reference_year=year)
-    return atmosphere, cached_radiocarbon(atmosphere), PowerLawAtmosphere(atmosphere)
+    return (atmosphere, cached_radiocarbon(atmosphere, lognormal_bounds, lognormal_tails),
+            PowerLawAtmosphere(atmosphere))
 
 
-def calibrate(model_name, turnover, fm, year=2000.):
-    """The model matching T and Fm in `year`, or the calibration status when there is no exact match."""
-    atmosphere, lognormal_fm, powerlaw_fm = radiocarbon_tools(float(year))
+def calibrate(model_name, turnover, fm, year=2000., lognormal_bounds=BOUNDS, lognormal_tails=None,
+              width_grid=WIDTH_GRID):
+    """The model matching T and Fm in `year`, or the calibration status when there is no exact match.
+
+    The caps on the age distribution's width are the packages': lognormal (mu, sigma) within BOUNDS, power-law
+    width ln(t_max / t_min) within WIDTH_GRID's ends. The A_r and T scan passes wider ones, and a window on the
+    lognormal's radiocarbon sum (lognormal_tails) that its wider grid needs for speed.
+    """
+    atmosphere, lognormal_fm, powerlaw_fm = radiocarbon_tools(float(year), lognormal_bounds, lognormal_tails)
     if model_name == 'powerlaw':
-        fit = fit_powerlaw(powerlaw_fm, turnover, fm)
-        model = PowerLawDisKin(fit['t_min'], fit['t_max']) if fit['calibration_status'] == 'calibrated' else None
+        fit, model = fit_powerlaw(powerlaw_fm, turnover, fm, width_grid)
+        model = model if fit['calibration_status'] == 'calibrated' else None
     else:
         fit = fit_lognormal(atmosphere, lognormal_fm, turnover, fm)
         model = LognormalDisKin(fit['mu'], fit['sigma']) if fit['calibration_status'] == 'calibrated' else None

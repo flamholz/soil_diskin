@@ -1,6 +1,6 @@
 # 0004: Error maps over scaled radiocarbon age and turnover, bare fallows (Dan's scan)
 
-Date: 2026-12-18. Branch: `yinonbaron/bare-fallow-imposed-AT-check`, after `4a9acfa`. Item 62. Follows note 0003 (the imposed check).
+Date: 2026-12-18 (caps raised 2026-12-19). Branch: `yinonbaron/bare-fallow-imposed-AT-check`, after `4a9acfa`. Item 62. Follows note 0003 (the imposed check).
 
 ## Goal
 
@@ -29,7 +29,7 @@ Mirrored on the fallows (`notebooks/experimental/bare_fallow_ar_turnover_scan.py
 - Each model is calibrated with the imposed check's `calibrate()`: Fm in 2000, the same calibrations, the broadest exact match. Each cell is scored as the check scores its one curve, by the RMSE of C(t)/C(0) = 1 − cdfA(t) at the sampling dates after year zero. So at (1, 1) every RMSE is the check's own.
 - Pooled maps weight every sampling date equally, as the Balesdent scan weights every record (`rmse_points`). Series weighted equally is saved beside it (`rmse_series`). A pooled cell is blank where any series of the group is blank.
 
-One difference: the check's lognormal calibration bounds σ ≤ 5, where the Balesdent scan's lognormal goes to σ = 14. So the lognormal maps have more blank cells at large A_r and large T.
+One difference: the scan's calibration caps on the width of the age distribution are its own (σ ≤ 20, power-law width past float range; "The caps raised" below), where the Balesdent scan's lognormal goes to σ = 14 and the check's to σ = 5. The check and every other analysis keep the packages' caps.
 
 **A here is A_r, not the mean age.** As in the Balesdent scan, the scaled age is the radiocarbon age A_r = −8267 ln Fm. The check's `factors.csv` (note 0003) instead moved the models' mean age A, one factor at a time.
 
@@ -46,10 +46,7 @@ One difference: the check's lognormal calibration bounds σ ≤ 5, where the Bal
   - the contour 5% above the minimum (Balesdent's);
   - a pink dashed contour at the free fit's RMSE, its curve reset to 1 at the same dates (the check's `free_rmse_anchored`), pooled over the dates as the map is. It appears only where some cell falls below it.
 - One colour scale per figure. It is logarithmic where the RMSE spans more than tenfold (the per-series figures) and linear otherwise (the pooled ones).
-- **Blank cells (the caption's rule).** A cell is grey where the calibration finds no exact match to (c_T T, Fm^c_Ar), meaning any status other than `calibrated`:
-  - lognormal: no (μ, σ) within its bounds (σ from 0.01 to 5, the mean log rate from −15 to 10) gives that T and Fm;
-  - power law: Fm has no root on its width grid (ln(t_max/t_min) up to 600) at that T.
-  - On pooled maps, a cell is grey where any series is.
+- **Blank cells (the caption's rule).** A cell is grey where the calibration finds no exact match to (c_T T, Fm^c_Ar), meaning any status other than `calibrated`. Since the caps were raised ("The caps raised" below), that happens only where the Fm lies above the highest Fm any of the model's age distributions holds at that T: no steady state gives that T and Fm. On pooled maps, a cell is grey where any series is. (Before, grey also covered the lognormal's σ > 5 or mean log rate > 10, and the power law's width ln(t_max/t_min) > 600.)
 
 ## Runs (oort)
 
@@ -177,7 +174,7 @@ Lead, 2026-12-19, on the first open question: add the Balesdent scan's bomb-peak
 - A point's coordinate is c_Ar = ln(Fm / B) / ln(Fm_measured / B). The free fits' Fm (0.58 to 1.12) all lie below B, so every free fit now has a coordinate.
 - Everything else is as in the default: the grid, the calibration, the scoring, the pooling and the marks. The maps' y-axis is labelled "peak-relative age factor", and each title gives the mapping and B.
 - Outputs take the name `bare_fallow_ar_turnover_scan_bomb_peak_soil_*`. The summary adds `reference_fm`, `reference_apparent_age_years` and `reference_pool_turnover_years`, as the Balesdent variant's does. The default's CSVs and PNGs compared identical after every variant run ("Files compared" below).
-- The variant's figures are laid out for a phone: two maps across, the colour bar under them, and the series figure's legend in its tenth cell. After the review round they also mark the measured point as an open ring, so a site-data diamond on it (Askov B3 and B4) shows inside it, label the free fit's error "reset free fit" in titles and legend, and say in the legend that grey means a failed calibration (on a pooled map, at a series of the group). The default figures keep their layout and wording.
+- The variant's figures are laid out for a phone: two maps across, the colour bar under them, and the series figure's legend in its tenth cell. After the review round they also mark the measured point as an open ring, so a site-data diamond on it (Askov B3 and B4) shows inside it, label the free fit's error "reset free fit" in titles and legend, and say in the legend what grey means (now: Fm above any steady state of the model at that T; on a pooled map, at a series of the group). The default figures keep their layout and wording.
 
 **Runs (oort, same folder and `.venv`).**
 
@@ -263,12 +260,62 @@ The review recovered the pooled RMSE (0.065032 and 0.065094 over 153 dates), the
 - `j_xnaqw2` (f4b1a80), `bash ../run_bomb_review.sh`: `--figures-only` for both scalings, then: the variant's three CSVs byte-identical to `j_bfq1sw`'s; the default's three CSVs byte-identical and four PNGs pixel-identical to `scan62_round3/`; the check's seven CSVs byte-identical and 17 PNGs pixel-identical to `wave2_round11/`. The variant's four PNGs changed, as intended.
 - `j_e41l38` (85b44ca; the commit that lands differs from it only in this line), `bash ../run_bomb_tests.sh`: ruff 0.15.17 on the script and its test, all checks passed; pytest of `tests/test_bare_fallow_ar_turnover_scan.py`, 4 passed (the unit cell for both scalings, the pooling, the variant's mapping).
 
+## The caps raised: the top of the maps fills (2026-12-19)
+
+Yinon, 2026-12-19, asked why so little of each map has values, and chose: "Raise the width cap so the top of the maps fills". The lead then chose (option b) to fill the power law's top too, with a log-width form for the scan only.
+
+**Why the top was grey.** The top of a map is old carbon: Fm^c_Ar (default) or B (Fm/B)^c_Ar (bomb peak) with c_Ar up to 100, down to Fm 8.5e-10 and 4.5e-18. The calibration capped how wide the age distribution may be: lognormal σ ≤ 5 with mean log rate μ ≤ 10, power-law width w = ln(t_max/t_min) ≤ 600. Under those caps the lowest Fm reachable over the maps' T (0.08 to 8,928 years) was 0.0097–0.91 for the lognormal (high at short T, where μ ≤ 10 binds) and 0.010–0.032 for the power law.
+
+**The caps now (scan only; `CAPS` in the scan script).**
+
+- Lognormal: σ ≤ 20, μ from −15 to 210. That reaches Fm 1e-21 or lower at every T on the maps, against the lowest target 4.5e-18 (σ ≈ 18.5 there). The cached radiocarbon grid (`cached_radiocarbon(atm, bounds, tails)`) covers the wider box at the same step, 0.005 in ln k, from −655 to 450. Each evaluation sums only the nodes within 14σ of the stock's centre (`tails`), so a call costs what today's does.
+- Power law: widths continue geometrically from 600 to 1e30, a factor of about 2 per step. Past w = 700, t_max = t_min e^w nears float overflow, so the model keeps w instead (`WidePowerLaw`, `soil_diskin/powerlaw_calibration.py`). E1(t_min/t_max) is w − γ to double precision, the radiocarbon decay rate is λ, and the age CDF is ln(1 + a/t_min)/(w − γ), the two E1 differenced in closed form. Up to w = 700 it is `PowerLawDisKin`, number for number. Fm falls only as ln(w)/w, which is why the widths go so far: Fm 4.5e-18 needs w ≈ 1e19.
+- The package defaults are unchanged: `BOUNDS = ((−15, 0.01), (10, 5))`, `WIDTH_GRID` up to 600, and every node summed. So the imposed check, the 101-site run and Figure 4 calibrate as before. `tests/test_bare_fallow_ar_turnover_scan.py` pins these values and the check's defaults.
+
+**The numerics, checked.**
+
+- The lognormal's Fm against adaptive quadrature: within 1e-12 relative for T from 0.08 to 8928 years and σ from 5 to 20 (1.5e-10 at σ = 25, outside the caps). The 14σ window against the full sum: within 4e-15 for every Fm ≥ 1e-30. Fits at T 0.08–8928 years and Fm 0.5 down to 4.5e-18 all calibrate, with relative Fm residual ≤ 2e-14.
+- The lognormal's C(t)/C(0) = 1 − cdfA(t) against mpmath (40 digits), at σ up to 20: within 1e-11 absolute. At large σ the CDF itself is tiny (1e-11 to 1e-23), so C(t)/C(0) is 1 to that accuracy.
+- The power law, up to w = 700: T, A, C(t)/C(0) and Fm bit for bit equal to `PowerLawDisKin` for 1,386 models (9 T × 154 widths). For 343 random (T, Fm) that today's widths calibrate, the wider widths give the same t_min and t_max bit for bit. Across w = 700, T, Fm and C(t)/C(0) agree to 2e-16.
+- The power law past 700, against mpmath (80 digits) from the definitions with t_max = t_min e^w, at w = 710, 1e3, 1e6, 1e12, 1e20 and 1e30, for T = 0.08, 10 and 9000 years: T, Fm and the CDF within 1.1e-15 relative. Fits down to Fm 4.5e-18 calibrate, with relative Fm residual ≤ 8e-15.
+
+**One cell class that changed, and its fix.** In the first full run (`j_t3tv3a`), 4 power-law cells of the bomb-peak grid came back with a different width: Rothamsted, Ultuna, Askov B3 and Askov B4 (site data), at Fm 1.12–1.16. Their RMSE rose by 0.001–0.011. None has a root on the width grid: two exact widths lie inside one grid step, near the peak of Fm over width. So only the least-squares fallback reaches them, and which of the two it reaches depended on its upper bound, 600 before and 1e30 then. The old run had found the broader of the two in all 4. The fallback is now bounded by the widest grid width a float t_max holds, which is 600 for both grids, so it is exactly the old fallback. All 4 cells give back the old t_min and t_max bit for bit, and `test_wider_widths_keep_a_fallback_fit_the_default_calibrates` (two of the cells) fails without the fix. The least-squares path is platform-sensitive: on the Mac it flips Rothamsted and Askov B4 only, and even today's defaults take the narrower root at Askov B3. That the fallback does not itself prefer the broader twin is an older gap, left to the lead.
+
+**Runs (oort, same folder and `.venv`; bundles `c1`–`c6`).**
+
+- `j_x2z1ug` (24a1024, the item 63 merge, then 24f7438): the check at the merge, then at the first caps commit. All 7 CSVs byte-identical and 17 PNGs pixel-identical between the two; the merge's copies are kept in `../wave2_round12/`. The scan's outputs before the caps were copied to `../scan62_caps_round0/`. Its timing part was cancelled: one series took over 27 minutes with the unwindowed sum.
+- `j_6taav2` (1e72c91), timing with the window: one series (Bad Lauchstädt, 4 × 25,921 cells) in 217 s (default) and 239 s (bomb peak) on 22 workers (12 cores).
+- `j_t3tv3a` (4f2bedd), the first full run: the check identical to `wave2_round12` again; default 1,002 s, bomb peak 1,256 s; 56 tests passed; outputs in `../scan62_caps_round1/`. Step 4 found the 4 cells above.
+- `j_nvgbaz` (2224bf3, the fallback fixed; the result): the check's 7 CSVs and 17 PNGs identical to `wave2_round12` again; default 1,001 s, bomb peak 1,326 s on 22 workers (16.7 and 22 min, against 32.5 and 93 before on 12); 58 tests passed; the comparison below. Outputs in `../scan62_caps_round2/`.
+- `j_caqhwc` (0a16000, the legend's grey wording): `--figures-only` for both scalings; the scan's six CSVs byte-identical to `j_nvgbaz`'s, the check's 7 CSVs and 17 PNGs identical to `wave2_round12`, ruff clean, 58 tests passed (none skipped: the unit-cell tests read the new tables). Its eight PNGs, copied to `../scan62_caps_round3/`, are the figures of record.
+
+**Every cell calibrated before, against the new grids** (`../compare_caps.py`; with T fixed, the mean age A fixes both parameters of either model):
+
+| Grid | Model | Calibrated before | Still, same A and RMSE | Max change | Calibrated now | Grey now |
+|---|---|---|---|---|---|---|
+| default | lognormal | 380,075 | 380,075 | RMSE 1.1e-12, A 4.4e-11 (rel) | 405,583 | 60,995 |
+| default | power law | 392,519 | 392,519 | 0 (bit for bit) | 402,764 | 63,814 |
+| bomb peak | lognormal | 165,792 | 165,792 | RMSE 1.3e-11, A 4.0e-10 (rel) | 293,736 | 172,842 |
+| bomb peak | power law | 203,513 | 203,513 | 0 (bit for bit) | 289,732 | 176,846 |
+
+Each grid has 466,578 cells per model. The lognormal's changes, all below 1e-9, come from the wider grid's nodes sitting a rounding error away from the default grid's (its Fm differs by up to 3.6e-12 relative inside the old caps).
+
+**What is still grey, and why.** Every grey cell in all four grids lies above the model's ceiling at its T: the highest Fm any of its steady states holds there. None lies below it. The comparison script found the ceiling over each model's whole range at 240 values of T.
+
+- The bottom edge, where c_Ar → 0 takes Fm to 1 (default) or to B (bomb peak). The ceiling reaches B only at T ≈ 22 years, where a single pool holds it, and falls below 1 as T grows (about 0.78 at T = 2,400 years, 0.48–0.50 at 8,928).
+- In the default scaling, the top of Rothamsted (Fm 1.002) and Grignon (1.011): there Fm^c_Ar rises with c_Ar past every steady state's ceiling. So the tops of the default pooled maps for grassland-prior and all nine stay grey too. The bomb-peak maps fill to the top, because B (Fm/B)^c_Ar falls toward 0.
+
+**What moved: nothing on the page or in this note.** Every minimum (its cell and its RMSE, to 2.7e-15), every RMSE at (1, 1), every free fit's coordinates and reset error, and every pooled value are as before, in both scalings. So are the 5 of 18 minima within one grid step under the bomb peak (1 of 18 in the default), and the 34 minima on the default grid's edge (none under the bomb peak). The newly filled cells have RMSE 0.041–0.52. Most are old carbon with near-flat curves; the lognormal's also include short-T cells that μ ≤ 10 had cut. None lies below its map's minimum. Blank cells per series fell from 160,562 to 124,809 (default) and from 563,851 to 349,688 (bomb peak).
+
+**Figures.** All eight are redrawn. The legend now says what grey is: "Fm above the model's ceiling at that T" (default); on the phone layout, "more radiocarbon than any of its steady states holds at that T". On a pooled map, at some series of the group.
+
 ### Files compared
 
 Byte-identity was checked only for these CSVs, and pixel-identity only for these PNGs; no SVG was compared. All are under `results/experimental/` (CSVs) and `figures/experimental/` (PNGs).
 
 - Default scan: `bare_fallow_ar_turnover_scan_{grid,pooled,summary}.csv`; `bare_fallow_ar_turnover_scan_{pooled_products,pooled_site_data,series_lognormal,series_powerlaw}.png`.
 - Variant: `bare_fallow_ar_turnover_scan_bomb_peak_soil_{grid,pooled,summary}.csv`; its four PNGs, of the same names with `_bomb_peak_soil`, only between `j_uwdmbq` and `j_rrzdmm`.
+- Caps raised: the scan's six CSVs between `j_nvgbaz` and `j_caqhwc`; the check's same 7 CSVs and 17 PNGs between the item 63 merge (`wave2_round12/`, made by `j_x2z1ug`) and each caps run (`j_x2z1ug`, `j_t3tv3a`, `j_nvgbaz`, `j_caqhwc`). The scan's grids before and after were compared cell by cell (`../compare_caps.py`), not byte by byte.
 - Imposed check: `bare_fallow_imposed_check_{balesdent,factors,pooled,posterior,radiocarbon,regime,series}.csv`; `bare_fallow_imposed_check_{askov_b3,askov_b4,bad_lauchstädt,colmar,fagnières,grignon,rothamsted,ultuna,versailles}.png` and `bare_fallow_imposed_check_summary_{grassland,inputs,level,regime,rmse,slope_range,slope_scatter,slopes}.png`.
 
 ## Open questions

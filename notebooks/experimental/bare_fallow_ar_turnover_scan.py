@@ -14,6 +14,10 @@ step, 0.025 decades (ar_turnover_scaling.FACTORS), over 10**-2 to 10**2 (GRID, 1
 of C(t)/C(0) = 1 - cdfA(t)
 about the data at the sampling dates after year zero. So at c_T = c_Ar = 1 every RMSE is the check's. A cell is
 blank (NaN) where the calibration finds no exact match to (c_T T, Fm**c_Ar) (status other than 'calibrated').
+The calibration's caps on the age distribution's width are raised for the scan alone (CAPS: lognormal sigma <= 20,
+power-law width past float range), so that every Fm a model can hold at its T is reached: a blank cell is one whose
+Fm lies above the highest Fm any of the model's age distributions holds at that T. Every other analysis keeps the
+packages' caps, under which the cells calibrated before calibrate the same.
 Inputs: the check's two sources, indirect estimates of NPP and radiocarbon ('products') and site data (the site's
 values where it has them, else products'; a series whose site data are all products' copies its products grid).
 
@@ -71,6 +75,7 @@ from soil_diskin.constants import LAMBDA_14C  # noqa: E402
 from soil_diskin.experimental.lognormal import single_pool_radiocarbon_peak  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
 from soil_diskin.experimental.radiocarbon import scaled_fraction_modern  # noqa: E402
+from soil_diskin.powerlaw_calibration import WIDTH_GRID  # noqa: E402
 
 STEP = np.log10(FACTORS[1] / FACTORS[0])  # one grid step of the Balesdent scan, in decades (0.025)
 # Its grid widened to 10**-2 .. 10**2 at the same step, since most minima sat on its edge; 1 is exact.
@@ -79,6 +84,14 @@ KEYS = ['name', 'group', 'model', 'source']
 FIGURES = ROOT / 'figures/experimental'
 SCAN = 'bare_fallow_ar_turnover_scan'
 KEY_SIZE = 10.5  # type size of labels and legends, readable at phone width
+# The caps on the age distribution's width, raised from the packages' (lognormal sigma <= 5 with mu <= 10, power-law
+# width ln(t_max / t_min) <= 600) so the top of the maps fills (Yinon, 2026-12-19). Lognormal sigma <= 20 with
+# mu <= 210 reaches Fm 1e-21 at every T on the maps, below their lowest Fm (4e-18); its cached radiocarbon stays
+# within 1e-12 of adaptive quadrature there, and its sum over the 14 sigma about the stock's centre (lognormal_tails)
+# within 1e-13 of the whole grid's. The power law's Fm falls only as ln(w)/w, so its widths continue geometrically
+# (factor ~2) to 1e30 (Fm ~ 1e-29), past 700 as soil_diskin.powerlaw_calibration.WidePowerLaw.
+CAPS = dict(lognormal_bounds=((-15., .01), (210., 20.)), lognormal_tails=14.,
+            width_grid=np.r_[WIDTH_GRID, np.geomspace(WIDTH_GRID[-1], 1e30, 90)[1:]])
 
 
 VARIANTS = {None: '', 'soil': '_bomb_peak_soil'}  # --bomb-reference, and the suffix of its outputs
@@ -102,7 +115,7 @@ def scan_column(series, model_name, turnover, fm, c_t, factors=GRID, peak=1.):
     t, ratio = series['t'], series['ratio']
     rows = []
     for c_ar, target in zip(factors, scaled_fraction_modern([fm], factors, peak)[:, 0], strict=True):
-        model, status = calibrate(model_name, turnover * c_t, target)
+        model, status = calibrate(model_name, turnover * c_t, target, **CAPS)
         row = dict(c_T=c_t, c_Ar=c_ar, turnover_years=turnover * c_t, fm=target, calibration_status=status,
                    n=len(t), mean_age_years=np.nan, rmse=np.nan)
         if model is not None:
@@ -275,10 +288,13 @@ def shared_norm(values):
 
 
 def legend_items(free=True, site=False, phone=False):
-    """The maps' key; `phone` is the variant's wording: grey as a failed calibration, the free fit's RMSE as reset."""
-    blank = 'no model matches that T and Fm' + ('' if free else ' at some series')
+    """The maps' key; `phone` is the variant's wording. Grey is where the Fm lies above the model's ceiling, the highest
+    Fm any of its steady states holds at that T (more radiocarbon than the model can hold), the only cells the scan's
+    caps leave without a match."""
+    blank = "Fm above the model's ceiling at that T" + ('' if free else ', at some series')
     if phone:
-        blank = 'grey: calibration failed' + ('\n(no model gives that T and Fm)' if free else ' at a series of the group')
+        blank = ("grey: Fm above the model's ceiling:\nmore radiocarbon than any of its\nsteady states holds at that T"
+                 if free else "grey: Fm above the model's ceiling\nat that T, at a series of the group")
     measured = (dict(mfc='none', mec=LEVEL_INK, ms=10, mew=1.4) if phone else dict(mfc='white', mec=LEVEL_INK))
     reset = 'reset free fit: the free-fit curve\nset to C(0) = 1, not refitted'
     items = [Patch(facecolor=BLANK, label=blank),
