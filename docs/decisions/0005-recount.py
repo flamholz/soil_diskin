@@ -3,7 +3,7 @@
 Takes only the list of paths from 0005-compare.py's report (its first table's first column), and
 compares each committed file (`git show HEAD:path`) with item 27's copy ($RUN/repo-exp for
 figures/experimental, $RUN/repo for the pipeline's figures) on its own: bytes; for a table or JSON,
-values read exactly (round-trip floats), then the largest relative difference; for a PNG, pixels;
+values read exactly (round-trip floats), each cell within RTOL and ATOL or not; for a PNG, pixels;
 for a PDF or SVG, bytes only, and for an SVG what is left once its date and generated ids are blanked.
 
     python docs/decisions/0005-recount.py --run RUN --report compare.md
@@ -37,28 +37,37 @@ def table(data, suffix):
                        compression='gzip' if suffix == '.gz' else None)
 
 
+# One tolerance per cell, as 0005-compare.py's: a cell is within it when |a - b| <= ATOL + RTOL |b|.
+# A relative difference alone misjudges a value near zero (0.000164 -> 0.002531 is 14 relative but a real
+# move of 0.0024; 1e-17 against 0 is infinite relative but noise), so the label comes from this rule
+# and a difference is reported by its absolute and its relative size.
+RTOL, ATOL = 1e-9, 1e-12
+
+
 def values(a, b, suffix):
-    """('same values' | 'differ', the largest relative difference or what differs)."""
+    """('same values' | 'within tolerance' | 'differ', detail); b is item 27's copy."""
     x, y = table(a, suffix), table(b, suffix)
     if x.shape != y.shape or list(x.columns) != list(y.columns):
         return 'differ', f'shape {y.shape} -> {x.shape}'
-    worst, text = 0.0, []
+    exact, differs = True, []
     for column in x.columns:
         p, q = x[column], y[column]
         if pd.api.types.is_numeric_dtype(p) and pd.api.types.is_numeric_dtype(q):
             p, q = p.to_numpy(float), q.to_numpy(float)
-            both = ~(np.isnan(p) & np.isnan(q))
-            if (np.isnan(p) != np.isnan(q)).any():
-                text.append(f'{column}: NaN differs')
-            d = np.abs(p - q)[both & ~np.isnan(p - q)]
-            scale = np.abs(q)[both & ~np.isnan(p - q)]
-            if len(d) and d.max() > 0:
-                worst = max(worst, float(np.max(d / np.maximum(scale, 1e-300))))
+            equal = (p == q) | (np.isnan(p) & np.isnan(q))
+            close = np.isclose(p, q, rtol=RTOL, atol=ATOL, equal_nan=True)
+            exact &= bool(equal.all())
+            if not close.all():
+                gap = np.abs(p - q)[~close]
+                rel = gap / np.abs(q[~close])
+                differs.append(f'{column}: {(~close).sum()} cells, max abs {np.nanmax(gap) if np.isfinite(gap).any() else np.nan:.3g}, '
+                               f'max rel {np.nanmax(rel) if np.isfinite(rel).any() else np.inf:.3g}')
         elif not (p.astype(str) == q.astype(str)).all():
-            text.append(f'{column}: {(p.astype(str) != q.astype(str)).sum()} cells')
-    if text or worst > 1e-9:
-        return 'differ', '; '.join(text + [f'max rel {worst:.2g}'] * (worst > 0))
-    return ('same values' if worst == 0 else 'within 1e-9'), (f'max rel {worst:.2g}' if worst else 'exact')
+            exact = False
+            differs.append(f'{column}: {(p.astype(str) != q.astype(str)).sum()} text cells')
+    if differs:
+        return 'differ', '; '.join(differs)
+    return ('same values', 'exact') if exact else ('within tolerance', f'rtol {RTOL:g}, atol {ATOL:g}')
 
 
 def pixels(a, b):
