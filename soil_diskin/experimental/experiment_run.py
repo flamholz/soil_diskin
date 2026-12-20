@@ -26,6 +26,7 @@ checklist (inventory.md beside summary.tsv); `run` writes it too, then prints it
 (the counts, then each step not ok with its reason) as its last lines.
 
     python -m soil_diskin.experimental.experiment_run check-inputs [--after-pipeline]
+    python -m soil_diskin.experimental.experiment_run check-outputs
     python -m soil_diskin.experimental.experiment_run run --logs ../logs/experiments [--only LABEL ...]
     python -m soil_diskin.experimental.experiment_run inventory --logs ../logs/experiments
 """
@@ -510,9 +511,49 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
     return problems
 
 
+# Columns that can repeat a bulk table's records: one full cohort per model, NPP multiplier, vegetation lag
+# or shared alpha. A column repeats them when it takes few values (alpha is a fitted parameter elsewhere).
+REPLICATES = ('model', 'npp_multiplier', 'lag_mean_years', 'alpha')
+# Tracked tables that hold a selection of the records by design, not the cohort.
+SELECTIONS = {'figures/experimental/ar_turnover_scaling/unmatched_records_examples.csv':
+              'examples of unmatched records; no script makes it'}
+
+
+def check_outputs(root=ROOT, expected=EXPECTED):
+    """Problems with the committed tables: [] when every tracked table under figures/ that holds one row
+    per bulk record holds the whole cohort, once for each model, NPP multiplier or vegetation lag it repeats.
+
+    A run's outputs reach git only by a commit (item 27's stayed in oort's working tree, so October's
+    99-site tables stayed in every branch); this check fails on a committed table of another cohort.
+    A bulk-record table has a latitude and a record key (Duration_labeling, site_row or source_row);
+    in one that also holds layers, its rows of cohort 'bulk' are the bulk records, and a table of layers
+    alone (profile_id or z_top_cm, no cohort) is not one, nor is a table in SELECTIONS.
+    """
+    import pandas as pd
+    root, problems = Path(root), []
+    listed = subprocess.run(['git', '-C', str(root), 'ls-files', '--', 'figures'], capture_output=True,
+                            text=True, check=True).stdout.split('\n')
+    for relative in [path for path in listed if path.endswith('.csv') and path not in SELECTIONS]:
+        columns = set(pd.read_csv(root / relative, nrows=0).columns)
+        if not ({'latitude', 'Latitude'} & columns and {'Duration_labeling', 'site_row', 'source_row'} & columns):
+            continue
+        if 'cohort' not in columns and {'profile_id', 'z_top_cm'} & columns:
+            continue
+        table = pd.read_csv(root / relative, low_memory=False)
+        if 'cohort' in columns:
+            table = table[table.cohort.str.lower() == 'bulk']
+        keys = [column for column in REPLICATES if column in columns and table[column].nunique() <= 10]
+        sizes = table.groupby(keys).size() if keys else pd.Series({'': len(table)})
+        wrong = sizes[sizes != expected['bulk_records']]
+        if len(wrong):
+            problems.append(f"{relative} has {', '.join(sorted(set(map(str, wrong))))} bulk records"
+                            f"{' per ' + ', '.join(keys) if keys else ''}, not {expected['bulk_records']}")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('action', choices=['check-inputs', 'run', 'list', 'inventory'])
+    parser.add_argument('action', choices=['check-inputs', 'check-outputs', 'run', 'list', 'inventory'])
     parser.add_argument('--after-pipeline', action='store_true', help='also check the turnover and fit tables')
     parser.add_argument('--logs', type=Path)
     parser.add_argument('--only', nargs='+', help='run only these steps (a code-path check)')
@@ -520,6 +561,10 @@ def main():
     if args.action == 'inventory':
         print(inventory(ROOT, args.logs))
         return 0
+    if args.action == 'check-outputs':
+        problems = check_outputs(ROOT)
+        print(*problems or ['committed outputs: every bulk-record table holds the agreed cohort'], sep='\n')
+        return 1 if problems else 0
     if args.action == 'list':
         for step in STEPS:
             print(step.label, ' '.join(step.command), sep='\t')

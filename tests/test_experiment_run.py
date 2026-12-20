@@ -613,3 +613,43 @@ def test_the_inventory_names_the_commit_the_times_and_what_was_not_remade(tmp_pa
     assert '`figures/experimental/site_rate_distributions_0_three_models_loglog*`: 1 tracked, 0 remade' in text
     assert 'unavailable, omitted' in text
     assert '- [ ] `figures/experimental/rothamsted_calibration_diagnosis.png` (NOT made by this run)' in text
+
+
+# The committed outputs (item 68): item 27's 101-site outputs stayed in oort's working tree, and every
+# branch kept October's 99-site tables.
+
+def test_every_committed_bulk_table_holds_the_agreed_cohort():
+    assert er.check_outputs(ROOT) == []
+
+
+def test_the_output_check_names_a_table_of_another_cohort_and_passes_the_agreed_one(tmp_path):
+    def table(name, frame):
+        path = tmp_path / 'figures/experimental' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(path, index=False)
+
+    def bulk(n, **columns):
+        # Two land uses share a place and a duration: rows, not distinct keys, count the records.
+        return pd.DataFrame({'latitude': np.r_[0., np.arange(n - 1)], 'Duration_labeling': np.r_[5, 5 + 0*np.arange(n - 1)],
+                             **columns})
+
+    table('october.csv', bulk(99))
+    table('agreed.csv', bulk(101))
+    table('per_model.csv', pd.concat([bulk(101, model='ln'), bulk(101, model='fl')]))
+    table('one_model_short.csv', pd.concat([bulk(101, model='ln'), bulk(99, model='fl')]))
+    table('fitted_alpha.csv', bulk(101, site_row=range(101), alpha=np.linspace(.5, 1, 101)))
+    layers = pd.DataFrame({'latitude': np.zeros(635), 'Duration_labeling': 5, 'profile_id': 'p'})
+    table('layers.csv', layers)  # a layer table is not a bulk table
+    table('mixed.csv', pd.concat([bulk(101, cohort='Bulk', npp_multiplier=m) for m in (.5, 1)]
+                                 + [layers.assign(cohort='Depth-resolved')]))
+    table('mixed_october.csv', pd.concat([bulk(99, cohort='bulk'), layers.assign(cohort='depth_resolved')]))
+    table('other.csv', pd.DataFrame({'latitude': [0.], 'n_records': [99]}))  # no record key
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    subprocess.run(['git', '-C', str(tmp_path), 'add', '.'], check=True)
+
+    problems = er.check_outputs(tmp_path, {'bulk_records': 101})
+
+    assert sorted(problem.split(' has ')[0] for problem in problems) == [
+        'figures/experimental/mixed_october.csv', 'figures/experimental/october.csv',
+        'figures/experimental/one_model_short.csv']
+    assert 'figures/experimental/one_model_short.csv has 99 bulk records per model, not 101' in problems
