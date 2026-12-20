@@ -34,6 +34,7 @@ from scipy.special import exp1
 
 from notebooks.experimental.bare_fallow_ar_turnover_scan import CAPS, RESULTS, SCAN, VARIANTS
 from notebooks.experimental.bare_fallow_imposed_check import MODELS, radiocarbon_tools
+from soil_diskin.experimental.pipeline_tables import read_output
 from soil_diskin.powerlaw_calibration import WidePowerLaw
 
 KEY = ['name', 'model', 'source', 'c_T', 'c_Ar']
@@ -122,7 +123,7 @@ def main():
     parser.add_argument('--after', type=Path, default=RESULTS, help="folder of the scan's grids with CAPS")
     parser.add_argument('--n-jobs', type=int, default=1)
     args = parser.parse_args()
-    grids = {suffix: [pd.read_csv(folder / f'{SCAN}{suffix}_grid.csv') for folder in (args.before, args.after)]
+    grids = {suffix: [read_output(folder / f'{SCAN}{suffix}_grid.csv') for folder in (args.before, args.after)]
              for suffix in VARIANTS.values()}
     turnovers = np.concatenate([after.turnover_years for _, after in grids.values()])
     ceiling_at = ceilings(turnovers, args.n_jobs)

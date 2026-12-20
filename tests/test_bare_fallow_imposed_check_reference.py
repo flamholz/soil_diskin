@@ -15,6 +15,7 @@ import notebooks.experimental.bare_fallow_imposed_check as check
 
 NAMES = ['Rothamsted', 'Versailles', 'Grignon', 'Fagnières', 'Ultuna']
 STALE_RMSE = .9
+SITES = 7  # a count no code expects (the pipeline's run has 101)
 
 
 def write_series(results, names=NAMES):
@@ -31,11 +32,11 @@ def write_stale_balesdent(results):
 
 
 def write_predictions(folder):
-    """A pipeline results folder with 101-site predictions; returns the RMSE per model."""
+    """A pipeline results folder with SITES sites' predictions; returns the RMSE per model."""
     rng = np.random.default_rng(0)
     expected = {}
     for model_name, file in check.BALESDENT_FILES.items():
-        observed, predicted = rng.uniform(0, 1, 101), rng.uniform(0, 1, 101)
+        observed, predicted = rng.uniform(0, 1, SITES), rng.uniform(0, 1, SITES)
         (folder / '04_model_predictions').mkdir(parents=True, exist_ok=True)
         pd.DataFrame(dict(total_fnew=observed, predicted_fnew=predicted)).to_csv(
             folder / f'04_model_predictions/{file}_model_predictions.csv', index=False)
@@ -98,14 +99,15 @@ def test_stale_balesdent_table_is_not_read_without_the_flag(summary):
 
 
 def test_supplied_balesdent_folder_sets_the_reference(summary, tmp_path):
-    """With --balesdent DIR the lines are DIR's all-site RMSE per model, not an old balesdent.csv's."""
+    """With --balesdent DIR the lines are DIR's all-site RMSE per model, not an old balesdent.csv's, and their
+    labels count DIR's sites."""
     write_stale_balesdent(summary.results)
     expected = write_predictions(tmp_path / 'pipeline')
     ax, read = summary('--balesdent', str(tmp_path / 'pipeline'))
     lines = reference_lines(ax)
     assert len(lines) == 2
     for model_name, value in expected.items():
-        label = f'Balesdent 101 sites, {check.MODEL_LABELS[model_name]}: {value:.3f}'
+        label = f'Balesdent {SITES} sites, {check.MODEL_LABELS[model_name]}: {value:.3f}'
         assert lines[label] == pytest.approx(value, rel=1e-12)
     assert 'bare_fallow_imposed_check_balesdent.csv' not in read
     assert not any('no Balesdent reference' in text for text in legend_texts(ax))
