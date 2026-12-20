@@ -56,9 +56,9 @@ def values(a, b, suffix):
                 worst = max(worst, float(np.max(d / np.maximum(scale, 1e-300))))
         elif not (p.astype(str) == q.astype(str)).all():
             text.append(f'{column}: {(p.astype(str) != q.astype(str)).sum()} cells')
-    if text:
-        return 'differ', '; '.join(text) + (f'; max rel {worst:.2g}' if worst else '')
-    return ('same values' if worst == 0 else 'within rounding'), (f'max rel {worst:.2g}' if worst else 'exact')
+    if text or worst > 1e-9:
+        return 'differ', '; '.join(text + [f'max rel {worst:.2g}'] * (worst > 0))
+    return ('same values' if worst == 0 else 'within 1e-9'), (f'max rel {worst:.2g}' if worst else 'exact')
 
 
 def pixels(a, b):
