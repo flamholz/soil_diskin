@@ -35,10 +35,12 @@ The schedule was not the cause: `experiment_run.STEPS` runs `plot_lognormal_kine
 
 ## Against item 27's outputs
 
-163 identical, 93 vector files (PDF and SVG embed their date and random ids), 5 differ, each with its cause:
+Of 261 files, 163 are byte-identical to item 27's (62 CSV, 1 gzip, 7 JSON, 93 PNG), 93 are vector files (38 PDF, 55 SVG, which embed their date and generated ids), and 5 differ, each with its cause (below). Review round 1 asked for this to be recounted from the files rather than from `0005-compare.py`'s summary: `0005-recount.py` takes only the list of paths from that report and compares each committed file with item 27's copy on its own (`j_o6p3rc`, at `8ebdc53`). It finds the same 163, 93 and 5. Of the 55 SVGs, 54 are identical to item 27's once the date and matplotlib's hashed ids are blanked; the other is `fig4b_powerlaw_alpha1_vegetation_age.svg`, below. All 55 SVGs this branch commits render (macOS QuickLook, none blank, each parses as XML).
 
-- `npp_scaling_sensitivity/settings.json`: the source hashes of `lognormal.py` and `powerlaw_calibration.py`, which item 62 changed after item 27 (their defaults reproduce the old fits: the records are identical).
-- `fig4b_powerlaw_alpha1_vegetation_age.{csv,png}` and `_by_depth.csv`: item 27's run never remade them (not in the default graph); its copy is October's.
+The five that differ:
+
+- `npp_scaling_sensitivity/settings.json`: the source hashes of `lognormal.py` and `powerlaw_calibration.py`, which item 62 changed after item 27 (their defaults reproduce the old fits: `records.csv` and `metrics.csv` are byte-identical to item 27's).
+- `fig4b_powerlaw_alpha1_vegetation_age.{csv,png}` and `_by_depth.csv` (and its SVG): item 27's run never remade them (not in the default graph); its copy is October's.
 - `figS5.png` (0.03% of pixels): its binned error bars are seaborn's unseeded bootstrap (`figS5.py`, `regplot(..., x_bins=..., ci=95)`).
 
 ## What moved

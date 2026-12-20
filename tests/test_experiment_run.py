@@ -679,7 +679,7 @@ def test_the_output_check_names_a_table_of_another_cohort_and_passes_the_agreed_
 
 
 # The review's three stale outputs, each alone in a repository: October's 99-record file fails, the committed one passes.
-OCTOBER = 'a4cd300'  # the last commit before item 68 remade the outputs on the 101-record cohort
+OCTOBER_COMMIT = 'a4cd300'  # the last commit before item 68 remade the outputs on the 101-record cohort
 FIG4 = 'figures/fig4.csv'
 NPP_METRICS = 'figures/experimental/npp_scaling_sensitivity/metrics.csv'
 KINETICS = ('figures/experimental/lognormal_kinetics_bulk.csv', 'figures/experimental/powerlaw_alpha1_kinetics_bulk.csv')
@@ -707,10 +707,10 @@ def problems_alone(tmp_path, path, content):
 
 
 @pytest.mark.parametrize('path, stale, problem', [
-    (FIG4, lambda: committed(OCTOBER, FIG4), 'figures/fig4.csv: N 99 for the bulk cohort, not 101'),
-    (NPP_METRICS, lambda: committed(OCTOBER, NPP_METRICS),
+    (FIG4, lambda: committed(OCTOBER_COMMIT, FIG4), 'figures/fig4.csv: N 99 for the bulk cohort, not 101'),
+    (NPP_METRICS, lambda: committed(OCTOBER_COMMIT, NPP_METRICS),
      'figures/experimental/npp_scaling_sensitivity/metrics.csv: n 99 for the bulk cohort, not 101'),
-    *[(path, lambda path=path: padded(OCTOBER, path),
+    *[(path, lambda path=path: padded(OCTOBER_COMMIT, path),
        f"{path}: 101 bulk rows; 4 of the cohort's 101 records missing, 4 rows not one of them or repeated")
       for path in KINETICS],
 ], ids=['october_fig4', 'october_npp_metrics', 'padded_lognormal_kinetics', 'padded_powerlaw_kinetics'])
