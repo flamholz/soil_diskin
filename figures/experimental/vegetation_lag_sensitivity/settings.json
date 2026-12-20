@@ -14,9 +14,9 @@
   "original_axes": "x uses unadjusted transition duration and remains identical between scenarios.",
   "metrics": "Native prediction RMSE and Spearman use the full convolved CDF, not the normal approximation.",
   "source_sha256": {
-    "figures/experimental/lognormal_kinetics_bulk.csv": "023eebe07b060c540e3e790aff9570765ad4501b6f45a47b4491f13c2f1fb4a6",
-    "figures/experimental/powerlaw_alpha1_kinetics_bulk.csv": "ce4c77739055473066a304060209bcc3ef8e0f230938b61392f38cca46ed3c97",
-    "figures/experimental/lognormal_kinetics_depth_resolved.csv": "f6d98cd2efae3f630c0746c182d31434c94312484ddcf758da2398ecaa52692c",
-    "figures/experimental/powerlaw_alpha1_kinetics_depth_resolved.csv": "7941f51b938f9c284799a1ed22da19aa74087badaf42f234ab8e52d238e1fe72"
+    "figures/experimental/lognormal_kinetics_bulk.csv": "42e177cbc6d8a952bc207a1f785167d4e25748335575dde98133332225ffa295",
+    "figures/experimental/powerlaw_alpha1_kinetics_bulk.csv": "9fa0bbd3ebb95fd14af00bfe025fed304b93c155354672c707e017ae3e4ceef4",
+    "figures/experimental/lognormal_kinetics_depth_resolved.csv": "01519937c324d741079c9e521b9d909d9ce6672fcd8c3645783b0fa2db32bb59",
+    "figures/experimental/powerlaw_alpha1_kinetics_depth_resolved.csv": "78877b237a16d4bcb9417892a59b81f9fc4e08f33af38540263dc06a237da5d2"
   }
 }

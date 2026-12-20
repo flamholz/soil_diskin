@@ -1,2 +1,2 @@
-panel,source,source_sha256,N,RMSE,KGE,soilgrids_N,soilgrids_errorbars_N,soilgrids_both_scenarios_N
-Depth-resolved power law (α = 1),results/04_model_predictions/depth_resolved/power_law_model_predictions.csv,027e107da895deb92f6155608cbb46b788a109d6f4d8c24b2e7e717b8316ab6e,635,0.14738651437914077,0.5287976707361348,43,43,43
+panel,source,source_sha256,N,RMSE,KGE,soilgrids_N,soilgrids_errorbars_N,soilgrids_both_scenarios_N,spearman_rho
+Depth-resolved power law (α = 1),results/04_model_predictions/depth_resolved/power_law_model_predictions.csv,99031a1e2423b98dd12d344f859eeec9811e79e1b1b0164c87ac92f02e434cb5,635,0.14922569857980578,0.516746317635264,43,43,43,0.7411044594310358

@@ -1,25 +1,25 @@
 {
   "source": "results/experimental/bulk_log_rate_shuffle_completed/original_inputs.csv",
-  "n_records": 99,
+  "n_records": 101,
   "fits": "each record refitted with soil_diskin.experimental.lognormal.fit_observation",
   "atmosphere_tail_fm": 1.5285,
   "center": {
-    "mu": 0.6938824881539191,
-    "sigma": 2.597361705257724,
-    "turnover_years": 14.574325099542792,
-    "fm": 0.8954498292758579
+    "mu": 0.7555515413130846,
+    "sigma": 2.609155630781887,
+    "turnover_years": 14.12992673346786,
+    "fm": 0.8947570345068223
   },
   "slopes_mu_on_sigma": {
-    "turnover": 2.597361705257724,
-    "observed": 3.979140781596334,
-    "predicted": 4.176087228669258,
-    "resident": 5.194723410515448,
-    "radiocarbon": 5.802355553780159
+    "turnover": 2.609155630781887,
+    "observed": 3.976020024912483,
+    "predicted": 4.1011264863122845,
+    "resident": 5.218311261563774,
+    "radiocarbon": 5.826476040074282
   },
-  "observed_intercept": -9.594168563853218,
-  "observed_r": 0.9281665830421243,
-  "fm_derivative_mu": 0.10038746142526644,
-  "fm_derivative_sigma": -0.5824837443307862,
+  "observed_intercept": -9.579924682454559,
+  "observed_r": 0.9039112540231523,
+  "fm_derivative_mu": 0.10025508953348528,
+  "fm_derivative_sigma": -0.5841338770623539,
   "predicted_slope_assumption": "Local linearization with independent empirical input marginals",
   "isotope_max_abs_residual": 3.3306690738754696e-16,
   "right_panel": "All slopes translated to a common zero; first-order changes only"

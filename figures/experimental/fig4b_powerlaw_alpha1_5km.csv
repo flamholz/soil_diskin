@@ -1,2 +1,2 @@
 panel,source,source_sha256,N,RMSE,KGE,soilgrids_N,soilgrids_errorbars_N,soilgrids_both_scenarios_N,spearman_rho
-Depth-resolved power law (α = 1),figures/experimental/powerlaw_alpha1_kinetics_depth_resolved.csv,7941f51b938f9c284799a1ed22da19aa74087badaf42f234ab8e52d238e1fe72,635,0.14922569857980575,0.5167463176352644,43,43,43,0.7411044594310358
+Depth-resolved power law (α = 1),figures/experimental/powerlaw_alpha1_kinetics_depth_resolved.csv,78877b237a16d4bcb9417892a59b81f9fc4e08f33af38540263dc06a237da5d2,635,0.14922569857980575,0.5167463176352644,43,43,43,0.7411044594310358

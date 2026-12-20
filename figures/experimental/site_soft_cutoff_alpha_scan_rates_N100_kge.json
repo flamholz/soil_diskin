@@ -1,0 +1,285 @@
+{
+  "site_id": "N100",
+  "site_row": 0,
+  "site": {
+    "Latitude": -28.666666666666668,
+    "Longitude": 153.33333333333334,
+    "14C": -86.77242690714739,
+    "NPP": 1737.226103,
+    "Ctotal_0-100estim": 18.79145,
+    "Ctotal_0-100estim_q05": 5.328918656716418,
+    "Ctotal_0-100estim_q95": 35.90008358208955,
+    "turnover": 10.81692818657814,
+    "turnover_q05": 3.0674870976863384,
+    "turnover_q95": 20.665176237044804,
+    "radiocarbon_spatially_filled": false,
+    "radiocarbon_source_latitude": -28.75,
+    "radiocarbon_source_longitude": 153.25,
+    "radiocarbon_source_km": 12.325367309606325,
+    "fm": 0.9132275730928526
+  },
+  "soft_cutoff_parameters": [
+    {
+      "alpha": 0.05,
+      "beta": 2.428385047879243e-15,
+      "epsilon": 0.0007357446645819,
+      "KGE": -0.1368459736540064
+    },
+    {
+      "alpha": 0.1,
+      "beta": 1.0997900964037558e-09,
+      "epsilon": 0.000683928081607,
+      "KGE": -0.0763742031496859
+    },
+    {
+      "alpha": 0.15,
+      "beta": 4.184204775975913e-07,
+      "epsilon": 0.0006326644826236,
+      "KGE": -0.0111663779645225
+    },
+    {
+      "alpha": 0.2,
+      "beta": 1.3876303543110336e-05,
+      "epsilon": 0.0005820305999239,
+      "KGE": 0.0590080208346304
+    },
+    {
+      "alpha": 0.25,
+      "beta": 0.0001443193246102,
+      "epsilon": 0.0005321212276979,
+      "KGE": 0.1341778674454997
+    },
+    {
+      "alpha": 0.3,
+      "beta": 0.000782592393506,
+      "epsilon": 0.0004830677516612,
+      "KGE": 0.2139833599750226
+    },
+    {
+      "alpha": 0.35,
+      "beta": 0.0028282233521292,
+      "epsilon": 0.0004350560412449,
+      "KGE": 0.2975409384881676
+    },
+    {
+      "alpha": 0.3999999999999999,
+      "beta": 0.0077915397543333,
+      "epsilon": 0.0003883295362252,
+      "KGE": 0.3834357513408746
+    },
+    {
+      "alpha": 0.4499999999999999,
+      "beta": 0.0177320794406877,
+      "epsilon": 0.0003431753633569,
+      "KGE": 0.4698109532642484
+    },
+    {
+      "alpha": 0.4999999999999999,
+      "beta": 0.0350902273856938,
+      "epsilon": 0.0002999012594331,
+      "KGE": 0.5544411076865954
+    },
+    {
+      "alpha": 0.5499999999999999,
+      "beta": 0.0624922857137313,
+      "epsilon": 0.0002588121860927,
+      "KGE": 0.6346341899225281
+    },
+    {
+      "alpha": 0.6,
+      "beta": 0.1025833817320166,
+      "epsilon": 0.0002201919033119,
+      "KGE": 0.7067551375883327
+    },
+    {
+      "alpha": 0.65,
+      "beta": 0.1579091882492342,
+      "epsilon": 0.0001842909793625,
+      "KGE": 0.7651468712334073
+    },
+    {
+      "alpha": 0.7,
+      "beta": 0.2308451059174298,
+      "epsilon": 0.0001513204838889,
+      "KGE": 0.8010963655684766
+    },
+    {
+      "alpha": 0.75,
+      "beta": 0.3235617320111191,
+      "epsilon": 0.0001214498200286,
+      "KGE": 0.8063012781206065
+    },
+    {
+      "alpha": 0.7999999999999999,
+      "beta": 0.4380135418431,
+      "epsilon": 9.480716685303996e-05,
+      "KGE": 0.7825706676228932
+    },
+    {
+      "alpha": 0.85,
+      "beta": 0.5759392803305952,
+      "epsilon": 7.148129685671402e-05,
+      "KGE": 0.7408260100814786
+    },
+    {
+      "alpha": 0.9,
+      "beta": 0.7388647856484425,
+      "epsilon": 5.152379421009249e-05,
+      "KGE": 0.690613773819702
+    },
+    {
+      "alpha": 0.95,
+      "beta": 0.9281002365300124,
+      "epsilon": 3.495074266044972e-05,
+      "KGE": 0.6371699666341232
+    }
+  ],
+  "lognormal_parameters": {
+    "mu": 1.0856880026217075,
+    "sigma": 2.6331731178587914
+  },
+  "loguniform_parameters": {
+    "k_min": 0.0004620723770658,
+    "log_width": 200.07187703334407,
+    "log_k_max": 192.3920880145073
+  },
+  "x_limits": [
+    1e-07,
+    1000000000000000.0
+  ],
+  "primary_y_quantity": "k*p(k)",
+  "density_measure": "d(ln(k))",
+  "color_quantity": "Balesdent KGE across all 101 records (correlation, mean ratio, CV ratio)",
+  "color_limits": [
+    -0.1368459736540064,
+    0.8063012781206065
+  ],
+  "probability_in_view": {
+    "lognormal": 0.9999999999678706,
+    "loguniform": 0.21101699069235713,
+    "soft_alpha_0.05": 0.9982733734439209,
+    "soft_alpha_0.10": 0.9999999999999994,
+    "soft_alpha_0.15": 1.0000000000000002,
+    "soft_alpha_0.20": 0.9999999999999952,
+    "soft_alpha_0.25": 0.9999999999999989,
+    "soft_alpha_0.30": 0.9999999999999994,
+    "soft_alpha_0.35": 0.9999999999999991,
+    "soft_alpha_0.40": 0.999999999999997,
+    "soft_alpha_0.45": 0.9999999999999993,
+    "soft_alpha_0.50": 0.9999999999999983,
+    "soft_alpha_0.55": 0.9999999999999993,
+    "soft_alpha_0.60": 1.000000000000002,
+    "soft_alpha_0.65": 1.000000000000011,
+    "soft_alpha_0.70": 0.9999999999999996,
+    "soft_alpha_0.75": 1.000000000000034,
+    "soft_alpha_0.80": 0.9999999999999984,
+    "soft_alpha_0.85": 1.0000000000000244,
+    "soft_alpha_0.90": 0.9999999999999984,
+    "soft_alpha_0.95": 0.9999999999999881
+  },
+  "normalization_checks": [
+    {
+      "alpha": 0.05,
+      "integrated_mass": 1.000000000000002,
+      "integrated_turnover": 10.8169281865792
+    },
+    {
+      "alpha": 0.1,
+      "integrated_mass": 0.9999999999999998,
+      "integrated_turnover": 10.816928186579451
+    },
+    {
+      "alpha": 0.15,
+      "integrated_mass": 0.9999999999999996,
+      "integrated_turnover": 10.816928186576268
+    },
+    {
+      "alpha": 0.2,
+      "integrated_mass": 1.0000000000000004,
+      "integrated_turnover": 10.816928186591534
+    },
+    {
+      "alpha": 0.25,
+      "integrated_mass": 0.9999999999999999,
+      "integrated_turnover": 10.816928186577083
+    },
+    {
+      "alpha": 0.3,
+      "integrated_mass": 1.0,
+      "integrated_turnover": 10.816928186577876
+    },
+    {
+      "alpha": 0.35,
+      "integrated_mass": 1.0000000000000018,
+      "integrated_turnover": 10.81692818657859
+    },
+    {
+      "alpha": 0.3999999999999999,
+      "integrated_mass": 0.9999999999999986,
+      "integrated_turnover": 10.816928186579297
+    },
+    {
+      "alpha": 0.4499999999999999,
+      "integrated_mass": 0.9999999999999993,
+      "integrated_turnover": 10.816928186579457
+    },
+    {
+      "alpha": 0.4999999999999999,
+      "integrated_mass": 1.0000000000000013,
+      "integrated_turnover": 10.816928186579489
+    },
+    {
+      "alpha": 0.5499999999999999,
+      "integrated_mass": 0.9999999999999992,
+      "integrated_turnover": 10.816928186578522
+    },
+    {
+      "alpha": 0.6,
+      "integrated_mass": 1.0000000000000022,
+      "integrated_turnover": 10.81692818657873
+    },
+    {
+      "alpha": 0.65,
+      "integrated_mass": 0.9999999999999881,
+      "integrated_turnover": 10.816928186578664
+    },
+    {
+      "alpha": 0.7,
+      "integrated_mass": 0.9999999999999944,
+      "integrated_turnover": 10.816928186578604
+    },
+    {
+      "alpha": 0.75,
+      "integrated_mass": 0.9999999999999984,
+      "integrated_turnover": 10.816928186578297
+    },
+    {
+      "alpha": 0.7999999999999999,
+      "integrated_mass": 0.9999999999999976,
+      "integrated_turnover": 10.81692818657813
+    },
+    {
+      "alpha": 0.85,
+      "integrated_mass": 1.0000000000000009,
+      "integrated_turnover": 10.816928186578135
+    },
+    {
+      "alpha": 0.9,
+      "integrated_mass": 1.000000000013667,
+      "integrated_turnover": 10.816928186578139
+    },
+    {
+      "alpha": 0.95,
+      "integrated_mass": 1.000000000009328,
+      "integrated_turnover": 10.81692818657813
+    }
+  ],
+  "source_sha256": {
+    "results/all_sites_14C_turnover.csv": "28d86d3144686dba4b5fa24fb6972223ba9d5a4d9e6b45fb030bccd2239d35b2",
+    "results/experimental/soft_cutoff_alpha_sweep_interior/fits_and_predictions.csv": "a1ee7ef80267b341e746f99af4106ffbb86fe9c814449c314e358575b902dccf",
+    "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv": "a396780a1fc0bab082a0494eb1a67e2d55b847cb5a83df99bc517a6eaf2d4207",
+    "results/03_calibrate_models/loguniform_model_optimization_results.csv": "ab5458999b0c7f490f42688a8977237bf18c86eafb5930b599799ad8835bc1d1",
+    "results/experimental/soft_cutoff_alpha_sweep_interior/metrics.csv": "d107cba4a049779c41566d93fb8c0468e4f2ab2473206045dbc94ac80a72a599",
+    "notebooks/experimental/plot_soft_cutoff_scan_rates.py": "26ec073b73c75bae91d956412d224d31cc0a406637043d21ff5b9617f7ddb1b1"
+  }
+}

@@ -1,34 +1,34 @@
 {
-  "records": 99,
+  "records": 101,
   "distinct_coordinate_pairs": 74,
   "sigma_range": [
-    1.807170689656256,
-    3.1415337508124095
+    1.8392007689596164,
+    3.1324624961635705
   ],
   "z_range_of_observations": [
-    -1.4279181734064144,
-    1.074674915029817
+    -1.4380502414723877,
+    1.0779704641101782
   ],
   "plot_z_range": [
     -2.5,
     2.5
   ],
-  "max_full_model_curve_spread": 0.009592367242197086,
-  "max_normal_approximation_error_on_grid": 0.013462321406905176,
-  "max_normal_approximation_error_at_observations": 0.008632110219849887,
-  "observed_vs_full_model_rmse": 0.10601344684066903,
-  "mean_observed_minus_full_model": 0.03411668687933805,
-  "max_difference_from_saved_predictions": 4.4075854077618715e-14,
+  "max_full_model_curve_spread": 0.009108270188753653,
+  "max_normal_approximation_error_on_grid": 0.013006480993314806,
+  "max_normal_approximation_error_at_observations": 0.008900283913499063,
+  "observed_vs_full_model_rmse": 0.1055696306698424,
+  "mean_observed_minus_full_model": 0.030481666554810535,
+  "max_difference_from_saved_predictions": 1.0748235634849834e-11,
   "normalization": "z=(ln(duration)+mu-sigma^2+EulerGamma)/sqrt(sigma^2+pi^2/6)",
   "z_reciprocal_median_rate_range": [
-    -2.73838044291617,
-    -1.213272033032207
+    -2.7283593520082383,
+    -1.251184899102192
   ],
   "z_reciprocal_modal_rate_range": [
-    0.17010685717590235,
-    0.2604725648976221
+    0.17052883003326832,
+    0.25742933168469023
   ],
-  "FL_rmse": 0.1152509737663033,
-  "loguniform_rmse": 0.21078679291181224,
+  "FL_rmse": 0.11710057826709695,
+  "loguniform_rmse": 0.20957373906253127,
   "note": "No refitting or vertical rescaling. Curves vary across fitted sigma, not statistical uncertainty."
 }

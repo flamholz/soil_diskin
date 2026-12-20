@@ -1,0 +1,227 @@
+{
+  "site_id": "N100",
+  "site_row": 0,
+  "site": {
+    "Latitude": -28.666666666666668,
+    "Longitude": 153.33333333333334,
+    "14C": -86.77242690714739,
+    "NPP": 1737.226103,
+    "Ctotal_0-100estim": 18.79145,
+    "Ctotal_0-100estim_q05": 5.328918656716418,
+    "Ctotal_0-100estim_q95": 35.90008358208955,
+    "turnover": 10.81692818657814,
+    "turnover_q05": 3.0674870976863384,
+    "turnover_q95": 20.665176237044804,
+    "radiocarbon_spatially_filled": false,
+    "radiocarbon_source_latitude": -28.75,
+    "radiocarbon_source_longitude": 153.25,
+    "radiocarbon_source_km": 12.325367309606325,
+    "fm": 0.9132275730928526
+  },
+  "density_measure": "dk",
+  "y_scale": "linear",
+  "source_files": {
+    "lognormal": "03b_lognormal_predictions_calcurve_python.csv",
+    "powerlaw_alpha1": "powerlaw_model_optimization_results.csv",
+    "hockey_stick": "weibull_model_optimization_results.csv",
+    "loguniform": "loguniform_model_optimization_results.csv",
+    "powerlaw_alpha_exp_minus_gamma": "general_powerlaw_model_optimization_results.csv",
+    "powerlaw_alpha_half_exp_minus_gamma": "general_powerlaw_model_optimization_results_alpha_half.csv"
+  },
+  "parameters": {
+    "lognormal": {
+      "mu": 1.0856880026217075,
+      "sigma": 2.6331731178587914
+    },
+    "powerlaw_alpha1": {
+      "t_min": 1.1135941218160788,
+      "t_max": 32793.088084482064
+    },
+    "hockey_stick": {
+      "k0": 27.034191797179577,
+      "alpha": 0.1815301497248951,
+      "scipy_S1_scale": 21.542898125764214
+    },
+    "loguniform": {
+      "k_min": 0.0004620723770658,
+      "log_width": 200.07187703334407,
+      "log_k_max": 192.39208801450718
+    },
+    "powerlaw_alpha_exp_minus_gamma": {
+      "t_min": 0.0389878947701308,
+      "t_max": 2977.8430161316487,
+      "beta": 0.5614594835668851
+    },
+    "powerlaw_alpha_half_exp_minus_gamma": {
+      "t_min": 1.6431075158118887e-05,
+      "t_max": 1450.1095845956083,
+      "beta": 0.2807297417834425
+    }
+  },
+  "probability_in_view": {
+    "lognormal": 0.9999993322420899,
+    "powerlaw_alpha1": 1.0,
+    "hockey_stick": 0.8780057352818739,
+    "loguniform": 0.10743788630132536,
+    "powerlaw_alpha_exp_minus_gamma": 1.0,
+    "powerlaw_alpha_half_exp_minus_gamma": 0.9999999970772208
+  },
+  "laplace_checks": [
+    {
+      "model": "lognormal",
+      "time_years": 0.01,
+      "integrated_survival": 0.843959346708752,
+      "expected_survival": 0.843959346708752
+    },
+    {
+      "model": "lognormal",
+      "time_years": 1.0,
+      "integrated_survival": 0.28714168790239764,
+      "expected_survival": 0.28714168790239764
+    },
+    {
+      "model": "lognormal",
+      "time_years": 100.0,
+      "integrated_survival": 0.014325045887294482,
+      "expected_survival": 0.014325045887294484
+    },
+    {
+      "model": "lognormal",
+      "time_years": 10000.0,
+      "integrated_survival": 6.038617144112258e-05,
+      "expected_survival": 6.038617144112253e-05
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 0.01,
+      "integrated_survival": 0.9910996868106189,
+      "expected_survival": 0.9910996868106187
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 1.0,
+      "integrated_survival": 0.5268561984742585,
+      "expected_survival": 0.5268561984742581
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 100.0,
+      "integrated_survival": 0.010979764731110004,
+      "expected_survival": 0.010979764731110004
+    },
+    {
+      "model": "powerlaw_alpha1",
+      "time_years": 10000.0,
+      "integrated_survival": 8.208122089880384e-05,
+      "expected_survival": 8.208122089880385e-05
+    },
+    {
+      "model": "hockey_stick",
+      "time_years": 0.01,
+      "integrated_survival": 0.45446545472359906,
+      "expected_survival": 0.45446545472359945
+    },
+    {
+      "model": "hockey_stick",
+      "time_years": 1.0,
+      "integrated_survival": 0.16211806346635593,
+      "expected_survival": 0.1621180634663564
+    },
+    {
+      "model": "hockey_stick",
+      "time_years": 100.0,
+      "integrated_survival": 0.015032379389108605,
+      "expected_survival": 0.015032379389099064
+    },
+    {
+      "model": "hockey_stick",
+      "time_years": 10000.0,
+      "integrated_survival": 6.227015337700677e-05,
+      "expected_survival": 6.227015337703613e-05
+    },
+    {
+      "model": "loguniform",
+      "time_years": 0.01,
+      "integrated_survival": 0.05851771040609906,
+      "expected_survival": 0.05851771040609905
+    },
+    {
+      "model": "loguniform",
+      "time_years": 1.0,
+      "integrated_survival": 0.03550241782235289,
+      "expected_survival": 0.03550241782235289
+    },
+    {
+      "model": "loguniform",
+      "time_years": 100.0,
+      "integrated_survival": 0.012710842223265252,
+      "expected_survival": 0.012710842223265252
+    },
+    {
+      "model": "loguniform",
+      "time_years": 10000.0,
+      "integrated_survival": 8.978208055982388e-06,
+      "expected_survival": 8.978208055982356e-06
+    },
+    {
+      "model": "powerlaw_alpha_exp_minus_gamma",
+      "time_years": 0.0,
+      "integrated_survival": 0.9999999999999999,
+      "expected_survival": 1.0
+    },
+    {
+      "model": "powerlaw_alpha_exp_minus_gamma",
+      "time_years": 0.01,
+      "integrated_survival": 0.8796801367386335,
+      "expected_survival": 0.8796801367386339
+    },
+    {
+      "model": "powerlaw_alpha_exp_minus_gamma",
+      "time_years": 1.0,
+      "integrated_survival": 0.15826766940099013,
+      "expected_survival": 0.1582676694009901
+    },
+    {
+      "model": "powerlaw_alpha_exp_minus_gamma",
+      "time_years": 100.0,
+      "integrated_survival": 0.011783273333887482,
+      "expected_survival": 0.01178327333388748
+    },
+    {
+      "model": "powerlaw_alpha_exp_minus_gamma",
+      "time_years": 10000.0,
+      "integrated_survival": 3.1959914828357026e-05,
+      "expected_survival": 3.195991482835702e-05
+    },
+    {
+      "model": "powerlaw_alpha_half_exp_minus_gamma",
+      "time_years": 0.0,
+      "integrated_survival": 0.9999999999999999,
+      "expected_survival": 1.0
+    },
+    {
+      "model": "powerlaw_alpha_half_exp_minus_gamma",
+      "time_years": 0.01,
+      "integrated_survival": 0.16525380690188807,
+      "expected_survival": 0.165253806901888
+    },
+    {
+      "model": "powerlaw_alpha_half_exp_minus_gamma",
+      "time_years": 1.0,
+      "integrated_survival": 0.04535170849726043,
+      "expected_survival": 0.045351708497260425
+    },
+    {
+      "model": "powerlaw_alpha_half_exp_minus_gamma",
+      "time_years": 100.0,
+      "integrated_survival": 0.011627505746300365,
+      "expected_survival": 0.011627505746300358
+    },
+    {
+      "model": "powerlaw_alpha_half_exp_minus_gamma",
+      "time_years": 10000.0,
+      "integrated_survival": 3.459936778180151e-06,
+      "expected_survival": 3.459936778180145e-06
+    }
+  ]
+}

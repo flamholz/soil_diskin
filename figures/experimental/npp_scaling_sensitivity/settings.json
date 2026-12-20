@@ -27,11 +27,11 @@
   "sources_sha256": {
     "data/balesdent_2018/modis_npp_5km_bulk.csv": "c23b93153992feb3996ac2d4136413bae7fca3bd54ed8db3a7eb203a1cf9b4c5",
     "data/14C_atm_annot.csv": "9e7f6264f9dd0062af7ad3f77e57e4f69cc0467d458a50bf825049fb7e1dfbf5",
-    "results/processed_balesdent_2018.csv": "2441ed889890575d1117e511a51fdaceaea5dfc1122dcd1fa53724f06342a8ad",
-    "results/all_sites_14C_turnover.csv": "e4c6b5f9ddc3f6239a452b9f73db086f9261f573d00d35a47afec3c77950ba0d",
-    "results/all_sites_14C_turnover_depth_resolved.csv": "915d6e8bb60ad83d119e50a1797babd369d129c13d0e79ccd9315ef8bd823497",
-    "notebooks/experimental/npp_scaling_sensitivity.py": "01e60b90f3204a4ff6ae574eab4166a07cc4ec8207fbf3a767f101e6118b37bd",
-    "soil_diskin/experimental/lognormal.py": "a396db2ee415c0b04125e0d302d4e4969f3d5f4af5f0e8bb51670fd79f25d5e7",
-    "soil_diskin/powerlaw_calibration.py": "ac4acbfff246224610db0a23d48aec96b9fb5f07b1369058839ede14997a68e7"
+    "results/processed_balesdent_2018.csv": "841e46e81e15d1b56df94bbec49df881a39f590740e34e22a847742afcb93a9d",
+    "results/all_sites_14C_turnover.csv": "28d86d3144686dba4b5fa24fb6972223ba9d5a4d9e6b45fb030bccd2239d35b2",
+    "results/all_sites_14C_turnover_depth_resolved.csv": "4ac626911fa37e08a34316b6c8809ca7233425f1a77d3823dd79c043ecb212a4",
+    "notebooks/experimental/npp_scaling_sensitivity.py": "b5716bcf63e2a8293bcef0ab8f9369176c300a3e8301a0aa1775c75f50dcc914",
+    "soil_diskin/experimental/lognormal.py": "1b6f987358c0a95541a8c8bfa4a99e044034de5a1154ca4da05ad2fd7cacd2ef",
+    "soil_diskin/powerlaw_calibration.py": "51ce7a95662db809079d417c12a8e26c6bfdc12d3d7b3aef435293c0b88db517"
   }
 }

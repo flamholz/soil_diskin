@@ -1,3 +1,3 @@
 panel,source,source_sha256,N,RMSE,KGE,soilgrids_N,soilgrids_errorbars_N,soilgrids_both_scenarios_N
-Bulk lognormal model,results/04_model_predictions/lognormal_model_predictions.csv,f3ef69cd0e63da6379531e4320c58f2b5dcdd580e03be8efb295d72b02029f71,99,0.10646235824100862,0.828918580297866,11,11,11
-Layered model: Balesdent stocks,results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv,3bd64ff8270082a21f88863cf57fd5edf456f9f7cb109bbdcd0d22d3b821b41e,592,0.1250353633719937,0.7867369114581694,0,0,0
+bulk soil lognormal model,results/04_model_predictions/lognormal_model_predictions.csv,31010da2a2f74fc3cd1f80ccd143dc879c97d1ee7d7d1431d63d0e5806faaac1,101,0.10556963066992252,0.8303100529908084,11,11,11
+Layered model: Balesdent stocks,results/04_model_predictions/depth_resolved/lognormal_model_predictions.csv,887b4bf19571b028ac6278375f7f5810d8059fee52c75469d618e45c210ef347,592,0.12545669414825394,0.7008487992605639,0,0,0
