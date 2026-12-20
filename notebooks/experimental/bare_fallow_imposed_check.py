@@ -8,7 +8,7 @@ Reads the series of bare_fallow_log_time.py; the turnover T and fraction modern 
 bare_fallow_fl_collapse.sources_of_t_and_fm (with the site ranges of bare_fallow_prediction_tests.estimates);
 the free fits of bare_fallow_rate_fits.py (TABLE, BANDS); the posterior draws of
 bare_fallow_grassland_ensembles.py for both priors; the radiocarbon measured before 1958 in
-data/bare_fallow_literature/site_measurements.csv; with --balesdent, the 101-site predictions in
+data/bare_fallow_literature/site_measurements.csv; with --balesdent, the bulk-site predictions in
 DIR/04_model_predictions/{lognormal,power_law}_model_predictions.csv.
 Writes results/experimental/bare_fallow_imposed_check_{series,pooled,factors,posterior,radiocarbon,balesdent,
 regime}.csv (balesdent.csv only with --balesdent; without it an older one is left as it was, and nothing reads
@@ -105,7 +105,7 @@ mean squares averaged over series equally); counts of slopes shallower than obse
 of the observed slope, and beyond both the 2 SE and the imposed range, each by either sign and in the
 direction 'observed steeper than imposed'; the same counts and medians of the slopes near 1/2 (*_half), and
 how many series never reach 1/2 (n_half_flag) and how many slid far above it (n_half_slid); the window fit's
-counts beside them (*_half_window). balesdent.csv sets the Balesdent RMSE (all 101 bulk sites, and those labelled
+counts beside them (*_half_window). balesdent.csv sets the Balesdent RMSE (all bulk sites, and those labelled
 for at most the longest fallow) beside the fallow RMSE (all times, and times no shorter than the shortest
 Balesdent labelling of the 5% quantile).
 
@@ -601,20 +601,24 @@ BALESDENT_FILES = {'lognormal': 'lognormal', 'powerlaw': 'power_law'}
 
 
 def balesdent_sites(directory, model_name):
-    """The 101-site predictions of a pipeline results folder, and their error in F_new."""
+    """The bulk-site predictions of a pipeline results folder, and their error in F_new."""
     sites = read_output(Path(directory) / f'04_model_predictions/{BALESDENT_FILES[model_name]}_model_predictions.csv')
     return sites, sites.total_fnew - sites.predicted_fnew
 
 
 def balesdent_reference(directory):
-    """Balesdent's all-site RMSE per model, from the folder given; None without one.
+    """Balesdent's all-site RMSE per model and the number of sites it is over, from the folder given; None without one.
 
-    Read from the predictions, never from a saved balesdent.csv, which a run without --balesdent leaves as it was.
+    {model: {'rmse': ..., 'sites': ...}}. Read from the predictions, never from a saved balesdent.csv, which a run
+    without --balesdent leaves as it was.
     """
     if directory is None:
         return None
-    return {model_name: float(np.sqrt(np.mean(balesdent_sites(directory, model_name)[1]**2)))
-            for model_name in BALESDENT_FILES}
+    reference = {}
+    for model_name in BALESDENT_FILES:
+        sites, error = balesdent_sites(directory, model_name)
+        reference[model_name] = {'rmse': float(np.sqrt(np.mean(error**2))), 'sites': len(sites)}
+    return reference
 
 
 def balesdent(table, data, directory):
@@ -802,7 +806,8 @@ def draw_source_marks(ax, x, y, model_name, source, size=52, zorder=3):
 def summary_rmse(series_table, reference, names):
     """(a) RMSE per series, grouped by prior use, with Balesdent's RMSE as reference lines.
 
-    reference: Balesdent's all-site RMSE per model (balesdent_reference), or None to draw no reference lines.
+    reference: Balesdent's all-site RMSE and site count per model (balesdent_reference), or None to draw no
+    reference lines.
     """
     fig, ax = plt.subplots(figsize=(7, 4.8), layout='constrained')
     position = {name: i + (i >= 4) * .8 for i, name in enumerate(names)}
@@ -817,14 +822,15 @@ def summary_rmse(series_table, reference, names):
     if reference is None:
         lines = [Line2D([], [], linestyle='none', label='no Balesdent reference (run without --balesdent)')]
     else:
-        lines = [ax.axhline(reference[m], color=MUTED, linestyle=DASHES[m], linewidth=1.4,
-                            label=f'Balesdent 101 sites, {MODEL_LABELS[m]}: {reference[m]:.3f}') for m in MODELS]
+        lines = [ax.axhline(reference[m]['rmse'], color=MUTED, linestyle=DASHES[m], linewidth=1.4,
+                            label=f"Balesdent {reference[m]['sites']} sites, {MODEL_LABELS[m]}: {reference[m]['rmse']:.3f}")
+                 for m in MODELS]
     # Two columns, read by rows: the shapes, then filled and open, then the reference lines; the second line's
     # legend text is shortened so the row fits the figure's width.
     handles = [shapes[0], sources[0], lines[0], shapes[1], sources[1]] + lines[1:]
     labels = [handle.get_label() for handle in handles]
     if reference is not None:
-        labels[-1] = f"Balesdent, {MODEL_LABELS['powerlaw']}: {reference['powerlaw']:.3f}"
+        labels[-1] = f"Balesdent, {MODEL_LABELS['powerlaw']}: {reference['powerlaw']['rmse']:.3f}"
     ax.axvline(3.9, color=GRID, linewidth=1.5)
     for text, x in [('grassland-prior', 1.5), ('arable-prior', 6.8)]:
         ax.text(x, 1.02, text, transform=ax.get_xaxis_transform(), ha='center', fontsize=KEY_SIZE, color=INK)
@@ -1345,7 +1351,7 @@ def summary_slope_scatter(series_table):
 def summary_figures(reference, data):
     """The eight summary figures, from the saved tables (and, for the inputs figure, the posterior draws).
 
-    reference: Balesdent's all-site RMSE per model, or None (no --balesdent): no reference lines.
+    reference: Balesdent's all-site RMSE and site count per model, or None (no --balesdent): no reference lines.
     data: every series (series_data()); the saved tables must cover them all (a run with --only leaves one series).
     """
     series_table, pooled_table = saved('series'), saved('pooled')
