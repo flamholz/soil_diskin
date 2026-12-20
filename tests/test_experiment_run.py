@@ -420,10 +420,13 @@ def test_a_step_that_writes_nothing_fails(run_root):
 # The cohort gate.
 
 def inputs(root, bulk=101, places=74, layers=754):
-    rng = np.random.default_rng(0)
-    place = rng.integers(places, size=bulk)
-    place[:places] = np.arange(places)
-    sites = pd.DataFrame({'Latitude': place * 1.5 - 40, 'Longitude': place * 2. - 70})
+    if bulk == len(er.cohort()):  # the agreed records themselves
+        sites = er.cohort().rename(columns={'latitude': 'Latitude', 'longitude': 'Longitude'}).drop(columns='row')
+    else:
+        rng = np.random.default_rng(0)
+        place = rng.integers(places, size=bulk)
+        place[:places] = np.arange(places)
+        sites = pd.DataFrame({'Latitude': place * 1.5 - 40, 'Longitude': place * 2. - 70})
     (root / 'results/02_npp').mkdir(parents=True, exist_ok=True)
     sites.to_csv(root / er.MARKER, index=False)
     pd.DataFrame({'profile_id': np.arange(layers)}).to_csv(root / 'results/processed_balesdent_2018_sampled_soilgrids.csv',
@@ -447,6 +450,15 @@ def test_the_agreed_cohort_passes(tmp_path):
 def test_a_self_consistent_99_record_cohort_is_refused(tmp_path):
     problems = er.check_inputs(inputs(tmp_path, bulk=99, places=74, layers=635))
     assert any('99 rows, not 101' in p for p in problems) and any('635 rows, not 754' in p for p in problems)
+
+
+def test_101_records_other_than_the_agreed_ones_are_refused(tmp_path):
+    root = inputs(tmp_path)
+    sites = pd.read_csv(root / er.MARKER)
+    sites.loc[2, 'total_fnew'] += .01  # one record's f_new
+    sites.to_csv(root / er.MARKER, index=False)
+    assert ('results/processed_balesdent_2018.csv is not the cohort bulk_cohort.csv lists, '
+            'row for row (site_id, place, duration, f_new)') in er.check_inputs(root)
 
 
 def test_an_npp_table_other_than_its_record_is_refused(tmp_path):
@@ -623,33 +635,86 @@ def test_every_committed_bulk_table_holds_the_agreed_cohort():
 
 
 def test_the_output_check_names_a_table_of_another_cohort_and_passes_the_agreed_one(tmp_path):
-    def table(name, frame):
+    def write(name, frame):
         path = tmp_path / 'figures/experimental' / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        frame.to_csv(path, index=False)
+        if name.endswith('.json'):
+            path.write_text(json.dumps(frame))
+        else:
+            frame.to_csv(path, index=False)
 
-    def bulk(n, **columns):
-        # Two land uses share a place and a duration: rows, not distinct keys, count the records.
-        return pd.DataFrame({'latitude': np.r_[0., np.arange(n - 1)], 'Duration_labeling': np.r_[5, 5 + 0*np.arange(n - 1)],
-                             **columns})
-
-    table('october.csv', bulk(99))
-    table('agreed.csv', bulk(101))
-    table('per_model.csv', pd.concat([bulk(101, model='ln'), bulk(101, model='fl')]))
-    table('one_model_short.csv', pd.concat([bulk(101, model='ln'), bulk(99, model='fl')]))
-    table('fitted_alpha.csv', bulk(101, site_row=range(101), alpha=np.linspace(.5, 1, 101)))
+    cohort = er.cohort()
+    bulk = cohort.rename(columns={'total_fnew': 'observed'})[['latitude', 'longitude', 'Duration_labeling', 'observed']]
+    october = bulk.drop(index=[3, 59])  # the two land-use records October averaged with their pairs
+    write('agreed.csv', bulk)
+    write('per_model.csv', pd.concat([bulk.assign(model='ln'), bulk.assign(model='fl')]))
+    write('october.csv', october)
+    write('padded.csv', pd.concat([october, october.iloc[[10, 50]]]))  # 101 rows, two of them twice
+    write('one_model_short.csv', pd.concat([bulk.assign(model='ln'), october.assign(model='fl')]))
+    write('site_rows.csv', cohort.rename(columns={'row': 'site_row', 'latitude': 'Latitude', 'longitude': 'Longitude'})
+          [['site_row', 'Latitude', 'Longitude']].assign(alpha=np.linspace(.5, 1, 101)))  # alpha fitted, not repeated
+    write('one_based.csv', bulk.assign(source_row=cohort.row + 1))
     layers = pd.DataFrame({'latitude': np.zeros(635), 'Duration_labeling': 5, 'profile_id': 'p'})
-    table('layers.csv', layers)  # a layer table is not a bulk table
-    table('mixed.csv', pd.concat([bulk(101, cohort='Bulk', npp_multiplier=m) for m in (.5, 1)]
+    write('layers.csv', layers)  # a layer table is not a bulk table
+    write('mixed.csv', pd.concat([bulk.assign(cohort='Bulk', npp_multiplier=m) for m in (.5, 1)]
                                  + [layers.assign(cohort='Depth-resolved')]))
-    table('mixed_october.csv', pd.concat([bulk(99, cohort='bulk'), layers.assign(cohort='depth_resolved')]))
-    table('other.csv', pd.DataFrame({'latitude': [0.], 'n_records': [99]}))  # no record key
+    write('fig.csv', pd.DataFrame({'panel': ['bulk soil lognormal model', 'depth-resolved'], 'N': [101, 635]}))
+    write('stale_fig.csv', pd.DataFrame({'panel': ['bulk soil lognormal model', 'depth-resolved'], 'N': [99, 635]}))
+    write('land_use.csv', pd.DataFrame({'scale': 'bulk', 'land_use': ['CROP', 'All'], 'N': [37, 101]}))
+    write('bulk_correlations.csv', pd.DataFrame({'model': ['ln'], 'n_records': [99], 'n_locations': [74]}))
+    write('agreed_fits.csv', pd.DataFrame({'model': ['ln'], 'n_records': [101]}))  # beside agreed.csv
+    write('diagnostics.json', {'records': 99, 'distinct_coordinate_pairs': 74})
+    write('layer_diagnostics.json', {'n_records': 635, 'cohort': 'depth-resolved layers'})
     subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
     subprocess.run(['git', '-C', str(tmp_path), 'add', '.'], check=True)
 
-    problems = er.check_outputs(tmp_path, {'bulk_records': 101})
+    problems = er.check_outputs(tmp_path)
 
-    assert sorted(problem.split(' has ')[0] for problem in problems) == [
-        'figures/experimental/mixed_october.csv', 'figures/experimental/october.csv',
-        'figures/experimental/one_model_short.csv']
-    assert 'figures/experimental/one_model_short.csv has 99 bulk records per model, not 101' in problems
+    assert sorted(problem.split(':')[0].split(' (')[0].removeprefix('figures/experimental/') for problem in problems) == [
+        'bulk_correlations.csv', 'diagnostics.json', 'october.csv', 'one_model_short.csv', 'padded.csv',
+        'stale_fig.csv']
+    assert ("figures/experimental/padded.csv: 101 bulk rows; 2 of the cohort's 101 records missing, 2 rows not one "
+            "of them or repeated (by Duration_labeling, latitude, longitude, total_fnew)") in problems
+    assert 'figures/experimental/stale_fig.csv: N 99 for the bulk cohort, not 101' in problems
+
+
+# The review's three stale outputs, each alone in a repository: October's 99-record file fails, the committed one passes.
+OCTOBER = 'a4cd300'  # the last commit before item 68 remade the outputs on the 101-record cohort
+FIG4 = 'figures/fig4.csv'
+NPP_METRICS = 'figures/experimental/npp_scaling_sensitivity/metrics.csv'
+KINETICS = ('figures/experimental/lognormal_kinetics_bulk.csv', 'figures/experimental/powerlaw_alpha1_kinetics_bulk.csv')
+
+
+def committed(revision, path):
+    shown = subprocess.run(['git', '-C', str(ROOT), 'show', f'{revision}:{path}'], capture_output=True)
+    if shown.returncode:
+        pytest.skip(f'{revision} is not in this clone')
+    return shown.stdout
+
+
+def padded(revision, path):
+    """The table with two of its rows written twice, as many rows as the cohort has when the table has 99."""
+    table = pd.read_csv(__import__('io').BytesIO(committed(revision, path)))
+    return pd.concat([table, table.iloc[[10, 50]]]).to_csv(index=False).encode()
+
+
+def problems_alone(tmp_path, path, content):
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / path).write_bytes(content)
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    subprocess.run(['git', '-C', str(tmp_path), 'add', '.'], check=True)
+    return er.check_outputs(tmp_path)
+
+
+@pytest.mark.parametrize('path, stale, problem', [
+    (FIG4, lambda: committed(OCTOBER, FIG4), 'figures/fig4.csv: N 99 for the bulk cohort, not 101'),
+    (NPP_METRICS, lambda: committed(OCTOBER, NPP_METRICS),
+     'figures/experimental/npp_scaling_sensitivity/metrics.csv: n 99 for the bulk cohort, not 101'),
+    *[(path, lambda path=path: padded(OCTOBER, path),
+       f"{path}: 101 bulk rows; 4 of the cohort's 101 records missing, 4 rows not one of them or repeated")
+      for path in KINETICS],
+], ids=['october_fig4', 'october_npp_metrics', 'padded_lognormal_kinetics', 'padded_powerlaw_kinetics'])
+def test_the_output_check_fails_each_stale_output_the_review_named(tmp_path, path, stale, problem):
+    problems = problems_alone(tmp_path / 'stale', path, stale())
+    assert problems and all(found.startswith(problem) for found in problems), problems
+    assert problems_alone(tmp_path / 'head', path, committed('HEAD', path)) == []

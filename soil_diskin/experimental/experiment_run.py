@@ -36,6 +36,7 @@ import argparse
 from dataclasses import dataclass
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -460,6 +461,7 @@ def inventory(root=ROOT, logs=None):
 
 def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
     """Problems with the run's inputs: the cohort's counts and the NPP tables' records. [] if none."""
+    import numpy as np
     import pandas as pd
     from soil_diskin.utils import file_digest
     root, problems = Path(root), []
@@ -478,6 +480,19 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
     if sites is not None and len(sites[['Latitude', 'Longitude']].drop_duplicates()) != expected['places']:
         problems.append(f"results/processed_balesdent_2018.csv has "
                         f"{len(sites[['Latitude', 'Longitude']].drop_duplicates())} places, not {expected['places']}")
+    if sites is not None and len(sites) == expected['bulk_records']:
+        # The records themselves, row for row: the committed outputs are checked against COHORT.
+        listed, columns = cohort(), ['site_id', 'latitude', 'longitude', 'Duration_labeling', 'total_fnew']
+        mine = sites.rename(columns={'Latitude': 'latitude', 'Longitude': 'longitude'})
+        if set(columns) - set(mine.columns):
+            problems.append(f"results/processed_balesdent_2018.csv lacks {', '.join(sorted(set(columns) - set(mine.columns)))}")
+        else:
+            numbers = columns[1:]
+            same = (mine.site_id.astype(str).to_numpy() == listed.site_id.astype(str).to_numpy()).all() and \
+                np.allclose(mine[numbers].to_numpy(float), listed[numbers].to_numpy(float), rtol=1e-12, atol=0)
+            if not same:
+                problems.append(f'results/processed_balesdent_2018.csv is not the cohort {COHORT.name} lists, '
+                                'row for row (site_id, place, duration, f_new)')
     rows('results/processed_balesdent_2018_sampled_soilgrids.csv', expected['layers'], dtype={'profile_id': str})
     for table, sources in NPP_TABLES.items():
         record = (root / table).with_suffix('.json')
@@ -512,43 +527,121 @@ def check_inputs(root=ROOT, after_pipeline=False, expected=EXPECTED):
     return problems
 
 
+# The cohort's bulk records, in step 01's row order: the record keys a committed table is checked against.
+# check_inputs refuses a run whose step 01 table is not these records.
+COHORT = Path(__file__).resolve().parent / 'bulk_cohort.csv'
+# Columns that carry a bulk record's identity, named as in COHORT, and the row columns with their base.
+KEY_COLUMNS = {'latitude': 'latitude', 'Latitude': 'latitude', 'longitude': 'longitude', 'Longitude': 'longitude',
+               'Duration_labeling': 'Duration_labeling', 'duration_years': 'Duration_labeling',
+               'observed': 'total_fnew', 'total_fnew': 'total_fnew', 'observed_fnew': 'total_fnew'}
+ROW_COLUMNS = {'site_row': 0, 'source_index': 0, 'source_row': 1}  # source_row counts from 1
+DECIMALS = {'latitude': 5, 'longitude': 5, 'Duration_labeling': 3, 'total_fnew': 9, 'row': 0}
 # Columns that can repeat a bulk table's records: one full cohort per model, NPP multiplier, vegetation lag
 # or shared alpha. A column repeats them when it takes few values (alpha is a fitted parameter elsewhere).
 REPLICATES = ('model', 'npp_multiplier', 'lag_mean_years', 'alpha')
+# A summary row's counts: of the records it covers, and of their places.
+RECORD_COUNTS = ('N', 'n', 'n_records', 'n_fits', 'records')
+PLACE_COUNTS = ('n_sites', 'n_locations', 'distinct_coordinate_pairs')
+# Columns whose value other than all or pooled makes a summary row cover a subset of the records.
+SUBSETS = ('land_use', 'group', 'decile', 'bin', 'bin_left')
 # Tracked tables that hold a selection of the records by design, not the cohort.
 SELECTIONS = {'figures/experimental/ar_turnover_scaling/unmatched_records_examples.csv':
               'examples of unmatched records; no script makes it'}
 
 
+def cohort():
+    import pandas as pd
+    return pd.read_csv(COHORT)
+
+
+def record_keys(table):
+    """The table's record keys (as COHORT names them), one row per table row, rounded to compare."""
+    import pandas as pd
+    keys = {KEY_COLUMNS[column]: table[column] for column in table.columns if column in KEY_COLUMNS}
+    keys.update({'row': table[column] - base for column, base in ROW_COLUMNS.items() if column in table})
+    keys = pd.DataFrame(keys)
+    return keys[sorted(keys.columns)].astype(float).round({k: DECIMALS[k] for k in keys.columns})
+
+
 def check_outputs(root=ROOT, expected=EXPECTED):
-    """Problems with the committed tables: [] when every tracked table under figures/ that holds one row
-    per bulk record holds the whole cohort, once for each model, NPP multiplier or vegetation lag it repeats.
+    """Problems with the committed tables under figures/: [] when each holds the agreed cohort.
 
     A run's outputs reach git only by a commit (item 27's stayed in oort's working tree, so October's
     99-site tables stayed in every branch); this check fails on a committed table of another cohort.
-    A bulk-record table has a latitude and a record key (Duration_labeling, site_row or source_row);
-    in one that also holds layers, its rows of cohort 'bulk' are the bulk records, and a table of layers
-    alone (profile_id or z_top_cm, no cohort) is not one, nor is a table in SELECTIONS.
+
+    - A bulk-record table (a latitude and a record key: Duration_labeling, site_row, source_row or
+      source_index; in one that also holds layers, its rows of cohort 'bulk') must hold each of COHORT's
+      records exactly once, by every key column it carries, for each model, NPP multiplier, vegetation lag
+      or shared alpha it repeats: none missing, none twice, none other. A table of layers alone
+      (profile_id or z_top_cm, no cohort) is not one, nor is a table in SELECTIONS.
+    - A summary table (no latitude) states in each row about the bulk cohort as a whole (a cell that says
+      bulk, or every row when the file is named for bulk or for a bulk-record table beside it; not a row
+      of a subset in SUBSETS) the cohort's record count in RECORD_COUNTS and its place count in PLACE_COUNTS.
+      So does a JSON summary's top level, unless it speaks of depth or layers and not of bulk.
     """
     import pandas as pd
     root, problems = Path(root), []
+    records = cohort()
+    if len(records) != expected['bulk_records']:
+        problems.append(f"{COHORT.name} lists {len(records)} records, not {expected['bulk_records']}")
+    places = len(records[['latitude', 'longitude']].drop_duplicates())
     listed = subprocess.run(['git', '-C', str(root), 'ls-files', '--', 'figures'], capture_output=True,
                             text=True, check=True).stdout.split('\n')
-    for relative in [path for path in listed if path.endswith('.csv') and path not in SELECTIONS]:
+    tables = [path for path in listed if path.endswith('.csv') and path not in SELECTIONS]
+    stems = []
+    for relative in tables:  # the bulk-record tables first, so a summary beside one is known
         columns = set(pd.read_csv(root / relative, nrows=0).columns)
-        if not ({'latitude', 'Latitude'} & columns and {'Duration_labeling', 'site_row', 'source_row'} & columns):
+        if not ({'latitude', 'Latitude'} & columns and ({'Duration_labeling'} | set(ROW_COLUMNS)) & columns):
             continue
         if 'cohort' not in columns and {'profile_id', 'z_top_cm'} & columns:
             continue
+        stems.append(relative[:-len('.csv')])
         table = pd.read_csv(root / relative, low_memory=False)
         if 'cohort' in columns:
             table = table[table.cohort.str.lower() == 'bulk']
-        keys = [column for column in REPLICATES if column in columns and table[column].nunique() <= 10]
-        sizes = table.groupby(keys).size() if keys else pd.Series({'': len(table)})
-        wrong = sizes[sizes != expected['bulk_records']]
-        if len(wrong):
-            problems.append(f"{relative} has {', '.join(sorted(set(map(str, wrong))))} bulk records"
-                            f"{' per ' + ', '.join(keys) if keys else ''}, not {expected['bulk_records']}")
+        replicates = [column for column in REPLICATES if column in columns and table[column].nunique() <= 10]
+        groups = table.groupby(replicates) if replicates else [('', table)]
+        for name, group in groups:
+            keys = record_keys(group)
+            wanted = records[keys.columns].astype(float).round({k: DECIMALS[k] for k in keys.columns})
+            have, want = keys.value_counts(), wanted.value_counts()
+            joined = pd.concat([have.rename('have'), want.rename('want')], axis=1).fillna(0)
+            missing = int((joined.want - joined.have).clip(lower=0).sum())
+            extra = int((joined.have - joined.want).clip(lower=0).sum())
+            if missing or extra:
+                where = f" ({', '.join(f'{k}={v}' for k, v in zip(replicates, name if isinstance(name, tuple) else (name,)))})" \
+                    if replicates else ''
+                problems.append(f"{relative}{where}: {len(group)} bulk rows; {missing} of the cohort's {len(records)} "
+                                f"records missing, {extra} rows not one of them or repeated (by {', '.join(keys.columns)})")
+    for relative in tables:
+        table = pd.read_csv(root / relative, low_memory=False)
+        if {'latitude', 'Latitude'} & set(table.columns):
+            continue
+        counts = {c: len(records) for c in RECORD_COUNTS if c in table} | {c: places for c in PLACE_COUNTS if c in table}
+        if not counts:
+            continue
+        text = table.select_dtypes(exclude='number').astype(str)
+        says_bulk = text.apply(lambda column: column.str.contains(r'\bbulk\b', case=False)).any(axis=1)
+        says_any = text.apply(lambda column: column.str.contains(r'bulk|depth|layer', case=False)).any(axis=1)
+        bulk_file = 'bulk' in Path(relative).name or any(relative.startswith(stem + '_') for stem in stems)
+        scope = says_bulk | (~says_any & bulk_file)
+        for column in SUBSETS:
+            if column in table:
+                scope &= table[column].isna() | table[column].astype(str).str.lower().isin(['all', 'pooled'])
+        for column, count in counts.items():
+            stated = table.loc[scope, column].dropna()
+            wrong = sorted(set(stated[stated != count].astype(int)))
+            if wrong:
+                problems.append(f"{relative}: {column} {', '.join(map(str, wrong))} for the bulk cohort, not {count}")
+    for relative in [path for path in listed if path.endswith('.json')]:
+        text = (root / relative).read_text()
+        document = json.loads(text)
+        if not isinstance(document, dict) or (re.search('depth|layer', text, re.I) and not re.search(r'\bbulk\b', text, re.I)):
+            continue
+        for column, count in ({c: len(records) for c in RECORD_COUNTS} | {c: places for c in PLACE_COUNTS}).items():
+            value = document.get(column)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and value != count:
+                problems.append(f"{relative}: {column} {value} for the bulk cohort, not {count}")
     return problems
 
 
