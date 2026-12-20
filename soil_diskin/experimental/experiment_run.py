@@ -398,12 +398,13 @@ NAMED_VARIANTS = {
     'figures/experimental/site_rate_distributions_0_three_models_loglog':
         'tracked, but none of the four scheduled plot_site_rate_distributions variants writes it',
     'figures/experimental/powerlaw_radiocarbon_log_age': 'tracked (decision 0001); no scheduled producer',
-    'figures/experimental/site_soft_cutoff_alpha_scan_rates_0': 'October\'s, named by row; plot_soft_cutoff_scan_rates '
-                                             'now writes the same site (N100) as site_soft_cutoff_alpha_scan_rates_N100_kge',
-    'figures/experimental/site_rate_distributions_0.': 'October\'s, named by row; the four variants now write the same '
-                                             'site as site_rate_distributions_N100* and site_log_rate_distributions_N100*',
-    'figures/experimental/median_mode/rate_approximations_record_': 'October\'s, named by row (3, 8, 54); '
-                                             'plot_rate_approximations now writes the same sites as _record_N004, _N062, _N073',
+    'figures/experimental/site_soft_cutoff_alpha_scan_rates_0': 'October\'s, named by row: the unsuffixed and RMSE '
+                                             'variants, which no step writes; the _kge variant was replaced by '
+                                             'site_soft_cutoff_alpha_scan_rates_N100_kge (decision note 0005)',
+    'figures/experimental/site_rate_distributions_0.': 'replaced by site_rate_distributions_N100* and '
+                                             'site_log_rate_distributions_N100*, the same site (decision note 0005)',
+    'figures/experimental/median_mode/rate_approximations_record_N': 'named by site_id; they replaced October\'s '
+                                             '_record_3, _8 and _54, the same sites (decision note 0005)',
 }
 UNAVAILABLE = {'fig3_rate_models (PNG, SVG) and its table fig3_rate_models_calcs.csv':
                'no October output exists and main has no producer of its predictions: unavailable, omitted'}
