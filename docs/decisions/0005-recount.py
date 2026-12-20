@@ -74,7 +74,7 @@ def svg_body(data):
     text = data.decode()
     text = re.sub(r'<dc:date>[^<]*</dc:date>', '', text)
     for name in sorted(set(re.findall(r'id="([^"]+)"', text)), key=len, reverse=True):
-        if re.fullmatch(r'[0-9a-f]{8,}|p[0-9a-f]{8,}|m[0-9a-f]{8,}|[A-Za-z]+[0-9a-f]{10,}', name):
+        if re.fullmatch(r'[A-Za-z0-9_]*[0-9a-f]{10}', name):  # matplotlib's hashed ids: p…, m…, C0_0_…
             text = text.replace(name, 'ID')
     return text
 
