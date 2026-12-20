@@ -20,7 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import EXAMPLE_SITES, read_output, site_rows
 from scipy.integrate import quad
 from scipy.optimize import least_squares
 from tqdm import tqdm
@@ -140,7 +140,7 @@ def make_comparison(predictions, baselines, figures):
     return pd.DataFrame(metrics)
 
 
-def make_distributions(fits, sites, site_row, output, figures):
+def make_distributions(fits, sites, site_row, site_id, output, figures):
     central = fits[fits.scenario.eq("central")]
     # Covers the smooth slow/fast rolloffs of every fitted input distribution.
     lo = min(central.epsilon) / 100
@@ -167,7 +167,7 @@ def make_distributions(fits, sites, site_row, output, figures):
         ax.grid(alpha=.15)
         ax.spines[["top", "right"]].set_visible(False)
     site = sites.iloc[site_row]
-    fig.suptitle(f"Smooth input-rate distributions · site row {site_row}", fontsize=19, y=.98)
+    fig.suptitle(f"Smooth input-rate distributions · site {site_id}", fontsize=19, y=.98)
     fig.text(.5, .87, f"{site.Latitude:.4f}°, {site.Longitude:.4f}° · "
              f"Turnover {site.turnover:.2f} yr · Fm {site.fm:.4f}", ha="center", fontsize=11)
     handles, labels = axes[0].get_legend_handles_labels()
@@ -175,8 +175,8 @@ def make_distributions(fits, sites, site_row, output, figures):
     fig.text(.5, .015, "Input rates: S(t) = ∫ exp(−kt) p(k) dk. No hard minimum rate; both tails smoothly vanish.",
              ha="center", fontsize=10)
     fig.subplots_adjust(left=.08, right=.98, top=.76, bottom=.27, wspace=.28)
-    save_figure(fig, figures, f"rate_distributions_site_{site_row}")
-    pd.DataFrame(curves).to_csv(output / f"rate_distributions_site_{site_row}.csv", index=False)
+    save_figure(fig, figures, f"rate_distributions_site_{site_id}")
+    pd.DataFrame(curves).to_csv(output / f"rate_distributions_site_{site_id}.csv", index=False)
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.2), sharex=True, sharey=True)
     for ax, alpha, color in zip(axes, ALPHAS, COLORS):
@@ -197,7 +197,7 @@ def make_distributions(fits, sites, site_row, output, figures):
     save_figure(fig, figures, "rate_distributions_all_sites")
 
 
-def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=False):
+def main(output, site_id=EXAMPLE_SITES['single_site'][0], limit=None, figure_dir=None, overwrite_figures=False):
     output = Path(output)
     require_empty_output(output)
     figures = run_figure_dir(output, figure_dir, overwrite_figures)
@@ -212,6 +212,7 @@ def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=Fals
     for baseline in baselines:
         np.testing.assert_allclose(baseline[["Latitude", "Longitude", "Duration_labeling", "total_fnew"]],
                                    observed[["Latitude", "Longitude", "Duration_labeling", "total_fnew"]])
+    site_row, = site_rows([site_id], sites)
     if limit is not None:
         sites, observed = sites.iloc[:limit].copy(), observed.iloc[:limit].copy()
         baselines = [frame.iloc[:limit].copy() for frame in baselines]
@@ -225,7 +226,7 @@ def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=Fals
                 ROOT / "soil_diskin/experimental/lognormal.py", ROOT / "notebooks/fig3.py"]
     metadata = dict(alphas=ALPHAS, n_records=len(sites), method=__doc__,
                     log10_beta_epsilon_bounds=[LOWER.tolist(), UPPER.tolist()],
-                    log_rate_grid=[-34., 34., .01], selected_site_row=site_row,
+                    log_rate_grid=[-34., 34., .01], selected_site=site_id, selected_site_row=site_row,
                     source_sha256={str(p.relative_to(ROOT)): file_digest(p) for p in sources})
     output.mkdir(parents=True, exist_ok=True)
     with run_record(output / "run.json", metadata):
@@ -253,7 +254,7 @@ def main(output, site_row=0, limit=None, figure_dir=None, overwrite_figures=Fals
         figures.mkdir(parents=True, exist_ok=True)
         scores = make_comparison(predictions, baselines, figures)
         scores.to_csv(output / "metrics.csv", index=False)
-        make_distributions(fits, sites, site_row, output, figures)
+        make_distributions(fits, sites, site_row, site_id, output, figures)
         summary = fits.groupby(["alpha", "scenario"]).agg(
             N=("calibrated", "size"), calibrated=("calibrated", "sum"),
             boundary_fits=("at_bound", "sum"), max_objective=("objective_value", "max"),
@@ -269,6 +270,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "results/experimental/soft_cutoff_powerlaw")
     add_figure_arguments(parser)
-    parser.add_argument("--site-row", type=int, default=0)
+    parser.add_argument("--site", dest="site_id", default=EXAMPLE_SITES["single_site"][0],
+                        help="the bulk record's site_id")
     parser.add_argument("--limit", type=int)
     main(**vars(parser.parse_args()))

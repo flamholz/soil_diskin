@@ -1,6 +1,6 @@
 """Plot p(k) = inverse Laplace[S(t)] for one saved bulk-site calibration.
 
-Run: .venv/bin/python notebooks/experimental/plot_site_rate_distributions.py --site-row 0
+Run: .venv/bin/python notebooks/experimental/plot_site_rate_distributions.py --site N100
 Add --log-density to plot density per decade, ln(10)*k*p(k), instead.
 Add --log-y for logarithmic scaling on both axes.
 Rows are zero-based in results/all_sites_14C_turnover.csv. No refitting.
@@ -27,7 +27,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import EXAMPLE_SITES, read_output, site_rows
 from scipy.integrate import quad
 from scipy.special import exp1, gamma as gamma_function
 from scipy.stats import expon, gamma, levy_stable, lognorm, norm
@@ -49,15 +49,14 @@ FILES.update(GENERAL_POWERLAWS)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--site-row", type=int, default=0)
+    parser.add_argument("--site", default=EXAMPLE_SITES["single_site"][0], help="the bulk record's site_id")
     parser.add_argument("--log-density", action="store_true",
                         help="Plot density per log10(k), including the ln(10)*k Jacobian")
     parser.add_argument("--log-y", action="store_true", help="Use a logarithmic y-axis")
     args = parser.parse_args()
     sites = read_output(ROOT / "results/all_sites_14C_turnover.csv")
-    if not 0 <= args.site_row < len(sites):
-        parser.error(f"site-row must be between 0 and {len(sites) - 1}")
-    site = sites.iloc[args.site_row]
+    site_row, = site_rows([args.site], sites)
+    site = sites.iloc[site_row]
     fits = {}
     for model, filename in FILES.items():
         table = read_output(ROOT / "results/03_calibrate_models" / filename)
@@ -65,7 +64,7 @@ def main():
         for column in ("fm", "turnover", "Latitude", "Longitude"):
             if column in table:
                 np.testing.assert_allclose(table[column], sites[column], rtol=1e-12)
-        fits[model] = table.iloc[args.site_row]
+        fits[model] = table.iloc[site_row]
 
     ln, pw, hs, lu = (fits[name] for name in BASIC_MODELS)
     assert ln.calibration_status == "calibrated"
@@ -197,7 +196,7 @@ def main():
     ax.legend(**legend_position, fontsize=10, frameon=False, labelspacing=1.1)
     fig.suptitle("Log-rate distributions for one bulk-soil site" if args.log_density
                  else "Rate distributions for one bulk-soil site", fontsize=19, y=0.97)
-    ax.set_title(f"Site row {args.site_row} · {site.Latitude:.4f}°, {site.Longitude:.4f}° · "
+    ax.set_title(f"Site {args.site} · {site.Latitude:.4f}°, {site.Longitude:.4f}° · "
                  f"Turnover = {site.turnover:.2f} yr · Fm = {site.fm:.4f}", fontsize=11, pad=17)
     exponent = int(np.floor(log_max / np.log(10)))
     mantissa = np.exp(log_max - exponent * np.log(10))
@@ -217,13 +216,13 @@ def main():
         for model in GENERAL_POWERLAWS), fontsize=9)
     fig.subplots_adjust(left=0.10, right=0.66 if args.log_y else 0.97, bottom=0.22, top=0.85)
     prefix = "site_log_rate_distributions" if args.log_density else "site_rate_distributions"
-    stem = ROOT / f"figures/experimental/{prefix}_{args.site_row}{'_loglog' if args.log_y else ''}"
+    stem = ROOT / f"figures/experimental/{prefix}_{args.site}{'_loglog' if args.log_y else ''}"
     stem.parent.mkdir(exist_ok=True)
     for extension in ("png", "pdf", "svg"):
         fig.savefig(stem.with_suffix(f".{extension}"), dpi=220, facecolor="white")
     plt.close(fig)
     table.to_csv(stem.with_suffix(".csv"), index=False)
-    metadata = {"site_row": args.site_row, "site": site.to_dict(),
+    metadata = {"site_id": args.site, "site_row": site_row, "site": site.to_dict(),
                 "density_measure": "d(log10(k))" if args.log_density else "dk",
                 "y_scale": "log" if args.log_y else "linear",
                 "source_files": FILES, "parameters": {

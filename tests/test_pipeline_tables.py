@@ -1,6 +1,7 @@
 """Experiments read pipeline outputs through soil_diskin.experimental.pipeline_tables."""
 from pathlib import PurePosixPath
 import shutil
+import subprocess
 
 import numpy as np
 import pandas as pd
@@ -277,3 +278,70 @@ def test_no_experiment_writes_a_file_a_pipeline_rule_makes():
         (ROOT / 'soil_diskin/experimental').glob('*.py'))
     found = {path.name: hits for path in scripts if (hits := rule_outputs_written(path.read_text()))}
     assert found == {}
+
+
+# Tracked figures directly under figures/ that no Snakefile rule makes. A rerun leaves each as
+# committed (October's, at 99 sites where it draws sites); decision note 0002 says why for each.
+NO_PRODUCER = {
+    'eppendorf_tube_reference_style.svg', 'eppendorf_tube_similar.svg', 'layered_tree.svg',
+    'maize-corn-stalk.svg', 'figure_2.svg', 'figure_3.png', 'figure_3.svg', 'figure_S3_v2.svg',
+    'fig1_presentation.png', 'fig1_presentation2.png', 'fig1_tmp.png', 'fig3.svg',
+    'fig3_presentation.png', 'fig3_presentation_colored_by_labeling_duration.png',
+    'fig3_src_models.png', 'fig3_with_src_models.png', 'fig3_with_src_models.svg',
+    'fig4_presentation.png', 'fig4_presentation_colored_by_labeling_duration.png', 'gen_powerlaw.png',
+    # Old numbering: the same figure is fig3 since 7d5493b.
+    'fig4.png', 'fig4.pdf', 'fig4.svg', 'fig4.csv',
+}
+
+
+def test_every_tracked_figure_is_made_by_a_rule_or_named_as_made_by_none():
+    """A tracked figure no rule makes stays as committed on a rerun (Figure 4 stayed at 99 sites)."""
+    tracked = subprocess.run(['git', '-C', str(ROOT), 'ls-files', 'figures'], capture_output=True,
+                             text=True, check=True).stdout.split()
+    top = [PurePosixPath(path) for path in tracked if PurePosixPath(path).parent.name == 'figures']
+    assert {path.name for path in top if producer(ROOT / path) is None} == NO_PRODUCER
+
+
+def write_sites(root, sites):
+    (root / 'results').mkdir(parents=True, exist_ok=True)
+    sites.to_csv(root / 'results/processed_balesdent_2018.csv', index=False)
+
+
+SITES = pd.DataFrame({'site_id': ['N100', 'N101', 'N002', 'N004'], 'Latitude': [-28.67, -28.67, -26.0, -26.58],
+                      'Longitude': [153.33, 153.33, 151.0, 151.83], 'Duration_labeling': [35., 83., 20., 30.]})
+
+
+def test_example_sites_stay_the_same_records_when_the_site_table_changes_its_rows(unrun_repository):
+    root = unrun_repository
+    write_sites(root, SITES)
+    before = SITES.iloc[pipeline_tables.site_rows(['N004', 'N100'])]
+    reordered = SITES.iloc[[2, 3, 0, 1]].reset_index(drop=True)  # a record added before them shifts every row
+    write_sites(root, reordered)
+    rows = pipeline_tables.site_rows(['N004', 'N100'], reordered.drop(columns='site_id'))
+    assert rows == [1, 2]
+    pd.testing.assert_frame_equal(reordered.iloc[rows].reset_index(drop=True), before.reset_index(drop=True))
+    with pytest.raises(ValueError, match='row order'):  # a table in October's order is refused, not misread
+        pipeline_tables.site_rows(['N004'], SITES)
+    with pytest.raises(KeyError, match='N999'):
+        pipeline_tables.site_rows(['N999'])
+
+
+# October's records, read from its 99-record table (~/soil_diskin, rows 22 52 76 41 60, 3 8 54 and 0)
+# by location, labeling duration and total_fnew: each figure's example sites must still be these.
+OCTOBER_EXAMPLES = {
+    'fig4_new': [(-4.8, 11.85, 18), (18.016667, -66.083333, 60), (38.116667, -84.483333, 23),
+                 (5.343833, -52.933667, 129), (20.066667, -155.466667, 50)],
+    'plot_rate_approximations': [(-26.583333, 151.833333, 30), (-21.294758, 55.566142, 15),
+                                 (18.016667, -66.083333, 100)],
+    'single_site': [(-28.666667, 153.333333, 35)],
+}
+
+
+def test_each_figure_example_sites_are_the_records_october_showed():
+    from tests.conftest import require_inputs
+    require_inputs('results/processed_balesdent_2018.csv')
+    sites = read_output(ROOT / 'results/processed_balesdent_2018.csv')
+    assert pipeline_tables.EXAMPLE_SITES.keys() == OCTOBER_EXAMPLES.keys()
+    for figure, ids in pipeline_tables.EXAMPLE_SITES.items():
+        found = sites.iloc[pipeline_tables.site_rows(ids)][['Latitude', 'Longitude', 'Duration_labeling']]
+        np.testing.assert_allclose(found.to_numpy(float), OCTOBER_EXAMPLES[figure], atol=1e-5, err_msg=figure)

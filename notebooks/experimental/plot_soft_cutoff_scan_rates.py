@@ -1,4 +1,4 @@
-"""Overlay the 19 saved soft-cutoff alpha fits and two reference models at site 0.
+"""Overlay the 19 saved soft-cutoff alpha fits and two reference models at one site (N100, October's row 0).
 
 Run: .venv/bin/python notebooks/experimental/plot_soft_cutoff_scan_rates.py
 Outputs k*p(k) (density per natural log rate) and p(k), both on log-log axes.
@@ -18,7 +18,7 @@ from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.ticker import FormatStrFormatter
 import numpy as np
 import pandas as pd
-from soil_diskin.experimental.pipeline_tables import check_fit_turnover, describe_approximate, fit_statuses, read_output
+from soil_diskin.experimental.pipeline_tables import EXAMPLE_SITES, site_rows, check_fit_turnover, describe_approximate, fit_statuses, read_output
 from scipy.integrate import quad
 from scipy.stats import lognorm
 
@@ -31,13 +31,14 @@ from soil_diskin.utils import file_digest  # noqa: E402
 
 
 def main():
-    site_row = 0
+    site_id = EXAMPLE_SITES["single_site"][0]
     sources = [ROOT / "results/all_sites_14C_turnover.csv",
                ROOT / "results/experimental/soft_cutoff_alpha_sweep_interior/fits_and_predictions.csv",
                ROOT / "results/03_calibrate_models/03b_lognormal_predictions_calcurve_python.csv",
                ROOT / "results/03_calibrate_models/loguniform_model_optimization_results.csv",
                ROOT / "results/experimental/soft_cutoff_alpha_sweep_interior/metrics.csv"]
     sites, sweep, ln_table, lu_table, metrics = (read_output(p) for p in sources)
+    site_row, = site_rows([site_id], sites)
     site, ln, lu = (table.iloc[site_row] for table in (sites, ln_table, lu_table))
     fits = sweep[sweep.site_row.eq(site_row)].sort_values("alpha")
     fits = fits.merge(metrics[["alpha", "KGE"]], on="alpha", validate="one_to_one")
@@ -94,7 +95,7 @@ def main():
         np.testing.assert_allclose(np.trapezoid(values, logk), masses[name], atol=1e-8, rtol=1e-6)
 
     output = ROOT / "figures/experimental"
-    stem = f"site_soft_cutoff_alpha_scan_rates_{site_row}_kge"
+    stem = f"site_soft_cutoff_alpha_scan_rates_{site_id}_kge"
     cmap = ListedColormap(plt.colormaps["viridis"](np.linspace(.05, .90, 256)))
     norm = Normalize(fits.KGE.min(), fits.KGE.max())
     best = fits.loc[fits.KGE.idxmax()]
@@ -131,7 +132,7 @@ def main():
         bar.set_ticks(np.linspace(norm.vmin, norm.vmax, 6))
         bar.ax.yaxis.set_major_formatter(FormatStrFormatter("%.3f"))
         fig.suptitle("Input-rate distributions: all 19 soft-cutoff power laws", fontsize=19, y=.97)
-        ax.set_title(f"Site {site_row} · {site.Latitude:.4f}°, {site.Longitude:.4f}° · "
+        ax.set_title(f"Site {site_id} · {site.Latitude:.4f}°, {site.Longitude:.4f}° · "
                      f"Turnover = {site.turnover:.2f} yr · Fm = {site.fm:.4f}", fontsize=11, pad=15)
         fig.text(.5, .088, r"$\alpha=0.05,\ 0.10,\ \ldots,\ 0.95$ · Central-stock fits · "
                  f"Colors show KGE across all {len(sites)} Balesdent records", ha="center", fontsize=10)
@@ -146,7 +147,7 @@ def main():
         table[f"{name}_kpk"] = values
         table[f"{name}_pdf"] = values / grid
     table.to_csv(output / f"{stem}.csv", index=False)
-    metadata = dict(site_row=site_row, site=site.to_dict(),
+    metadata = dict(site_id=site_id, site_row=site_row, site=site.to_dict(),
                     soft_cutoff_parameters=fits[["alpha", "beta", "epsilon", "KGE"]].to_dict("records"),
                     lognormal_parameters=dict(mu=ln.mu, sigma=ln.sigma),
                     loguniform_parameters=dict(k_min=lu.k_min, log_width=lu.log_width, log_k_max=lu.log_k_max),

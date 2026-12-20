@@ -1,7 +1,7 @@
 """Show the two local rate-density approximations on logarithmic rate and density axes.
 
 Run from the repository root with .venv/bin/python notebooks/experimental/plot_rate_approximations.py
-or pass --site-rows with zero-based calibration records.
+or pass --sites with the site_ids of other bulk records.
 """
 
 import argparse
@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.experimental.pipeline_tables import EXAMPLE_SITES, read_output, site_rows
 from scipy.stats import lognorm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +20,7 @@ OUTPUT = ROOT / "figures/experimental/median_mode"
 INK, MODE, MEDIAN = "#253746", "#B85C12", "#7252A2"
 
 
-def plot_record(row, output):
+def plot_record(row, site, output):
     sigma = row.sigma
     median = np.exp(row.mu)
     mode = median * np.exp(-sigma**2)
@@ -42,7 +42,7 @@ def plot_record(row, output):
     fig.text(.12, .932, "Local approximations to the lognormal rate density",
              fontsize=17, fontweight="semibold", color=INK)
     fig.text(.12, .868,
-             rf"Record {row.name}    ·    Modal rate {mode:.3g} yr$^{{-1}}$"
+             rf"Record {site}    ·    Modal rate {mode:.3g} yr$^{{-1}}$"
              rf"    ·    Median rate {median:.3g} yr$^{{-1}}$",
              fontsize=10.5, color=INK)
 
@@ -74,19 +74,20 @@ def plot_record(row, output):
     ax.grid(axis="y", which="major", alpha=.2, lw=.7)
     ax.tick_params(labelsize=10)
     for extension in ("png", "svg"):
-        fig.savefig(output / f"rate_approximations_record_{row.name}.{extension}", dpi=180)
+        fig.savefig(output / f"rate_approximations_record_{site}.{extension}", dpi=180)
     plt.close(fig)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--site-rows", nargs="+", type=int, default=[3, 8, 54])
+    parser.add_argument("--sites", nargs="+", default=EXAMPLE_SITES["plot_rate_approximations"],
+                        help="site_ids of bulk records (default: the three October showed)")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT)
     args = parser.parse_args()
     fits = read_output(FITS)
-    if any(i not in fits.index or fits.loc[i, "calibration_status"] != "calibrated"
-           for i in args.site_rows):
-        parser.error("Choose zero-based records with a calibrated lognormal fit.")
+    rows = site_rows(args.sites, fits)
+    if any(fits.iloc[i]["calibration_status"] != "calibrated" for i in rows):
+        parser.error("Choose records with a calibrated lognormal fit.")
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    for i in args.site_rows:
-        plot_record(fits.loc[i], args.output_dir)
+    for site, i in zip(args.sites, rows):
+        plot_record(fits.iloc[i], site, args.output_dir)
