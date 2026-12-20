@@ -335,6 +335,42 @@ Byte-identity was checked only for these CSVs, and pixel-identity only for these
 - Caps raised: the scan's six CSVs between `j_nvgbaz` and `j_caqhwc`; the check's same 7 CSVs and 17 PNGs between the item 63 merge (`wave2_round12/`, made by `j_x2z1ug`) and each caps run (`j_x2z1ug`, `j_t3tv3a`, `j_nvgbaz`, `j_caqhwc`). The scan's grids before and after were compared cell by cell (`../compare_caps.py`, then the check in the repo), not byte by byte.
 - Imposed check: `bare_fallow_imposed_check_{balesdent,factors,pooled,posterior,radiocarbon,regime,series}.csv`; `bare_fallow_imposed_check_{askov_b3,askov_b4,bad_lauchstädt,colmar,fagnières,grignon,rothamsted,ultuna,versailles}.png` and `bare_fallow_imposed_check_summary_{grassland,inputs,level,regime,rmse,slope_range,slope_scatter,slopes}.png`.
 
+## The repo-wide guard tests (2026-12-20)
+
+At a4cd300 the whole suite had 2 failures. The builders of items 62 and 63 had run only the tests of the files they changed, so these repo-wide guards never ran on this branch:
+
+- `tests/test_experiment_site_counts.py::test_no_experiment_writes_a_record_count_into_its_code` (note 0002): `bare_fallow_imposed_check.py` wrote 101 in two places in its docstring, in `balesdent_sites`' docstring, and in the RMSE figure's legend, "Balesdent 101 sites".
+- `tests/test_pipeline_tables.py::test_experiments_read_tables_only_through_the_reader` (note 0001): `bare_fallow_ar_turnover_scan_caps_check.py` read the scan's grids with `pd.read_csv`.
+
+The classes:
+
+- An experiment mislabels whenever the Balesdent site count differs from a number written in its code.
+- An experiment misses main's column names whenever it reads a table with `pd.read_csv` and not with `read_output`.
+
+Searched for both: every script under `notebooks/experimental/`, including wordings the count finder misses (`\b(99|101|74|635|754)[ -]`), plus `soil_diskin/experimental/`. The other hits were not members:
+
+- grid sizes ("101 log-spaced ages");
+- the run harness's cohort check in `experiment_run.py`, whose counts and `pd.read_csv` are its check of the cohort;
+- the documented `np.loadtxt` and `pd.read_excel` reads, and `test_python_ports.py`'s `np.loadtxt` of its own temporary files.
+
+Fix (`f4381f3`):
+
+- `balesdent_reference` now returns each model's RMSE with the number of sites it is over, and the legend prints that count.
+- The docstrings say "bulk-site" or "all bulk sites".
+- The caps check reads its grids through `read_output`.
+
+The reference test now writes 7 sites, a count no code expects. It failed before the fix, with both guards; all three pass after it. Whole suite on the Mac: 514 passed, 34 skipped.
+
+Proof that nothing moved: `docs/decisions/0004-guard-tests-proof.sh`, run as job `j_geeolz` (eb1af3e) on oort in `item45_wave2/repo`, bundle `c11`.
+
+- ruff clean; 78 tests passed.
+- The four grids the caps check reads give the same frame through `read_output` as through `pd.read_csv`, exactly, dtypes included. That is 933,156 rows each, before (`../scan62_caps_round0/`) and after the caps.
+- The caps check, rerun (106 s), passed, and its CSV is byte-identical to `../scan62_caps_round4/`'s.
+- The imposed check, rerun with `--balesdent` and `--wave1` (40 s): its 7 CSVs and 17 PNGs are byte-identical to `../wave2_round12/`. Its 17 SVGs match the ones it overwrote (kept in `../guard_round0/`) once matplotlib's per-save date and salted ids are removed: clip paths `p…`, markers `m…` and images `image…`. The 18 rasters embedded in `summary_inputs.svg` are byte-identical. The script's verdict line says "clip ids" for all three.
+- The legend still reads "Balesdent 101 sites", now counted from the predictions.
+
+An earlier run, `j_e3bhja` (5622435), removed only the clip-path ids and so reported every SVG as different; its CSVs and PNGs were byte-identical.
+
 ## Open questions
 
 - **What goes to Dan.** Lean: the variant's pooled figure on the indirect NPP and radiocarbon estimates (`..._bomb_peak_soil_pooled_products.png`), which shows that no shared shift closes the gap, and one per-series figure (`..._bomb_peak_soil_series_lognormal.png`), which shows each minimum on its free fit. The default's figures stay as the record of the A_r edge.
