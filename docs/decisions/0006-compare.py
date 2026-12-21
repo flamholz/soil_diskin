@@ -10,7 +10,7 @@ another such folder, or `record`: then each file's record is, first found,
 
 One line per file: byte-identical; for a table, the cells that differ beyond rtol 1e-9 and atol 1e-12 (note 0005's
 tolerance) and those that differ at all, with the largest change; for a PNG, the pixels that differ; for an SVG,
-whether it is identical once matplotlib's date and salted ids are removed. The rows of a table that differ go to
+whether it is identical once matplotlib's date and salted ids are removed; for a PDF, once its dates are. The rows of a table that differ go to
 --out/<path>.csv, old and new side by side. Exit 1 when anything differs beyond the tolerance.
 """
 import argparse
@@ -104,6 +104,10 @@ def compare(old, new, name, out):
     if suffix == '.svg':
         same = plain_svg(old.decode()) == plain_svg(new.decode())
         return ('identical but for date and salted ids', 0) if same else ('DIFFERENT', 1)
+    if suffix == '.pdf':
+        dated = re.compile(rb'/(CreationDate|ModDate) \(D:[^)]*\)')
+        same = dated.sub(b'', old) == dated.sub(b'', new)
+        return ('identical but for the creation date', 0) if same else ('DIFFERENT', 1)
     return 'DIFFERENT bytes', 1
 
 
