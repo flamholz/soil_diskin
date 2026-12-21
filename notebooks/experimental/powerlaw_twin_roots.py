@@ -12,7 +12,7 @@ quadrature; the lognormal's cached_radiocarbon evaluator, rebuilt from its logge
 
 Writes LOG_FOLDER/census_powerlaw.csv and census_lognormal.csv, one row per distinct logged fit: its inputs, the
 fit's pick (current_*), every exact root found here (n_exact, broadest), and whether the pick is the broadest exact
-solution. --pipeline and --records do the same for the 101-site pipeline's and the NPP sensitivity's saved fits.
+solution. --pipeline and --records do the same for the pipeline's and the NPP sensitivity's saved fits.
 """
 
 import argparse
@@ -399,7 +399,7 @@ def main():
                         help='compare the CSVs of two output folders; the differences go to FOLDER')
     parser.add_argument('--records', metavar='CSV', help="census the NPP sensitivity's saved fits (its records.csv)")
     parser.add_argument('--pipeline', metavar='RESULTS',
-                        help="census the 101-site pipeline's saved fits in this results folder instead of the logs")
+                        help="census the pipeline's saved fits in this results folder instead of the logs")
     args = parser.parse_args()
     if args.compare:
         compare_folders(*args.compare, args.folder)
