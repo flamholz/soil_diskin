@@ -6,7 +6,8 @@
 #
 #   setup      copy in the inputs: item 27's 101-site results/ and data/ (dates kept), its ISRaD NPP cache, and
 #              item 45's bare-fallow inputs (wave 2's results/experimental, the Fujisaki data)
-#   tests      ruff on the changed files, then the whole test suite
+#   tests      ruff on the changed files, then the whole test suite: its log in OUT/tests.log, every skipped and
+#              failed test named, and the suite's exit status kept as the stage's
 #   fallow     the imposed check, both error-map scans (Fm^c and bomb peak, timed) and the caps check, each fit
 #              logged (EXACT_WIDTH_LOG); then the census of every logged fit
 #   fig4b      Figure 4B (notebooks.depth_resolved_powerlaw, fig4b_powerlaw, fig4b_powerlaw_vegetation_age), logged
@@ -17,6 +18,8 @@
 #              figures that read their tables, and the frozen lognormal fits slow_tail_removal_experiment reads
 #   item6      the bare-fallow collapses, the age-turnover check and the Rothamsted site calibration, with the
 #              grassland inputs and rate fits they read
+#   fig4a      the scripts whose own inversions now go through the one search (review round 1): Figure 4A's Fm
+#              sensitivity (and its sibling, which interpolates smoothed curves) and the constraint isolines
 #
 # Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept) and
 # its log in DIR/out/<commit>/<stage>.log. Compare two commits, or one with the record, with
@@ -77,6 +80,10 @@ setup)
   cp -p "$RUN"/repo-exp/results/experimental/israd_npp.{csv,json} results/experimental/
   rsync -a --exclude 'bare_fallow_ar_turnover_scan*' "$W2/repo/results/experimental/" results/experimental/
   rsync -a "$W2/repo/data/fujisaki2026/" data/fujisaki2026/
+  # The shuffle run's lognormal fits, which the constraint isolines and their tests read (not in git).
+  mkdir -p results/experimental/bulk_log_rate_shuffle_completed
+  cp -p "$RUN"/repo-exp/results/experimental/bulk_log_rate_shuffle_completed/original_{inputs,refits}.csv \
+    results/experimental/bulk_log_rate_shuffle_completed/
   uv run --no-sync python -m soil_diskin.experimental.experiment_run check-inputs --after-pipeline
   ;;
 
@@ -85,8 +92,14 @@ tests)
     soil_diskin/calibration.py soil_diskin/experimental/lognormal.py soil_diskin/parallel.py \
     notebooks/experimental/{bulk,depth}_powerlaw_alpha_rmse.py notebooks/experimental/matched_century_perturbation.py \
     notebooks/experimental/slow_tail_removal_experiment.py notebooks/experimental/powerlaw_twin_roots.py \
-    tests/test_exact_width.py tests/test_parallel.py
-  timed 'test suite' $PY -m pytest -q -p no:cacheprovider tests 2>&1 | tail -25 || true
+    notebooks/experimental/fig4a_lognormal_fm_sensitivity_01.py notebooks/experimental/plot_lognormal_constraint_isolines.py \
+    tests/test_exact_width.py tests/test_parallel.py tests/test_lognormal_narrow_basin.py
+  start=$(date +%s)
+  status=0
+  $PY -m pytest -q -p no:cacheprovider -rsfE tests > "$OUT/tests.log" 2>&1 || status=$?
+  echo "test suite: $(( $(date +%s) - start )) s, exit status $status"
+  grep -E '^(SKIPPED|FAILED|ERROR) |^[0-9]+ (passed|failed)|^=+ .*(passed|failed)' "$OUT/tests.log" || true
+  exit "$status"
   ;;
 
 fallow)
@@ -169,8 +182,16 @@ item6)
   collect
   ;;
 
+fig4a)
+  begin
+  timed 'Figure 4A and the isolines' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
+    --logs "$OUT/experiments_$STAGE" --only fig4a_lognormal_fm_sensitivity fig4a_lognormal_fm_sensitivity_01 \
+    plot_lognormal_constraint_isolines | tail -6 || echo "!! exit $? (a step failed or was skipped)"
+  collect
+  ;;
+
 *)
-  echo "usage: $0 setup|tests|fallow|fig4b|npp|pipeline|b|item6" >&2
+  echo "usage: $0 setup|tests|fallow|fig4b|npp|pipeline|b|item6|fig4a" >&2
   exit 2
   ;;
 esac

@@ -49,6 +49,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from notebooks.viz import color_palette  # noqa: E402
+from soil_diskin.exact_width import SIGMA_GRID, exact_roots, pick, within  # noqa: E402
 from soil_diskin.experimental.lognormal import diskin_C_of_t, lognormal_radiocarbon, scan_ages  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 
@@ -57,27 +58,51 @@ RESULTS = REPO / "results/experimental/lognormal_fm_sensitivity_01"
 FIGURE = REPO / "figures/experimental/fig4a_lognormal_fm_sensitivity_01"
 
 
+# A fit outside the age grid is exact when its Fm is within this of the target: ten times the forward model's
+# relative quadrature tolerance (rtol=1e-6), since its adaptive integral can step by about that between nearby ages.
+FM_TOL = 1e-5
+# The oldest mean age the bracket below reaches: the grid's oldest, doubled 40 times.
+OLDEST = AGES[-1] * 2.0**40
+
+
 def fit_outside_grid(atm, turnover, target):
-    """Extend the original age bracket and solve the physical forward model.
+    """Extend the original age bracket and solve the physical forward model; take the broadest exact sigma.
 
     Approach younger ages from the original grid to remain on its older-age
     branch if the atmospheric bomb pulse introduces additional young roots.
+    That age is kept when its sigma (mean age T exp(sigma^2)) is the broadest
+    exact one over the ages the bracket can reach; otherwise the broadest is
+    taken (soil_diskin.exact_width).
     """
     def residual(log_age):
         return lognormal_radiocarbon(atm, turnover, np.exp(log_age), rtol=1e-6) - target
 
-    lo, hi = AGES[0], AGES[-1]
-    f_lo, f_hi = residual(np.log(lo)), residual(np.log(hi))
-    for _ in range(40):
-        if f_lo * f_hi <= 0:
-            return float(np.exp(brentq(residual, np.log(lo), np.log(hi), xtol=1e-10)))
-        if f_lo < 0:
-            lo = turnover + (lo - turnover) / 2
-            f_lo = residual(np.log(lo))
-        else:
-            hi *= 2
-            f_hi = residual(np.log(hi))
-    raise ValueError(f"Cannot bracket a physical age for fm={target:g} at turnover={turnover:g}.")
+    def bracketed():
+        lo, hi = AGES[0], AGES[-1]
+        f_lo, f_hi = residual(np.log(lo)), residual(np.log(hi))
+        for _ in range(40):
+            if f_lo * f_hi <= 0:
+                return float(np.exp(brentq(residual, np.log(lo), np.log(hi), xtol=1e-10)))
+            if f_lo < 0:
+                lo = turnover + (lo - turnover) / 2
+                f_lo = residual(np.log(lo))
+            else:
+                hi *= 2
+                f_hi = residual(np.log(hi))
+        return None
+
+    def fm_error(sigma):
+        return residual(np.log(turnover) + sigma**2)
+
+    age = bracketed()
+    grid = within(SIGMA_GRID, lambda sigma: turnover * np.exp(sigma**2) <= OLDEST)
+    roots = exact_roots(fm_error, grid, tol=FM_TOL)
+    own = [] if age is None else [(np.sqrt(np.log(age / turnover)), abs(residual(np.log(age))) <= FM_TOL, 0.)]
+    if roots and pick(roots, own) is None:
+        age = float(turnover * np.exp(roots[-1].x**2))
+    if age is None:
+        raise ValueError(f"Cannot bracket a physical age for fm={target:g} at turnover={turnover:g}.")
+    return age
 
 
 def calibrate_and_predict(scan, turnover, fm, duration, atm, fm_error=0.1):

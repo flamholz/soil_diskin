@@ -14,6 +14,7 @@ from scipy.special import expit, roots_hermitenorm
 from scipy.stats import linregress
 
 from notebooks.experimental.plot_lognormal_constraint_slopes import COLORS, ROOT, SHUFFLE_RUN
+from soil_diskin.exact_width import SIGMA_GRID, exact_roots, pick, within
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE
 from soil_diskin.experimental.pipeline_tables import read_output
 
@@ -45,10 +46,15 @@ def main():
     data = read_output(REFITS).query("model == 'lognormal'")
     turnover_ref = np.exp(np.log(data.turnover).mean())
     fm_ref = data.fm.mean()
-    sigma_ref = brentq(
-        lambda s: fraction_modern(s**2 / 2 - np.log(turnover_ref), s) - fm_ref,
-        1.72, 3.23,
-    )
+    def fm_error(s):
+        return fraction_modern(s**2 / 2 - np.log(turnover_ref), s) - fm_ref
+
+    sigma_ref = brentq(fm_error, 1.72, 3.23)
+    # The broadest exact sigma over the plotted range (soil_diskin.exact_width); brentq's own root is kept when it
+    # is that one.
+    roots = exact_roots(fm_error, within(SIGMA_GRID, lambda s: 1.72 <= s <= 3.23), tol=1e-10)
+    if pick(roots, [(sigma_ref, abs(fm_error(sigma_ref)) <= 1e-10, 0.)]) is None:
+        sigma_ref = roots[-1].x
     mu_ref = sigma_ref**2 / 2 - np.log(turnover_ref)
     sigma = np.sort(np.r_[np.linspace(1.72, 3.23, 250), sigma_ref])
     regression = linregress(data.sd_log_k, data.mean_log_k)
