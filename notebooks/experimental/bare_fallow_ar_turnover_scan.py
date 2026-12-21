@@ -52,14 +52,12 @@ reference_pool_turnover_years as in the Balesdent scan; the default outputs are 
 """
 
 import argparse
-from importlib import import_module
 from pathlib import Path
 import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
 from matplotlib import colors, ticker
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
@@ -77,6 +75,7 @@ from soil_diskin.constants import LAMBDA_14C  # noqa: E402
 from soil_diskin.experimental.lognormal import single_pool_radiocarbon_peak  # noqa: E402
 from soil_diskin.experimental.pipeline_tables import read_output  # noqa: E402
 from soil_diskin.experimental.radiocarbon import scaled_fraction_modern  # noqa: E402
+from soil_diskin.parallel import run_parallel  # noqa: E402
 from soil_diskin.powerlaw_calibration import WIDTH_GRID  # noqa: E402
 
 STEP = np.log10(FACTORS[1] / FACTORS[0])  # one grid step of the Balesdent scan, in decades (0.025)
@@ -470,10 +469,7 @@ def main():
     jobs = [dict(series=series, model=model_name, source=source, c_T=c_t, peak=peak, **scanned[(name, source)])
             for name, series in data.items() for model_name in MODELS for source in SOURCES
             if not scanned[(name, source)]['copy'] for c_t in GRID]
-    # Workers import this module by name: run as __main__, its functions would not unpickle there.
-    run = import_module('notebooks.experimental.bare_fallow_ar_turnover_scan').run_job
-    grid = pd.DataFrame([row for rows in Parallel(n_jobs=args.n_jobs)(delayed(run)(job) for job in jobs)
-                         for row in rows])
+    grid = pd.DataFrame([row for rows in run_parallel(run_job, [(job,) for job in jobs], args.n_jobs) for row in rows])
     copies = [grid[(grid.name == name) & (grid.source == 'products')].assign(source='site data')
               for name in data if scanned[(name, 'site data')]['copy']]
     grid = pd.concat([grid, *copies], ignore_index=True)

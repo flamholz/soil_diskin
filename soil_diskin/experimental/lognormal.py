@@ -12,6 +12,8 @@ These are used by the calibration and recovery scripts.
 """
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from math import sqrt, log, exp
 from scipy.integrate import quad
@@ -129,6 +131,7 @@ def cached_radiocarbon(atm: AtmC14, bounds=BOUNDS, tails=None):
         return float(np.sum(weights*values))
 
     predict_fm.bounds = bounds
+    predict_fm.tails = tails  # the fit log records it, for the census to rebuild the evaluator
     return predict_fm
 
 
@@ -253,7 +256,7 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
     soil_diskin.calibration.fit_observation(lognormal_spec(), ...), the same
     algorithm with other result names; the experiments keep this one.
     """
-    del atm  # The evaluator was built for it; kept for the old call signature.
+    logged_atm = atm  # the evaluator was built for it; the fit log saves it
     if not np.isfinite([turnover, fm]).all() or min(turnover, fm) <= 0:
         raise ValueError('positive finite turnover and fm required')
     lower, upper = (list(bound) for bound in getattr(fm_evaluator, 'bounds', BOUNDS))
@@ -295,6 +298,12 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
                 'turnover_relative_residual': relative_error, 'fm_residual': fm_error,
                 'objective': objective,
                 'calibration_status': ('calibrated' if exact else 'approximate_fit') if fit.success else 'fit_failed'}
+    if os.environ.get('EXACT_WIDTH_LOG') and logged_atm is not None:
+        from soil_diskin.powerlaw_calibration import log_fit
+        (mu_lo, sigma_lo), (mu_hi, sigma_hi) = lower, upper
+        log_fit('lognormal', logged_atm, dict(mu_lo=mu_lo, sigma_lo=sigma_lo, mu_hi=mu_hi, sigma_hi=sigma_hi,
+                                              tails=getattr(fm_evaluator, 'tails', None), turnover=turnover, fm=fm,
+                                              status=best['calibration_status'], mu=best['mu'], sigma=best['sigma']))
     return best
 
 

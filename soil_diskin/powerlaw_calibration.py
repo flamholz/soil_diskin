@@ -1,5 +1,9 @@
 """Fit the alpha=1 power law to turnover and historical radiocarbon."""
 
+import hashlib
+import os
+import pickle
+
 import numpy as np
 from scipy.interpolate import BarycentricInterpolator
 from scipy.optimize import brentq, least_squares
@@ -151,6 +155,7 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
     for i in np.flatnonzero(errors[1:] * errors[:-1] < 0):
         roots.append(brentq(fm_error, width_grid[i], width_grid[i+1], xtol=1e-12))
     widest = width_grid[-1]
+    log_scale = 0.
     if roots:
         width = max(roots)
         model = model_at(width)
@@ -180,6 +185,11 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
         raise ArithmeticError(f"radiocarbon interpolation error {quadrature_error:g}")
     turnover_error, fm_residual = model.T / turnover - 1., fm_pred - fm
     exact = max(abs(turnover_error), abs(fm_residual)) < 1e-10
+    if os.environ.get('EXACT_WIDTH_LOG'):
+        log_fit('powerlaw', atmosphere_evaluator.atmosphere, dict(
+            grid_lo=width_grid[0], grid_hi=width_grid[-1], n_grid=len(width_grid), turnover=turnover, fm=fm,
+            path='grid' if roots else 'fallback', current_width=width, current_log_scale=log_scale,
+            current_exact=bool(success and exact)))
     return dict(t_min=model.t_min if success else np.nan, t_max=model.t_max if success else np.nan,
                 model_turnover_years=model.T, fm_pred=fm_pred,
                 turnover_relative_residual=turnover_error, fm_residual=fm_residual,
@@ -188,3 +198,28 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
                 at_bound=bool(width <= width_grid[0] + 1e-7 or width >= widest - 1e-7
                               or (not roots and abs(log_scale) >= 20 - 1e-7)),
                 n_roots=len(roots), radiocarbon_quadrature_error=quadrature_error), model
+
+
+# ---------------------------------------------------------------- the fit log (item 67)
+
+def log_fit(model, atmosphere, fields):
+    """Append one fit to EXACT_WIDTH_LOG/<model>_<pid>.csv, with its atmosphere saved once beside it as atm_<key>.pkl.
+
+    notebooks/experimental/powerlaw_twin_roots.py reads these logs and finds every exact width of each fit on its
+    own, to check that the fit took the broadest. Values are written with repr, so the census reads them exactly.
+    """
+    folder = os.environ['EXACT_WIDTH_LOG']
+    key = hashlib.sha256(np.r_[atmosphere.ages, atmosphere.fm, atmosphere.tail_fm].tobytes()).hexdigest()[:16]
+    path = os.path.join(folder, f'atm_{key}.pkl')
+    if not os.path.exists(path):
+        with open(f'{path}.{os.getpid()}', 'wb') as handle:
+            pickle.dump(atmosphere, handle)
+        os.replace(f'{path}.{os.getpid()}', path)
+    path = os.path.join(folder, f'{model}_{os.getpid()}.csv')
+    new = not os.path.exists(path)
+    values = [key] + [repr(float(v)) if isinstance(v, (float, np.floating, int, np.integer)) and not isinstance(v, bool)
+                      else str(v) for v in fields.values()]
+    with open(path, 'a') as handle:
+        if new:
+            handle.write(','.join(['atm', *fields]) + '\n')
+        handle.write(','.join(values) + '\n')

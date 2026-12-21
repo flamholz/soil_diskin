@@ -22,19 +22,18 @@ below the ceiling, or a calibrated cell lies above it.
 """
 
 import argparse
-from importlib import import_module
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from joblib import Parallel, delayed
 from scipy.optimize import minimize_scalar
 from scipy.special import exp1
 
 from notebooks.experimental.bare_fallow_ar_turnover_scan import CAPS, RESULTS, SCAN, VARIANTS
 from notebooks.experimental.bare_fallow_imposed_check import MODELS, radiocarbon_tools
 from soil_diskin.experimental.pipeline_tables import read_output
+from soil_diskin.parallel import run_parallel
 from soil_diskin.powerlaw_calibration import WidePowerLaw
 
 KEY = ['name', 'model', 'source', 'c_T', 'c_Ar']
@@ -75,8 +74,7 @@ def ceiling(model_name, turnover):
 def ceilings(turnovers, n_jobs=1):
     """{model: {T: ceiling}} at each distinct T."""
     turnovers = np.unique(turnovers)
-    at = import_module('notebooks.experimental.bare_fallow_ar_turnover_scan_caps_check').ceiling  # not __main__'s
-    return {model: dict(zip(turnovers, Parallel(n_jobs=n_jobs)(delayed(at)(model, t) for t in turnovers), strict=True))
+    return {model: dict(zip(turnovers, run_parallel(ceiling, [(model, t) for t in turnovers], n_jobs), strict=True))
             for model in MODELS}
 
 
