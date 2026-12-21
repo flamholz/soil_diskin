@@ -35,6 +35,7 @@ from scipy.special import log_ndtr, ndtr, ndtri_exp, roots_legendre
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from soil_diskin.exact_width import exact_roots  # noqa: E402
 from soil_diskin.experimental.lognormal import diskin_C_of_t, lognormal_radiocarbon  # noqa: E402
 from soil_diskin.radiocarbon_utils import load_atm14c  # noqa: E402
 from soil_diskin.run_output import require_empty_output, run_record  # noqa: E402
@@ -131,6 +132,11 @@ def fit_truncated(evaluator, turnover, fm, cutoff):
         roots.append(brentq(lambda s: response(s)-fm, grid[i], grid[i+1], xtol=1e-10))
     if abs(limit_fm-fm) < 1e-11:
         roots.append(np.inf)
+    # Add the exact sigmas the scan's sign changes miss, two inside one grid step (soil_diskin.exact_width); a root
+    # the scan found already keeps its value. The broadest is taken; the Pareto limit, when exact, is the broadest.
+    for root in exact_roots(lambda s: response(s)-fm, grid, values-fm):
+        if not np.any(np.abs(np.array(roots) - root.x) <= 1e-9*max(1., root.x)):
+            roots.append(root.x)
     if roots:
         sigma = max(roots)
     else:

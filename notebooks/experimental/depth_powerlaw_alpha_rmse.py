@@ -4,8 +4,9 @@ Run from the repository root with
     python -m notebooks.experimental.depth_powerlaw_alpha_rmse
 
 At each alpha, infer local timescales from central turnover and radiocarbon.
-Retain the broadest detected radiocarbon root, or minimize the two relative
-calibration errors when no root exists, following the alpha=1 depth analysis.
+Retain the broadest radiocarbon root, also of two inside one grid step
+(soil_diskin.exact_width), or minimize the two relative calibration errors
+when no root exists, following the alpha=1 depth analysis.
 Score each eligible Balesdent interval once at its actual labeling duration.
 """
 from functools import lru_cache
@@ -20,6 +21,7 @@ from scipy.special import exp1, gamma, gammaincc
 
 from notebooks.depth_resolved_powerlaw import ATMOSPHERE, LAYERS, PREDICTIONS
 from soil_diskin.constants import LAMBDA_14C
+from soil_diskin.exact_width import exact_roots, pick
 from soil_diskin.powerlaw_calibration import PowerLawAtmosphere, WIDTH_GRID
 from soil_diskin.radiocarbon_utils import load_atm14c
 from soil_diskin.experimental.pipeline_tables import read_output
@@ -97,6 +99,7 @@ def fit_alpha(alpha, layers, atmosphere, *, return_fits=False):
     widths = np.zeros_like(tau)
     widths[has_root] = exact.x
     turnovers = tau.copy()
+    misfits = np.zeros_like(tau)
 
     for i in np.flatnonzero(~has_root):
         def residual(params):
@@ -113,6 +116,17 @@ def fit_alpha(alpha, layers, atmosphere, *, return_fits=False):
             raise ArithmeticError(f"Calibration failed at alpha={alpha}, layer index={i}")
         widths[i] = solution.x[1]
         turnovers[i] = tau[i] * np.exp(solution.x[0])
+        misfits[i] = np.max(np.abs(solution.fun))
+
+    # The broadest exact width of each layer, also of two inside one grid step; the scan's or the fallback's own
+    # value is kept when it lies on that root (pick), so a layer without such a pair is fitted as before.
+    rootless = np.zeros(len(tau), dtype=bool)
+    for i in range(len(tau)):
+        found = exact_roots(lambda width: float(fm(np.asarray(width), np.asarray(tau[i]))) - target[i],
+                            WIDTH_GRID, errors[:, i])
+        if pick(found, [(widths[i], misfits[i] < 1e-6, misfits[i])]) is None:
+            widths[i], turnovers[i] = found[-1].x, tau[i]
+        rootless[i] = not found
 
     short, long = parameters(widths, turnovers)
     prediction = 1 - tail(duration, short, long, turnovers, 0.)
@@ -122,7 +136,7 @@ def fit_alpha(alpha, layers, atmosphere, *, return_fits=False):
     modeled_fm = fm(widths, modeled_turnover)
     relative_error = np.maximum(np.abs(modeled_turnover / tau - 1), np.abs(modeled_fm / target - 1))
     metrics = dict(alpha=alpha, rmse=np.sqrt(np.mean((prediction-observation)**2)),
-                   n=len(layers), approximate_fits=int(np.sum(~has_root)),
+                   n=len(layers), approximate_fits=int(np.sum(rootless)),
                    n_exact=int(np.count_nonzero(relative_error < 1e-6)))
     if return_fits:
         return metrics, pd.DataFrame({"t_min": short, "t_max": long, "predicted_fnew": prediction},

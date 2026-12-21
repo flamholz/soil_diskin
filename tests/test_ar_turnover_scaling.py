@@ -75,3 +75,17 @@ def test_soil_bomb_peak_uses_a_mixed_age_distribution():
     half, identity, twice = scaled_fraction_modern(fm, [.5, 1., 2.], peak)
     assert np.all((twice < fm) & (fm < half) & (half < peak))
     np.testing.assert_array_equal(identity, fm)
+
+
+def test_the_fl_search_takes_the_broadest_width_at_the_four_twin_cells():
+    # The four cells of the bare-fallow error maps whose fit took the narrower of two exact widths before item 67.
+    # The Balesdent scan keeps its own search (note 0006): a complete search on a fine mesh, keeping the broadest.
+    from notebooks.experimental.bare_fallow_imposed_check import ATMOSPHERE_CSV
+    from notebooks.experimental.scaled_fl_radiocarbon import _atmosphere, _broad_roots
+    from tests.test_bare_fallow_ar_turnover_scan import NARROWER_TWINS
+    quadrature = _atmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
+    for turnover, fm, narrower, broadest in NARROWER_TWINS:
+        log_t = np.log(turnover)
+        width = np.expm1(_broad_roots(np.array([log_t]), np.array([[fm]]), quadrature, int(np.floor(log_t)), 7))
+        np.testing.assert_allclose(width[0, 0], broadest, rtol=1e-8)  # its Fm tolerance, 2e-10
+        assert width[0, 0] - narrower > .05

@@ -25,6 +25,7 @@ from soil_diskin.continuum_models import expint  # noqa: E402
 
 from soil_diskin.calibration import FAST_AGES, POWER_LAW_STARTS  # noqa: E402
 from soil_diskin.constants import INTERP_R_14C, LAMBDA_14C  # noqa: E402
+from soil_diskin.exact_width import exact_roots, pick  # noqa: E402
 
 # Script 03c's settings when this experiment was written; Avi's refactor moved
 # them into soil_diskin.calibration, so they are restated here.
@@ -56,8 +57,9 @@ def fit_records(alpha, turnover, fm, *, lower_bounds=LOWER_BOUNDS):
     """Solve at the measured turnover first, then jointly fit infeasible targets.
 
     At fixed turnover, width = ln(t_max/t_min) sets both timescales. Scan all
-    feasible widths for roots and choose the broadest in case of a tie. A bomb
-    peak can also produce a narrow root. F_new never chooses between roots.
+    feasible widths for roots and choose the broadest in case of a tie, also
+    when the two lie inside one step of the scan (soil_diskin.exact_width). A
+    bomb peak can also produce a narrow root. F_new never chooses between roots.
     """
     lower, upper = 10. ** np.asarray(lower_bounds), 10. ** UPPER_BOUNDS
 
@@ -115,6 +117,23 @@ def fit_records(alpha, turnover, fm, *, lower_bounds=LOWER_BOUNDS):
         if not best.success:
             raise RuntimeError(f"Calibration failed at alpha={alpha}, turnover={target}")
         t_min[i], gap[i] = 10. ** best.x
+
+    # The broadest exact width of each record, also of two inside one step; the scan's or the fallback's own
+    # value is kept when it lies on that root (pick), so a record without such a pair is fitted as before.
+    for i in range(len(turnover)):
+        found = exact_roots(lambda w: float(fm_error(w, turnover[i], fm[i])), widths[:, i], errors[:, i])
+        width = np.log1p(gap[i] / t_min[i])
+        if exact[i]:
+            own = (width, True, 0.)
+        else:
+            short, diff = t_min[i], gap[i]
+            ratio = short / (short + diff)
+            modeled = short * np.exp(ratio) * exponential_integral(alpha, ratio)
+            misfit = max(abs(modeled / turnover[i] - 1), abs(predict_fm(alpha, short, short + diff, modeled) / fm[i] - 1))
+            own = (width, misfit < 1e-6, misfit)
+        if pick(found, [own]) is None:
+            t_min[i], gap[i] = times(found[-1].x, turnover[i])
+        root_count[i] = max(root_count[i], len(found))
 
     return t_min, gap, root_count
 

@@ -19,6 +19,7 @@ from math import sqrt, log, exp
 from scipy.integrate import quad
 from scipy.optimize import least_squares, minimize_scalar
 
+from soil_diskin.exact_width import SIGMA_GRID, exact_roots, pick, within
 from soil_diskin.radiocarbon_utils import AtmC14, load_atm14c
 from soil_diskin.experimental.pipeline_tables import read_output
 
@@ -250,8 +251,8 @@ def run_diskin_fast(
 def fit_observation(atm, fm_evaluator, turnover, fm):
     """Fit lognormal (mu, sigma) to one turnover and Fm, as script 03b did before Avi's refactor.
 
-    Minimizes squared relative turnover/Fm errors and prefers the highest-sigma
-    exact fit, within the evaluator's bounds (BOUNDS for one without them).
+    Minimizes squared relative turnover/Fm errors from three starts, within the evaluator's bounds (BOUNDS for
+    one without them). A target can be met at two sigmas; the fit takes the broadest (soil_diskin.exact_width).
     fm_evaluator is cached_radiocarbon(atm). The pipeline now fits with
     soil_diskin.calibration.fit_observation(lognormal_spec(), ...), the same
     algorithm with other result names; the experiments keep this one.
@@ -270,34 +271,46 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
         # Relative turnover error equals relative stock error at the observed input.
         return (np.array([T, fm_pred])-[turnover, fm])/np.array([turnover, fm])
 
-    best = dict.fromkeys(['mu', 'sigma', 'pred', 'model_turnover_years', 'fm_pred',
-                         'turnover_relative_residual', 'fm_residual'], np.nan)
-    best.update(objective=np.inf, calibration_status='fit_failed')
-    best_key = (1, np.inf)
+    def record(mu, sigma, success, objective=None):
+        T, A, fm_pred = moments(mu, sigma)
+        relative_error, fm_error = T/turnover-1, fm_pred-fm
+        exact = success and abs(relative_error) < 1e-10 and abs(fm_error) < 1e-10
+        objective = relative_error**2 + (fm_error/fm)**2 if objective is None else objective
+        return {'mu': mu if success else np.nan,
+                'sigma': sigma if success else np.nan,
+                'pred': A if success else np.nan,
+                'model_turnover_years': T, 'fm_pred': fm_pred,
+                'turnover_relative_residual': relative_error, 'fm_residual': fm_error,
+                'objective': objective,
+                'calibration_status': ('calibrated' if exact else 'approximate_fit') if success else 'fit_failed'}
+
+    results, candidates = [], []
     for sigma0 in [2.5, 1., 4.]:
         sigma0 = np.clip(sigma0, lower[1], upper[1])
         start = np.clip([sigma0**2/2-np.log(turnover), sigma0], lower, upper)
         try:
             fit = least_squares(residual, start, bounds=(lower, upper), x_scale='jac',
                                 max_nfev=2000, ftol=1e-13, xtol=1e-13, gtol=1e-13)
-            mu, sigma = fit.x
-            T, A, fm_pred = moments(mu, sigma)
+            result = record(*fit.x, fit.success, float(fit.fun@fit.fun))
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             continue
-        relative_error, fm_error = T/turnover-1, fm_pred-fm
-        exact = fit.success and abs(relative_error) < 1e-10 and abs(fm_error) < 1e-10
-        objective = float(fit.fun@fit.fun)
-        key = (0, -sigma) if exact else (1, objective)
-        if key >= best_key:
-            continue
-        best_key = key
-        best = {'mu': mu if fit.success else np.nan,
-                'sigma': sigma if fit.success else np.nan,
-                'pred': A if fit.success else np.nan,
-                'model_turnover_years': T, 'fm_pred': fm_pred,
-                'turnover_relative_residual': relative_error, 'fm_residual': fm_error,
-                'objective': objective,
-                'calibration_status': ('calibrated' if exact else 'approximate_fit') if fit.success else 'fit_failed'}
+        results.append(result)
+        candidates.append((fit.x[1], result['calibration_status'] == 'calibrated', result['objective']))
+
+    def mu_at(sigma):
+        return sigma**2/2 - np.log(turnover)
+
+    grid = within(SIGMA_GRID, lambda sigma: lower[0] <= mu_at(sigma) <= upper[0] and lower[1] <= sigma <= upper[1])
+    roots = exact_roots(lambda sigma: float(fm_evaluator(mu_at(sigma), sigma)) - fm, grid) if len(grid) > 1 else []
+    keep = pick(roots, candidates)
+    if keep is not None:
+        best = results[keep]
+    elif roots:
+        best = record(mu_at(roots[-1].x), roots[-1].x, True)
+    else:
+        best = dict.fromkeys(['mu', 'sigma', 'pred', 'model_turnover_years', 'fm_pred',
+                              'turnover_relative_residual', 'fm_residual'], np.nan)
+        best.update(objective=np.inf, calibration_status='fit_failed')
     if os.environ.get('EXACT_WIDTH_LOG') and logged_atm is not None:
         from soil_diskin.powerlaw_calibration import log_fit
         (mu_lo, sigma_lo), (mu_hi, sigma_hi) = lower, upper

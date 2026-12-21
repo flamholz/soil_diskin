@@ -1,0 +1,42 @@
+"""soil_diskin.exact_width: every exact width a grid resolves, and the broadest kept."""
+import numpy as np
+
+from soil_diskin.exact_width import exact_roots, pick, within
+
+
+def error(x):  # zeros at 1.05 and 1.15, both inside the grid step [1, 1.25], and at 3.1
+    return (x - 1.05) * (x - 1.15) * (x - 3.1)
+
+
+GRID = np.arange(0., 5.01, .25)
+
+
+def test_every_root_is_found_also_two_inside_one_grid_step():
+    assert np.sign(error(1.)) == np.sign(error(1.25))  # no sign change shows the pair
+    roots = exact_roots(error, GRID)
+    np.testing.assert_allclose([r.x for r in roots], [1.05, 1.15, 3.1], rtol=1e-11)
+    assert all(r.lo <= r.x <= r.hi for r in roots)
+    assert roots[1].hi <= roots[2].lo  # each bracket holds one root
+
+
+def test_a_grid_point_on_a_root_and_a_tie_between_neighbours_count_each_root_once():
+    np.testing.assert_allclose([r.x for r in exact_roots(lambda x: x - 2., GRID)], [2.])
+    # Positive at every grid point and equal at 1.125 and 1.375: both are extrema, and their steps overlap.
+    tied = exact_roots(lambda x: (x - 1.24) * (x - 1.26), np.r_[1., 1.125, 1.375, 1.5])
+    np.testing.assert_allclose([r.x for r in tied], [1.24, 1.26], rtol=1e-11)
+
+
+def test_pick_keeps_a_fit_only_on_the_broadest_root():
+    roots = exact_roots(error, GRID)
+    assert pick(roots, [(1.05, True, 0.), (1.15, True, 0.)]) is None  # both narrower: the broadest root wins
+    assert pick(roots, [(1.15, True, 0.), (3.1 + 1e-9, True, 1e-20), (3.1, True, 1e-22)]) == 2
+    assert pick(roots, [(3.1, False, 1e-3)]) is None  # not exact
+    assert pick([], [(1., False, .3), (2., False, .1)]) == 1  # no exact width: the lowest objective
+    assert pick([], []) is None
+
+
+def test_within_reaches_the_edge_of_the_allowed_interval():
+    points = within(GRID, lambda x: 0.6 <= x <= 3.3)
+    np.testing.assert_allclose(points[[0, -1]], [.6, 3.3], atol=1e-11)
+    np.testing.assert_array_equal(points[1:-1], GRID[(GRID > .6) & (GRID < 3.3)])
+    assert len(within(GRID, lambda x: False)) == 0

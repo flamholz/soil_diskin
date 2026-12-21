@@ -16,6 +16,7 @@ import mpmath
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import exp1
 
 import notebooks.experimental.bare_fallow_ar_turnover_scan as scan
 import notebooks.experimental.bare_fallow_ar_turnover_scan_caps_check as caps_check
@@ -211,16 +212,56 @@ def test_scan_exports_the_finite_mean_age_and_its_log10():
     np.testing.assert_allclose(lognormal['log10_mean_age_years'], np.log10(lognormal['mean_age_years']), rtol=1e-15)
 
 
-@pytest.mark.parametrize('turnover, fm', [(0.1708529788259249, 1.118951408124295),  # Rothamsted (x0.011, x0.42)
-                                          (5.852638124670987, 1.1612763819818537)])  # Askov B4 site (x0.63, x0.21)
-def test_wider_widths_keep_a_fallback_fit_the_default_calibrates(turnover, fm):
+# Widths each found by the census (notebooks/experimental/powerlaw_twin_roots.py, its own fine mesh of widths) in
+# the logs of job j_836xt4, item 67's measurement: (turnover, Fm, narrower width, broadest width).
+FALLBACK_TWINS = [(0.1708529788259249, 1.118951408124295, 8.11884925989801, 8.168495200034686),  # Rothamsted
+                  (5.852638124670987, 1.1612763819818537, 2.8611833898156176, 2.877721888137826)]  # Askov B4 site
+NARROWER_TWINS = [  # the fits that took the narrower width before item 67: 4 cells of the maps
+    (0.3610958981720352, 1.1234810124595624, 7.163467141765097, 7.239856588132291),  # Rothamsted products, Fm^c
+    (1.6129561290646304, 1.1375524031420097, 5.048893374046508, 5.22915284546225),  # Rothamsted products, bomb peak
+    (0.5912479528438723, 1.1272151817628024, 6.529252744838369, 6.581024752761873),  # Colmar products, bomb peak
+    (5.216169219170342, 1.158319009428008, 3.020053465658782, 3.209404972896478)]  # Askov B4 site data, bomb peak
+
+
+@pytest.mark.parametrize('turnover, fm, narrower, broadest', FALLBACK_TWINS)
+def test_wider_widths_keep_a_fallback_fit_the_default_calibrates(turnover, fm, narrower, broadest):
     # Cells of the bomb-peak map with no grid root but two exact widths inside one grid step near the peak of Fm.
-    # Only the least squares reach them, and which one they reach must not depend on how far the grid extends.
+    # The least squares reach the broadest, and keep it: the same fit with the default widths and the scan's.
     evaluator = PowerLawAtmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
-    old = fit_observation(evaluator, turnover, fm)
+    old, model = fit_model(evaluator, turnover, fm)
     new, _ = fit_model(evaluator, turnover, fm, scan.CAPS['width_grid'])
-    assert old['calibration_status'] == new['calibration_status'] == 'calibrated' and old['n_roots'] == 0
+    assert old['calibration_status'] == new['calibration_status'] == 'calibrated'
+    assert old['n_roots'] == new['n_roots'] == 2
     assert (new['t_min'], new['t_max']) == (old['t_min'], old['t_max'])
+    np.testing.assert_allclose(model.width, broadest, rtol=1e-9)
+
+
+@pytest.mark.parametrize('turnover, fm, narrower, broadest', NARROWER_TWINS)
+def test_a_target_met_at_two_widths_in_one_grid_step_takes_the_broadest(turnover, fm, narrower, broadest):
+    evaluator = PowerLawAtmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
+    fit, model = fit_model(evaluator, turnover, fm, scan.CAPS['width_grid'])
+    assert fit['calibration_status'] == 'calibrated'
+    np.testing.assert_allclose(model.width, broadest, rtol=1e-9)
+    assert fit['n_roots'] == 2
+
+
+def test_a_target_met_at_one_width_keeps_its_fit_of_record():
+    # A cell of the Fm^c map with one exact width: the fit of record, bit for bit, is brentq on the grid step whose
+    # ends differ in sign (the search before item 67). Its last digit differs between the Mac and oort.
+    from scipy.optimize import brentq
+    evaluator = PowerLawAtmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
+    turnover, fm, grid = 2.2783610901331754, 1.050324254433412, scan.CAPS['width_grid']
+    fit, model = fit_model(evaluator, turnover, fm, grid)
+    assert fit['calibration_status'] == 'calibrated' and fit['n_roots'] == 1
+
+    def fm_error(width):  # fit_model's own model at a width (below WIDE)
+        t_min = turnover / (np.exp(np.exp(-width)) * exp1(np.exp(-width)))
+        return evaluator(WidePowerLaw(t_min, width, atm=evaluator.atmosphere)) - fm
+
+    errors = np.array([fm_error(width) for width in grid])
+    [i] = np.flatnonzero(errors[1:] * errors[:-1] < 0)
+    assert model.width == pytest.approx(9.69745829948094, rel=1e-14)  # item 67's measurement, on oort
+    assert model.width == brentq(fm_error, grid[i], grid[i + 1], xtol=1e-12)
 
 
 def test_fallback_starts_inside_its_bounds_when_the_target_is_out_of_reach():

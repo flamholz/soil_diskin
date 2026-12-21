@@ -5,9 +5,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from soil_diskin.calibration import (FIT_COLUMNS, ModelSpec, calibrate, calibrate_sweep,
-                                     fit_observation, lognormal_spec)
-from soil_diskin.continuum_models import LognormalDisKin
+from scipy.optimize import brentq
+from scipy.special import exp1
+
+from soil_diskin.calibration import (FIT_COLUMNS, ModelSpec, calibrate, calibrate_sweep, exact_fm,
+                                     fit_observation, lognormal_spec, power_law_spec)
+from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin
 from soil_diskin.radiocarbon_utils import default_atmosphere
 
 # Slow sites (fm < 1), where turnover and fm determine (mu, sigma) uniquely.
@@ -75,9 +78,9 @@ def test_parallel_results_match_serial(sites):
 
 
 def test_warm_start_is_tried_first():
-    """With no default starts, only the warm start can produce a fit."""
+    """With no default starts (and no width search), only the warm start can produce a fit."""
     turnover, fm_obs = observation(-5., 1.5)
-    spec = replace(lognormal_spec(), starts=lambda turnover, fm_obs: [])
+    spec = replace(lognormal_spec(), starts=lambda turnover, fm_obs: [], width=None)
     assert fit_observation(spec, turnover, fm_obs)['calibration_status'] == 'fit_failed'
     fit = fit_observation(spec, turnover, fm_obs, warm_start={'mu': -4.9, 'sigma': 1.4})
     assert fit['calibration_status'] == 'calibrated'
@@ -149,3 +152,38 @@ def test_sampling_after_the_record_has_no_atmosphere(sites):
     assert fits.calibration_status.tolist()[1] == 'no_atmosphere'
     assert fits.calibration_status_05.tolist()[1] == 'no_atmosphere'
     assert np.isnan(fits.mu.iloc[1]) and np.isfinite(fits.mu.iloc[[0, 2]]).all()
+
+
+def broadest_by_scan(fm_at, lo, hi, step, fm_obs):
+    """The broadest shape with fm_at(shape) = fm_obs: the last sign change on a fine scan, refined."""
+    shapes = np.arange(lo, hi, step)
+    errors = np.array([fm_at(x) for x in shapes]) - fm_obs
+    changes = np.flatnonzero(errors[1:] * errors[:-1] < 0)
+    assert len(changes) == 2  # two exact solutions, in different steps of the scan
+    return brentq(lambda x: fm_at(x) - fm_obs, shapes[changes[-1]], shapes[changes[-1] + 1], xtol=1e-12)
+
+
+def test_the_power_law_fit_takes_the_broadest_of_two_exact_widths():
+    """T = 1 year, Fm = 1.12 lies under the bomb peak of Fm over width (1.132 at width 5.75): two exact widths.
+    The multistart least squares alone ended on the narrower one (width 4.44) before item 67."""
+    atm = default_atmosphere()
+
+    def fm_at(width):
+        t_min = 1. / (np.exp(np.exp(-width)) * exp1(np.exp(-width)))
+        return exact_fm(PowerLawDisKin(t_min, t_min * np.exp(width), atm=atm))
+
+    fit = fit_observation(power_law_spec(), 1., 1.12, atm)
+    assert fit['calibration_status'] == 'calibrated'
+    assert np.log(fit['t_max'] / fit['t_min']) == pytest.approx(broadest_by_scan(fm_at, 1., 12., .1, 1.12), abs=1e-3)
+
+
+def test_the_lognormal_fit_takes_the_broadest_of_two_exact_sigmas():
+    """T = 3 years, Fm = 1.13 lies under the bomb peak of Fm over sigma (1.140 at sigma 1.4): two exact sigmas."""
+    atm = default_atmosphere()
+
+    def fm_at(sigma):
+        return exact_fm(LognormalDisKin(sigma**2 / 2 - np.log(3.), sigma, atm=atm))
+
+    fit = fit_observation(lognormal_spec(), 3., 1.13, atm)
+    assert fit['calibration_status'] == 'calibrated'
+    assert fit['sigma'] == pytest.approx(broadest_by_scan(fm_at, .05, 3.5, .01, 1.13), rel=1e-8)

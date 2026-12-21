@@ -122,9 +122,27 @@ def test_high_sigma_selection_compromise_and_failure(monkeypatch):
         raise ValueError('unusable starting point')
 
     monkeypatch.setattr(calibration, 'least_squares', failed_start)
-    result = calibration.fit_observation(atm, predict_fm, 2.5, fm)
+    result = calibration.fit_observation(atm, predict_fm, 2.5, fm)  # the width search alone finds the broadest
+    assert result['calibration_status'] == 'calibrated' and result['sigma'] > 2.
+    result = calibration.fit_observation(atm, predict_fm, 2.5, 2.)  # no exact sigma, and no start
     assert result['calibration_status'] == 'fit_failed'
     assert all(np.isnan(result[c]) for c in ['mu', 'sigma', 'pred'])
+
+
+def test_a_target_met_at_two_sigmas_takes_the_broadest():
+    """T = 3 years, Fm = 1.13 lies under the bomb peak of Fm over sigma: two exact sigmas, the broadest kept."""
+    from scipy.optimize import brentq
+    atm = lognormal.load_atm14c(lognormal.ATM_PATH)
+    predict_fm = cached_radiocarbon(atm)
+    sigmas = np.arange(.05, 3.5, .005)
+    errors = np.array([predict_fm(s**2/2 - np.log(3.), s) for s in sigmas]) - 1.13
+    changes = np.flatnonzero(errors[1:] * errors[:-1] < 0)
+    assert len(changes) == 2
+    broadest = brentq(lambda s: predict_fm(s**2/2 - np.log(3.), s) - 1.13, *sigmas[changes[-1]:changes[-1] + 2],
+                      xtol=1e-13)
+    result = calibration.fit_observation(atm, predict_fm, 3., 1.13)
+    assert result['calibration_status'] == 'calibrated'
+    assert result['sigma'] == pytest.approx(broadest, rel=1e-9)
 
 
 def test_fitting_does_not_require_layer_modules(monkeypatch, atmosphere):

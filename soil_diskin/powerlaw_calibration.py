@@ -6,11 +6,12 @@ import pickle
 
 import numpy as np
 from scipy.interpolate import BarycentricInterpolator
-from scipy.optimize import brentq, least_squares
+from scipy.optimize import least_squares
 from scipy.special import exp1
 
 from .constants import LAMBDA_14C
 from .continuum_models import PowerLawDisKin
+from .exact_width import exact_roots, pick
 
 
 class PowerLawAtmosphere:
@@ -125,7 +126,7 @@ class WidePowerLaw(PowerLawDisKin):
 
 
 def fit_observation(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
-    """Match turnover and Fm, preferring the broadest detected exact solution.
+    """Match turnover and Fm, taking the broadest exact width (soil_diskin.exact_width).
 
     At each trial width the turnover identity determines t_min. When Fm has
     no root at the target turnover, minimize the two relative errors jointly.
@@ -151,16 +152,12 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
         return atmosphere_evaluator(model_at(width)) - fm
 
     errors = np.array([fm_error(width) for width in width_grid])
-    roots = list(width_grid[errors == 0])
-    for i in np.flatnonzero(errors[1:] * errors[:-1] < 0):
-        roots.append(brentq(fm_error, width_grid[i], width_grid[i+1], xtol=1e-12))
+    roots = exact_roots(fm_error, width_grid, errors)
     widest = width_grid[-1]
-    log_scale = 0.
-    if roots:
-        width = max(roots)
-        model = model_at(width)
-        success = True
-    else:
+    log_scale, width, success, path = 0., np.nan, True, 'root'
+    if not (np.any(errors == 0) or np.any(errors[1:] * errors[:-1] < 0)):
+        # No sign change on the grid: least squares, for an approximate fit, or to the one exact width of a pair
+        # inside one grid step that it reaches, kept when that is the broadest (pick).
         def residual(params):
             scale = np.exp(params[0])
             return [scale - 1., atmosphere_evaluator(model_at(params[1], scale)) / fm - 1.]
@@ -177,7 +174,13 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
         fit = min(fits, key=lambda r: (not r.success, r.cost))
         log_scale, width = fit.x
         model = model_at(width, np.exp(log_scale))
-        success = fit.success
+        success, path = fit.success, 'fallback'
+        exact = success and max(abs(model.T / turnover - 1.), abs(atmosphere_evaluator.exact(model) - fm)) < 1e-10
+        if roots and pick(roots, [(width, exact, fit.cost)]) is None:
+            width = np.nan
+    if np.isnan(width):  # the broadest exact width
+        log_scale, width, success, path, widest = 0., roots[-1].x, True, 'root', width_grid[-1]
+        model = model_at(width)
 
     fm_pred = atmosphere_evaluator.exact(model)
     quadrature_error = abs(atmosphere_evaluator(model) - fm_pred)
@@ -188,7 +191,7 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
     if os.environ.get('EXACT_WIDTH_LOG'):
         log_fit('powerlaw', atmosphere_evaluator.atmosphere, dict(
             grid_lo=width_grid[0], grid_hi=width_grid[-1], n_grid=len(width_grid), turnover=turnover, fm=fm,
-            path='grid' if roots else 'fallback', current_width=width, current_log_scale=log_scale,
+            path=path, current_width=width, current_log_scale=log_scale,
             current_exact=bool(success and exact)))
     return dict(t_min=model.t_min if success else np.nan, t_max=model.t_max if success else np.nan,
                 model_turnover_years=model.T, fm_pred=fm_pred,

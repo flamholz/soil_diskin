@@ -7,7 +7,8 @@ fraction modern fm_obs), find the parameters minimizing
 
 by bounded least squares from several starting points. A ModelSpec holds what
 differs between models: the free parameters, the space they are optimized in,
-bounds, starting points, and optionally a tie-break among exact fits.
+bounds, starting points, and for the power laws and the lognormal the width
+(Width) whose broadest exact value every fit takes (soil_diskin.exact_width).
 
 calibrate() fits each site's central turnover and its q05/q95 stock scenarios;
 calibrate_sweep() repeats that over a fixed parameter (e.g. alpha). Sites are
@@ -32,11 +33,13 @@ from scipy.optimize import least_squares
 from scipy.special import gamma
 
 from soil_diskin.constants import LAMBDA_14C
+from soil_diskin.exact_width import SIGMA_GRID, exact_roots, pick, within
+from soil_diskin.powerlaw_calibration import WIDTH_GRID
 from soil_diskin.continuum_models import (GeneralPowerLawDisKin, LognormalDisKin, LogUniformDisKin,
                                           PowerLawDisKin, SoftCutoffPowerLawDisKin, WeibullDisKin)
 from soil_diskin.radiocarbon_utils import default_atmosphere
 
-__all__ = ['ModelSpec', 'SCENARIOS', 'FIT_COLUMNS', 'exact_fm', 'age_grid_fm', 'fit_observation',
+__all__ = ['ModelSpec', 'Width', 'exact_widths', 'SCENARIOS', 'FIT_COLUMNS', 'exact_fm', 'age_grid_fm', 'fit_observation',
            'calibrate', 'calibrate_sweep', 'lognormal_spec', 'general_powerlaw_spec',
            'soft_cutoff_powerlaw_spec', 'power_law_spec', 'weibull_spec', 'loguniform_spec']
 
@@ -45,6 +48,21 @@ SCENARIOS = (('turnover', ''), ('turnover_q05', '_05'), ('turnover_q95', '_95'))
 FIT_COLUMNS = ['model_T', 'model_A', 'model_fm', 'relative_turnover_error',
                'relative_fm_error', 'objective', 'calibration_status']
 LARGE_RESIDUAL = 1e6
+
+
+@dataclass(frozen=True)
+class Width:
+    """The shape value that, with the turnover, fixes the model: the power law's ln(t_max / t_min), the lognormal's
+    sigma. A target Fm can be met at two widths; every fit takes the broadest (soil_diskin.exact_width).
+
+    Attributes:
+        of: free parameters -> their width.
+        params: (turnover, width) -> the free parameters with that turnover and width.
+        grid: trial widths; each fit searches those its bounds allow at its turnover.
+    """
+    of: Callable
+    params: Callable
+    grid: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -62,8 +80,8 @@ class ModelSpec:
             free parameter values (default: identity).
         fast_fm: model -> fm used during optimization (default: exact_fm).
             Reported values always use exact_fm.
-        prefer: free parameters -> sort key; among exact fits, the smallest
-            key wins. Without it, every fit competes by objective.
+        width: the model's Width, for the broadest exact fit; without it the
+            lowest objective among the starts wins.
         exact_tol: a fit is 'calibrated' when its relative turnover error and
             absolute fm error are both below this.
         least_squares_options: passed to scipy.optimize.least_squares.
@@ -77,7 +95,7 @@ class ModelSpec:
     to_params: Callable | None = None
     from_params: Callable | None = None
     fast_fm: Callable | None = None
-    prefer: Callable | None = None
+    width: Width | None = None
     exact_tol: float = 1e-10
     least_squares_options: Mapping = field(default_factory=dict)
 
@@ -160,7 +178,7 @@ def fit_observation(spec, turnover, fm_obs, atm=None, warm_start=None):
     starts = [] if warm_start is None else [spec.vector(warm_start)]
     starts += list(spec.starts(turnover, fm_obs))
 
-    best, best_key = None, (1, np.inf)
+    fits, candidates = [], []
     for start in _unique_starts(spec, starts):
         try:
             fit = least_squares(_residuals, start, args=(spec, turnover, fm_obs, atm, fast_fm),
@@ -169,23 +187,62 @@ def fit_observation(spec, turnover, fm_obs, atm=None, warm_start=None):
             continue
         exact = (fit.success and abs(fit.fun[0]) < spec.exact_tol
                  and abs(fit.fun[1] * fm_obs) < spec.exact_tol)
-        key = (0, spec.prefer(spec.params(fit.x))) if exact and spec.prefer else (1, float(fit.fun @ fit.fun))
-        if key < best_key:
-            best, best_key = fit, key
-    if best is None or not best.success:
+        width = spec.width.of(spec.params(fit.x)) if spec.width else 0.
+        fits.append(fit)
+        candidates.append((width, exact, float(fit.fun @ fit.fun)))
+    roots = exact_widths(spec, turnover, fm_obs, atm, fast_fm) if spec.width else []
+    keep = pick(roots, candidates)
+    if keep is not None:
+        x, success = fits[keep].x, fits[keep].success
+    elif roots:
+        x, success = spec.vector(spec.width.params(turnover, roots[-1].x)), True
+    else:
+        x, success = None, False
+    if not success:
         return _empty_record(spec, 'fit_failed')
 
-    model = spec.model(best.x, atm)
+    model = spec.model(x, atm)
     model_fm = exact_fm(model)
     relative_turnover_error = (model.T - turnover) / turnover
     relative_fm_error = (model_fm - fm_obs) / fm_obs
     exact = abs(relative_turnover_error) < spec.exact_tol and abs(model_fm - fm_obs) < spec.exact_tol
-    return {**spec.params(best.x), **spec.fixed,
+    return {**spec.params(x), **spec.fixed,
             'model_T': model.T, 'model_A': model.A, 'model_fm': model_fm,
             'relative_turnover_error': relative_turnover_error,
             'relative_fm_error': relative_fm_error,
             'objective': relative_turnover_error**2 + relative_fm_error**2,
             'calibration_status': 'calibrated' if exact else 'approximate_fit'}
+
+
+def exact_widths(spec, turnover, fm_obs, atm, fm_function):
+    """Every exact width of spec.width at this turnover, within the spec's bounds (exact_width.exact_roots)."""
+    lower, upper = np.asarray(spec.lower), np.asarray(spec.upper)
+
+    def at(width):
+        return spec.vector(spec.width.params(turnover, width))
+
+    def valid(width):
+        """Within the bounds, and not moved there: from_params may clip (_log_timescales_inverse does)."""
+        with np.errstate(all='ignore'):
+            try:
+                params = spec.width.params(turnover, width)
+                x = spec.vector(params)
+                back = spec.params(x)
+            except (ArithmeticError, ValueError):
+                return False
+            wanted, got = np.array(list(params.values())), np.array([back[name] for name in params])
+            return bool(np.isfinite(x).all() and np.all(x >= lower) and np.all(x <= upper)
+                        and np.allclose(got, wanted, rtol=1e-9, atol=0))
+
+    def error(width):
+        try:
+            model = spec.model(at(width), atm)
+            return fm_function(model) - fm_obs if model.params_valid() else np.nan
+        except (ArithmeticError, ValueError):
+            return np.nan
+
+    grid = within(spec.width.grid, valid)
+    return exact_roots(error, grid) if len(grid) > 1 else []
 
 
 def _fit_site(specs, turnovers, fm_obs, atm, warm_start_scenarios, initial):
@@ -313,8 +370,8 @@ def lognormal_spec():
     """ln k ~ N(mu, sigma), fit directly in (mu, sigma).
 
     Starts at sigma = 2.5, 1 and 4, with mu chosen to match the observed
-    turnover. When several fits match both observations exactly (a fast site
-    can match post-bomb radiocarbon two ways), the highest sigma is kept.
+    turnover. A fast site can match post-bomb radiocarbon at two sigmas; the
+    fit takes the broadest (Width, soil_diskin.exact_width).
     Within these bounds the atmosphere's log-rate grid resolves the
     distribution (see AtmC14.LOG_RATE_GRID).
     """
@@ -324,7 +381,9 @@ def lognormal_spec():
     return ModelSpec(
         model_class=LognormalDisKin, param_names=('mu', 'sigma'),
         lower=(-15., .01), upper=(10., 5.), starts=starts,
-        prefer=lambda params: -params['sigma'],
+        width=Width(of=lambda params: params['sigma'],
+                    params=lambda turnover, sigma: {'mu': sigma**2 / 2 - np.log(turnover), 'sigma': sigma},
+                    grid=SIGMA_GRID),
         least_squares_options=dict(x_scale='jac', max_nfev=2000, ftol=1e-13, xtol=1e-13, gtol=1e-13))
 
 
@@ -342,6 +401,15 @@ def _log_timescales_inverse(t_min, t_max):
     return np.log10(max(t_min, 1e-8)), np.log10(max(t_max - t_min, 1e-8))
 
 
+def _timescale_width(model_class, fixed):
+    """Width ln(t_max / t_min) of a power law in t_min and t_max, whose turnover scales with them (T(c t) = c T(t))."""
+    def params(turnover, width):
+        t_min = turnover / model_class(1., np.exp(width), **fixed).T
+        return {'t_min': t_min, 't_max': t_min * np.exp(width)}
+
+    return Width(of=lambda params: np.log(params['t_max'] / params['t_min']), params=params, grid=WIDTH_GRID)
+
+
 def _power_law_spec(model_class, alpha):
     """t_min and t_max at fixed alpha, searched with the fast age-grid fm.
 
@@ -352,6 +420,7 @@ def _power_law_spec(model_class, alpha):
         model_class=model_class, param_names=('t_min', 't_max'), fixed={'alpha': alpha},
         lower=(-8., -8.), upper=(8., 8.), starts=lambda turnover, fm_obs: POWER_LAW_STARTS,
         to_params=_log_timescales, from_params=_log_timescales_inverse,
+        width=_timescale_width(model_class, {'alpha': alpha}),
         fast_fm=age_grid_fm, exact_tol=1e-3,
         least_squares_options=dict(xtol=1e-12, ftol=1e-12, gtol=1e-12, max_nfev=150))
 
@@ -379,6 +448,7 @@ def power_law_spec():
         lower=(-8., -8.), upper=(8., 8.),
         starts=lambda turnover, fm_obs: POWER_LAW_STARTS + ((np.log10(.5), 4.),),
         to_params=_log_timescales, from_params=_log_timescales_inverse,
+        width=_timescale_width(PowerLawDisKin, {}),
         exact_tol=EXACT_FM_TOL, least_squares_options=EXACT_FM_OPTIONS)
 
 

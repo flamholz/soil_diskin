@@ -24,6 +24,7 @@ import pandas as pd
 from scipy.optimize import brentq
 
 from soil_diskin.age_dist_utils import calc_age_dist_cdf
+from soil_diskin.exact_width import SIGMA_GRID, exact_roots, pick
 from soil_diskin.experimental.lognormal import C14_MEAN_LIFE, diskin_C_of_t
 
 
@@ -60,8 +61,14 @@ def matched_lognormal(turnover, fraction_modern):
         q_eq = diskin_C_of_t([np.inf], mu, sigma, decay_rate=DECAY)[0]
         return q_eq / turnover - fraction_modern
 
-    # The full precision CENTURY target is bracketed comfortably inside this range.
+    # The full precision CENTURY target is bracketed inside this range; a target met at two sigmas inside it
+    # takes the broadest (soil_diskin.exact_width), and brentq's root is kept when it is that one.
+    roots = exact_roots(fm_residual, SIGMA_GRID[SIGMA_GRID <= 5.])
+    if not roots:
+        raise ValueError(f'no lognormal sigma in [0.01, 5] matches Fm {fraction_modern} at turnover {turnover}')
     sigma = brentq(fm_residual, 0.01, 5.)
+    if pick(roots, [(sigma, True, 0.)]) is None:
+        sigma = roots[-1].x
     return sigma**2 / 2 - np.log(turnover), sigma
 
 
