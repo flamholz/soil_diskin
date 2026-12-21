@@ -28,6 +28,7 @@ from scipy.special import exp1
 
 from soil_diskin.constants import LAMBDA_14C
 from soil_diskin.experimental.lognormal import cached_radiocarbon
+from soil_diskin.experimental.pipeline_tables import read_output
 from soil_diskin.parallel import run_parallel
 from soil_diskin.powerlaw_calibration import WIDE, PowerLawAtmosphere, WidePowerLaw
 
@@ -38,7 +39,7 @@ def read_logs(folder, model):
     paths = sorted(glob.glob(os.path.join(folder, f'{model}_*.csv')))
     if not paths:
         return pd.DataFrame()
-    logs = pd.concat([pd.read_csv(path, keep_default_na=False, na_values=['nan'], dtype=str) for path in paths],
+    logs = pd.concat([read_output(path, keep_default_na=False, na_values=['nan'], dtype=str) for path in paths],
                      ignore_index=True)
     for column in logs.columns.drop(['atm', 'path', 'status', 'tails'], errors='ignore'):
         text = logs[column]
@@ -253,7 +254,8 @@ def pipeline_rows(results, model):
         if not os.path.exists(path):
             print(f'missing {path}')
             continue
-        table = pd.read_csv(path)
+        # The experiments' names: fm_obs is read as fm, and under this repository's rules model_T as modeled_tau.
+        table = read_output(path).rename(columns={f'modeled_tau{s}': f'model_T{s}' for s in ['', '_05', '_95']})
         years = table.sampling_year if 'sampling_year' in table else None
         atms = atmospheres_by_year(years) if years is not None else None
         for index, row in table.iterrows():
@@ -262,7 +264,7 @@ def pipeline_rows(results, model):
                 if row.get('calibration_status' + suffix) != 'calibrated' or atm is None:
                     continue
                 fit = dict(table=table_name, row=index, suffix=suffix, atm=atm, turnover=row['model_T' + suffix],
-                           fm=row.fm_obs, year=None if years is None else row.sampling_year)
+                           fm=row.fm, year=None if years is None else row.sampling_year)
                 if model == 'lognormal':
                     fit |= dict(mu=row['mu' + suffix], sigma=row['sigma' + suffix])
                 else:
@@ -293,7 +295,7 @@ def records_rows(path, model):
     """The NPP sensitivity's saved fits (records.csv): fit_observation of either model, ages counted from 2000."""
     from soil_diskin.radiocarbon_utils import load_atm14c
     atm = load_atm14c(os.path.join(os.path.dirname(__file__), '../../data/14C_atm_annot.csv'))
-    table = pd.read_csv(path, low_memory=False)
+    table = read_output(path, low_memory=False)
     table = table[table.model.eq('fl' if model == 'powerlaw' else 'lognormal')
                   & table.calibration_status.eq('calibrated')]
     rows = []
@@ -354,7 +356,7 @@ def compare_folders(old, new, out):
         if filecmp.cmp(before, path, shallow=False):
             print(f'{name}: identical')
             continue
-        a, b = pd.read_csv(before, low_memory=False), pd.read_csv(path, low_memory=False)
+        a, b = read_output(before, low_memory=False), read_output(path, low_memory=False)
         if a.shape != b.shape or list(a.columns) != list(b.columns):
             print(f'{name}: shapes differ, {a.shape} and {b.shape}')
             continue
