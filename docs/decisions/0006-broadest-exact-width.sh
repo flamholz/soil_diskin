@@ -186,7 +186,9 @@ fig4a)
   begin
   timed 'Figure 4A and the isolines' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
     --logs "$OUT/experiments_$STAGE" --only fig4a_lognormal_fm_sensitivity fig4a_lognormal_fm_sensitivity_01 \
-    plot_lognormal_constraint_isolines | tail -6 || echo "!! exit $? (a step failed or was skipped)"
+    | tail -6 || echo "!! exit $? (a step failed or was skipped)"
+  # experiment_run refuses the isolines: they read the shuffle run's fits, which a step outside this run makes.
+  timed 'isolines' uv run --no-sync python -m notebooks.experimental.plot_lognormal_constraint_isolines
   collect
   ;;
 
