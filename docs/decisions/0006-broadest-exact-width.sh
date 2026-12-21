@@ -86,7 +86,7 @@ tests)
     notebooks/experimental/{bulk,depth}_powerlaw_alpha_rmse.py notebooks/experimental/matched_century_perturbation.py \
     notebooks/experimental/slow_tail_removal_experiment.py notebooks/experimental/powerlaw_twin_roots.py \
     tests/test_exact_width.py tests/test_parallel.py
-  timed 'test suite' $PY -m pytest -q -p no:cacheprovider tests 2>&1 | tail -25
+  timed 'test suite' $PY -m pytest -q -p no:cacheprovider tests 2>&1 | tail -25 || true
   ;;
 
 fallow)
@@ -120,7 +120,7 @@ npp)
   begin
   export EXACT_WIDTH_LOG=$OUT/logs/$STAGE
   timed 'NPP sensitivity' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
-    --logs "$OUT/experiments_$STAGE" --only npp_scaling_sensitivity plot_npp_scaling_sensitivity | tail -5
+    --logs "$OUT/experiments_$STAGE" --only npp_scaling_sensitivity plot_npp_scaling_sensitivity | tail -5 || echo "!! exit $? (a step failed or was skipped)"
   unset EXACT_WIDTH_LOG
   collect
   census
@@ -138,10 +138,10 @@ pipeline)
   TARGETS=("${FITS[@]/run_layered_lognormal_calibration_permuted}")
   TARGETS+=(results/03_calibrate_models/depth_resolved/lognormal_model_optimization_results_permuted_{turnover,fm,turnover_fm}.csv)
   timed 'pipeline fits' uv run --no-sync snakemake --cores $CORES --allowed-rules "${FITS[@]}" \
-    --forcerun "${FITS[@]}" -- ${TARGETS[@]} > "$OUT/pipeline_snakemake.log" 2>&1
-  grep -E '^[0-9]+ of [0-9]+ steps|Finished job|Error' "$OUT/pipeline_snakemake.log" | tail -3
+    --forcerun "${FITS[@]}" -- ${TARGETS[@]} > "$OUT/pipeline_snakemake.log" 2>&1 || echo "!! snakemake exit $?"
+  grep -E '^[0-9]+ of [0-9]+ steps|Finished job|Error' "$OUT/pipeline_snakemake.log" | tail -3 || true
   timed 'frozen lognormal fits' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
-    --logs "$OUT/experiments_$STAGE" --only frozen_bulk frozen_layers | tail -3
+    --logs "$OUT/experiments_$STAGE" --only frozen_bulk frozen_layers | tail -3 || echo "!! exit $? (a step failed or was skipped)"
   collect
   timed 'pipeline census' $PY -m notebooks.experimental.powerlaw_twin_roots "$OUT/census_pipeline" --pipeline results \
     --n-jobs 22
@@ -153,7 +153,7 @@ b)
   timed 'B experiments' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
     --logs "$OUT/experiments_$STAGE" --only frozen_bulk bulk_powerlaw_alpha_rmse depth_powerlaw_alpha_rmse \
     plot_powerlaw_exact_scaling_optima powerlaw_full_match_range plot_powerlaw_alpha_rmse \
-    plot_powerlaw_alpha_rmse_full_match slow_tail_removal_experiment matched_century_perturbation | tail -12
+    plot_powerlaw_alpha_rmse_full_match slow_tail_removal_experiment matched_century_perturbation | tail -12 || echo "!! exit $? (a step failed or was skipped)"
   collect
   ;;
 
@@ -162,7 +162,7 @@ item6)
   timed 'collapse, age-turnover, Rothamsted' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
     --logs "$OUT/experiments_$STAGE" --only bare_fallow_grassland_inputs bare_fallow_rate_fits \
     bare_fallow_fl_collapse bare_fallow_lognormal_collapse \
-    bare_fallow_age_turnover rothamsted_site_calibration rothamsted_site_calibration_turnover10 | tail -8
+    bare_fallow_age_turnover rothamsted_site_calibration rothamsted_site_calibration_turnover10 | tail -8 || echo "!! exit $? (a step failed or was skipped)"
   collect
   ;;
 
