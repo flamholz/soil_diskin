@@ -289,3 +289,58 @@ def test_caps_check_ceiling_is_the_single_pools_peak_and_its_table_flags_a_broke
     reachable = after.assign(rmse=[.1, np.nan, np.nan] * 2, mean_age_years=[50., np.nan, np.nan] * 2)
     assert caps_check.failures(caps_check.compare(cells, moved, ceiling_at)).model.tolist() == ['lognormal']
     assert caps_check.failures(caps_check.compare(cells, reachable, ceiling_at)).model.tolist() == list(MODELS)
+
+
+def _at_a_grid_width(turnover, width):
+    """fit_model's evaluator and model at a width, and the target Fm met exactly at that width (2000 air): a
+    simulate-and-recover target. With an exact zero on the grid there is no sign to compare at that point."""
+    evaluator = PowerLawAtmosphere(load_atm14c(ATMOSPHERE_CSV, reference_year=2000.))
+
+    def model(x):
+        return WidePowerLaw(turnover / (np.exp(np.exp(-x)) * exp1(np.exp(-x))), x, atm=evaluator.atmosphere)
+
+    return evaluator, model, evaluator(model(width))
+
+
+# Item 67 review round 1: (turnover, grid width met exactly, the twin's bracket). The broadest width is found
+# independently, by Brent's method on the exact Fm (PowerLawAtmosphere.exact) in that bracket.
+GRID_HIT_NARROW = [(0.5912479528438723, 6.5, (6.51, 7.5)),  # Colmar: the twin is broader, inside the next step
+                   (5.216169219170342, 3., (3.01, 4.))]  # Askov
+
+
+@pytest.mark.parametrize('turnover, width, bracket', GRID_HIT_NARROW)
+def test_a_target_met_exactly_at_a_grid_width_finds_its_broader_twin_in_the_next_step(turnover, width, bracket):
+    from scipy.optimize import brentq
+    evaluator, model, fm = _at_a_grid_width(turnover, width)
+    broadest = brentq(lambda x: evaluator.exact(model(x)) - fm, *bracket, xtol=1e-14)
+    assert broadest - width < WIDTH_GRID[1] - WIDTH_GRID[0]  # both in one step of the default grid
+    fit, found = fit_model(evaluator, turnover, fm)
+    assert fit['calibration_status'] == 'calibrated' and fit['n_roots'] == 2
+    np.testing.assert_allclose(found.width, broadest, rtol=1e-9)
+
+
+def test_a_target_met_exactly_at_the_broad_grid_width_does_not_keep_its_narrow_twin():
+    """The mirror case: the grid width is the broad root, the narrow twin lies inside the step before it. The
+    search finds the twin, and the grid root's interval starts past the turn between them, so pick refuses a
+    fitter's own result at the twin."""
+    from scipy.optimize import brentq
+    from soil_diskin.exact_width import exact_roots, pick
+    turnover, width = 7.027234016812223, 2.5
+    evaluator, model, fm = _at_a_grid_width(turnover, width)
+    narrow = brentq(lambda x: evaluator.exact(model(x)) - fm, 2.25, 2.49, xtol=1e-14)
+    roots = exact_roots(lambda x: evaluator(model(x)) - fm, WIDTH_GRID, tol=1e-10)
+    assert [r.x for r in roots] == pytest.approx([narrow, width], rel=1e-9)
+    assert narrow < roots[-1].lo < width
+    assert pick(roots, [(narrow, True, 0.)]) is None
+    fit, found = fit_model(evaluator, turnover, fm)
+    assert found.width == width and fit['n_roots'] == 2
+
+
+@pytest.mark.parametrize('turnover, width, broadest', [
+    (0.3610958981720352, 7., 7.408913261711251),  # Rothamsted: the twins lie more than a step apart
+    (2.2783610901331754, 9.75, 9.75)])  # one exact width, on the grid
+def test_grid_hit_controls_keep_the_broadest(turnover, width, broadest):
+    evaluator, model, fm = _at_a_grid_width(turnover, width)
+    fit, found = fit_model(evaluator, turnover, fm)
+    assert fit['calibration_status'] == 'calibrated'
+    np.testing.assert_allclose(found.width, broadest, rtol=1e-9)

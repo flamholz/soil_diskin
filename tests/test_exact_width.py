@@ -67,3 +67,19 @@ def test_a_jump_across_zero_is_not_a_root():
     found = exact_roots(jumpy, np.r_[0., 2., 2.5, 2.75, 5.], tol=TOL)
     np.testing.assert_allclose([r.x for r in found], [1.2, 3.1], rtol=1e-11)
     assert exact_roots(lambda x: np.sign(x - 2.6), GRID, tol=TOL) == []  # a step across zero and nothing else
+
+
+def test_a_zero_on_the_grid_does_not_hide_a_twin_in_either_step_beside_it():
+    """A grid point whose error is exactly zero has no sign; a twin in a step beside it changes no sign at the
+    step's ends (item 67 review). Both orientations: the grid point is the narrow root, or the broad one."""
+    narrow_on_grid = exact_roots(lambda x: (x - 1.) * (x - 1.15), np.r_[.5, 1., 1.25, 2.], tol=TOL)
+    np.testing.assert_allclose([r.x for r in narrow_on_grid], [1., 1.15], rtol=1e-11)
+    assert narrow_on_grid[0].hi <= narrow_on_grid[1].lo
+    assert pick(narrow_on_grid, [(1., True, 0.)]) is None  # the narrow grid root is not the broadest's value
+    broad_on_grid = exact_roots(lambda x: (x - 1.1) * (x - 1.25), np.r_[.5, 1., 1.25, 2.], tol=TOL)
+    np.testing.assert_allclose([r.x for r in broad_on_grid], [1.1, 1.25], rtol=1e-11)
+    assert 1.1 < broad_on_grid[1].lo < 1.25
+    assert pick(broad_on_grid, [(1.1, True, 0.)]) is None  # nor is the narrow twin the broad grid root's value
+    assert pick(broad_on_grid, [(1.25, True, 0.)]) == 0
+    single = exact_roots(lambda x: x - 1., np.r_[.5, 1., 1.25, 2.], tol=TOL)  # a lone zero: nothing beside it
+    np.testing.assert_allclose([r.x for r in single], [1.])

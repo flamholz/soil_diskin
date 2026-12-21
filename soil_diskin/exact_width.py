@@ -35,13 +35,33 @@ def exact_roots(error, grid, errors=None, xtol=1e-12, *, tol):
     Each step whose ends differ in sign holds one root. A step can also hold two, where the error turns toward
     zero and back without changing sign: at each grid point whose error is no farther from zero than its
     neighbours' and of the same sign (outside a flat run), the extremum over its two steps is refined (bounded
-    Brent), and if it crosses zero, a root is bracketed on each side of it. `errors` are error(grid), when the
-    caller has them already.
+    Brent), and if it crosses zero, a root is bracketed on each side of it. A grid point whose error is exactly zero
+    is a root, and it has no sign to compare: each step beside it is searched for a turn (bounded Brent toward the
+    sign of the step's far end), and a turn past zero brackets one more root between it and that end. Each root's
+    [lo, hi] ends at the turn that separates it from its twin, so pick cannot keep a twin's value as the other root.
+    `errors` are error(grid), when the caller has them already.
     """
     grid = np.asarray(grid, dtype=float)
     errors = np.array([error(x) for x in grid], dtype=float) if errors is None else np.asarray(errors, dtype=float)
     n = len(grid)
-    roots = [Root(grid[i], grid[max(i - 1, 0)], grid[min(i + 1, n - 1)]) for i in np.flatnonzero(errors == 0)]
+    roots = []
+    for i in np.flatnonzero(errors == 0):
+        lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, n - 1)]
+        for far in (i - 1, i + 1):  # the steps beside a zero: a twin there changes no sign at the step's ends
+            s = np.sign(errors[far]) if 0 <= far < n else 0.
+            if s == 0:
+                continue
+            a, b = sorted((grid[i], grid[far]))
+            turn = minimize_scalar(lambda x: s * error(x), bounds=(a, b), method='bounded',
+                                   options=dict(xatol=1e-12 * max(1., abs(b))))
+            if turn.fun < 0 and abs(turn.x - grid[i]) > 1e-9 * max(1., abs(grid[i])):  # past zero: one more root
+                if far > i:
+                    roots.append(Root(brentq(error, turn.x, grid[far], xtol=xtol), turn.x, grid[far]))
+                    hi = turn.x
+                else:
+                    roots.append(Root(brentq(error, grid[far], turn.x, xtol=xtol), grid[far], turn.x))
+                    lo = turn.x
+        roots.append(Root(grid[i], lo, hi))
     for i in np.flatnonzero(errors[1:] * errors[:-1] < 0):
         roots.append(Root(brentq(error, grid[i], grid[i + 1], xtol=xtol), grid[i], grid[i + 1]))
     # Discrete extrema toward zero: |error| no larger than at either neighbour, with no change of sign among them.
