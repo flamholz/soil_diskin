@@ -134,7 +134,7 @@ def fit_truncated(evaluator, turnover, fm, cutoff):
         roots.append(np.inf)
     # Add the exact sigmas the scan's sign changes miss, two inside one grid step (soil_diskin.exact_width); a root
     # the scan found already keeps its value. The broadest is taken; the Pareto limit, when exact, is the broadest.
-    for root in exact_roots(lambda s: response(s)-fm, grid, values-fm):
+    for root in exact_roots(lambda s: response(s)-fm, grid, values-fm, tol=FIT_TOL):
         if not np.any(np.abs(np.array(roots) - root.x) <= 1e-9*max(1., root.x)):
             roots.append(root.x)
     if roots:

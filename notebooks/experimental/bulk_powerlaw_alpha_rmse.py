@@ -121,7 +121,8 @@ def fit_records(alpha, turnover, fm, *, lower_bounds=LOWER_BOUNDS):
     # The broadest exact width of each record, also of two inside one step; the scan's or the fallback's own
     # value is kept when it lies on that root (pick), so a record without such a pair is fitted as before.
     for i in range(len(turnover)):
-        found = exact_roots(lambda w: float(fm_error(w, turnover[i], fm[i])), widths[:, i], errors[:, i])
+        found = exact_roots(lambda w: float(fm_error(w, turnover[i], fm[i])), widths[:, i], errors[:, i],
+                            tol=1e-6 * fm[i])  # the relative misfit below which a fit is exact here
         width = np.log1p(gap[i] / t_min[i])
         if exact[i]:
             own = (width, True, 0.)

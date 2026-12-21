@@ -8,7 +8,7 @@ import pytest
 from scipy.optimize import brentq
 from scipy.special import exp1
 
-from soil_diskin.calibration import (FIT_COLUMNS, ModelSpec, calibrate, calibrate_sweep, exact_fm,
+from soil_diskin.calibration import (FIT_COLUMNS, ModelSpec, calibrate, calibrate_sweep, exact_fm, exact_widths,
                                      fit_observation, lognormal_spec, power_law_spec)
 from soil_diskin.continuum_models import LognormalDisKin, PowerLawDisKin
 from soil_diskin.radiocarbon_utils import default_atmosphere
@@ -187,3 +187,23 @@ def test_the_lognormal_fit_takes_the_broadest_of_two_exact_sigmas():
     fit = fit_observation(lognormal_spec(), 3., 1.13, atm)
     assert fit['calibration_status'] == 'calibrated'
     assert fit['sigma'] == pytest.approx(broadest_by_scan(fm_at, .05, 3.5, .01, 1.13), rel=1e-8)
+
+
+def test_a_jump_in_the_exact_fm_is_no_exact_width():
+    """At the 101-site row T = 39.71 years, Fm = 0.737 (power law, alpha = 1), the exact Fm's adaptive quadrature
+    jumps by about 7e-4 near width 11.037 and 11.039, so the Fm error changes sign in the step [11, 11.25] without a
+    zero. Brent's method ended at the jump (Fm error -9.1e-5), and the fit took it at item 67's first fix. A target
+    met at width 11.1 in the same step is still found."""
+    atm, turnover, fm_obs = default_atmosphere(), 39.71276131258615, 0.7373540270239867
+    spec = power_law_spec()
+    spec = replace(spec, width=replace(spec.width, grid=np.array([11., 11.25])))
+
+    def error(width, target):
+        return exact_fm(spec.model(spec.vector(spec.width.params(turnover, width)), atm)) - target
+
+    assert error(11., fm_obs) * error(11.25, fm_obs) < 0  # a sign change, from the jump
+    assert exact_widths(spec, turnover, fm_obs, atm, exact_fm) == []
+    near = fm_obs + error(11.1, fm_obs)
+    roots = exact_widths(spec, turnover, near, atm, exact_fm)
+    assert [r.x for r in roots] == pytest.approx([11.1], abs=1e-6)
+    assert abs(error(roots[0].x, near)) < spec.exact_tol

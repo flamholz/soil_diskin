@@ -220,7 +220,8 @@ def fit_observation(spec, turnover, fm_obs, atm=None, warm_start=None):
 
 
 def exact_widths(spec, turnover, fm_obs, atm, fm_function):
-    """Every exact width of spec.width at this turnover, within the spec's bounds (exact_width.exact_roots)."""
+    """Every exact width of spec.width at this turnover, within the spec's bounds (exact_width.exact_roots): each
+    meets spec.exact_tol under fm_function, the fitter's own test of an exact fit."""
     lower, upper = np.asarray(spec.lower), np.asarray(spec.upper)
 
     def at(width):
@@ -247,7 +248,7 @@ def exact_widths(spec, turnover, fm_obs, atm, fm_function):
             return np.nan
 
     grid = within(spec.width.grid, valid)
-    return exact_roots(error, grid) if len(grid) > 1 else []
+    return exact_roots(error, grid, tol=spec.exact_tol) if len(grid) > 1 else []
 
 
 def _fit_site(specs, turnovers, fm_obs, atm, warm_start_scenarios, initial):

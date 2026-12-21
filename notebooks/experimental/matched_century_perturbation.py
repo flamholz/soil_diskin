@@ -63,7 +63,7 @@ def matched_lognormal(turnover, fraction_modern):
 
     # The full precision CENTURY target is bracketed inside this range; a target met at two sigmas inside it
     # takes the broadest (soil_diskin.exact_width), and brentq's root is kept when it is that one.
-    roots = exact_roots(fm_residual, SIGMA_GRID[SIGMA_GRID <= 5.])
+    roots = exact_roots(fm_residual, SIGMA_GRID[SIGMA_GRID <= 5.], tol=1e-10)
     if not roots:
         raise ValueError(f'no lognormal sigma in [0.01, 5] matches Fm {fraction_modern} at turnover {turnover}')
     sigma = brentq(fm_residual, 0.01, 5.)

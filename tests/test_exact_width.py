@@ -9,25 +9,26 @@ def error(x):  # zeros at 1.05 and 1.15, both inside the grid step [1, 1.25], an
 
 
 GRID = np.arange(0., 5.01, .25)
+TOL = 1e-12
 
 
 def test_every_root_is_found_also_two_inside_one_grid_step():
     assert np.sign(error(1.)) == np.sign(error(1.25))  # no sign change shows the pair
-    roots = exact_roots(error, GRID)
+    roots = exact_roots(error, GRID, tol=TOL)
     np.testing.assert_allclose([r.x for r in roots], [1.05, 1.15, 3.1], rtol=1e-11)
     assert all(r.lo <= r.x <= r.hi for r in roots)
     assert roots[1].hi <= roots[2].lo  # each bracket holds one root
 
 
 def test_a_grid_point_on_a_root_and_a_tie_between_neighbours_count_each_root_once():
-    np.testing.assert_allclose([r.x for r in exact_roots(lambda x: x - 2., GRID)], [2.])
+    np.testing.assert_allclose([r.x for r in exact_roots(lambda x: x - 2., GRID, tol=TOL)], [2.])
     # Positive at every grid point and equal at 1.125 and 1.375: both are extrema, and their steps overlap.
-    tied = exact_roots(lambda x: (x - 1.24) * (x - 1.26), np.r_[1., 1.125, 1.375, 1.5])
+    tied = exact_roots(lambda x: (x - 1.24) * (x - 1.26), np.r_[1., 1.125, 1.375, 1.5], tol=TOL)
     np.testing.assert_allclose([r.x for r in tied], [1.24, 1.26], rtol=1e-11)
 
 
 def test_pick_keeps_a_fit_only_on_the_broadest_root():
-    roots = exact_roots(error, GRID)
+    roots = exact_roots(error, GRID, tol=TOL)
     assert pick(roots, [(1.05, True, 0.), (1.15, True, 0.)]) is None  # both narrower: the broadest root wins
     assert pick(roots, [(1.15, True, 0.), (3.1 + 1e-9, True, 1e-20), (3.1, True, 1e-22)]) == 2
     assert pick(roots, [(3.1, False, 1e-3)]) is None  # not exact
@@ -52,5 +53,17 @@ def test_a_flat_run_is_not_searched():
         return -.9 - np.exp(-x)  # nears zero only to a constant -0.9 in floating point: no root
 
     grid = np.r_[np.arange(0., 5., .5), np.geomspace(10., 1e30, 30)]
-    assert exact_roots(error, grid) == []
+    assert exact_roots(error, grid, tol=TOL) == []
     assert len(calls) == len(grid)
+
+
+def test_a_jump_across_zero_is_not_a_root():
+    """The error may jump across zero between nearby widths (the exact Fm's adaptive quadrature, item 67): Brent's
+    method then ends at the jump, where the error is not near zero. Only the true zero in the same step is kept."""
+    def jumpy(x):
+        return (x - 1.2) * (x - 3.1) + (1. if 2. < x < 2.6 else 0.)  # zeros at 1.2 and 3.1; jumps at 2 and 2.6
+
+    assert jumpy(2.) < 0 < jumpy(2.5) and jumpy(2.75) < 0  # two sign changes that are jumps, no zero between
+    found = exact_roots(jumpy, np.r_[0., 2., 2.5, 2.75, 5.], tol=TOL)
+    np.testing.assert_allclose([r.x for r in found], [1.2, 3.1], rtol=1e-11)
+    assert exact_roots(lambda x: np.sign(x - 2.6), GRID, tol=TOL) == []  # a step across zero and nothing else

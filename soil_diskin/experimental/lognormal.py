@@ -304,7 +304,8 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
         return sigma**2/2 - np.log(turnover)
 
     grid = within(SIGMA_GRID, lambda sigma: lower[0] <= mu_at(sigma) <= upper[0] and lower[1] <= sigma <= upper[1])
-    roots = exact_roots(lambda sigma: float(fm_evaluator(mu_at(sigma), sigma)) - fm, grid) if len(grid) > 1 else []
+    roots = (exact_roots(lambda sigma: float(fm_evaluator(mu_at(sigma), sigma)) - fm, grid, tol=1e-10)
+             if len(grid) > 1 else [])  # tol: this fitter's test of an exact fit, above
     keep = pick(roots, candidates)
     if keep is not None:
         best = results[keep]

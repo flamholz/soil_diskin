@@ -123,7 +123,7 @@ def fit_alpha(alpha, layers, atmosphere, *, return_fits=False):
     rootless = np.zeros(len(tau), dtype=bool)
     for i in range(len(tau)):
         found = exact_roots(lambda width: float(fm(np.asarray(width), np.asarray(tau[i]))) - target[i],
-                            WIDTH_GRID, errors[:, i])
+                            WIDTH_GRID, errors[:, i], tol=1e-6 * target[i])  # exact: relative misfit < 1e-6
         if pick(found, [(widths[i], misfits[i] < 1e-6, misfits[i])]) is None:
             widths[i], turnovers[i] = found[-1].x, tau[i]
         rootless[i] = not found

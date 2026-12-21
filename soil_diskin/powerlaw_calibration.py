@@ -88,6 +88,10 @@ WIDTH_GRID = np.r_[1e-8, np.arange(.25, 32., .25), np.geomspace(32., 600., 24)]
 # E1(e^-w) = w - gamma + e^-w - ... is w - gamma to double precision (e^-w < 1e-304).
 WIDE = 700.
 
+# An exact fit: relative turnover error and absolute Fm error both below this. exact_roots keeps a width only
+# where its Fm error meets it.
+EXACT_TOL = 1e-10
+
 
 class WidePowerLaw(PowerLawDisKin):
     """The alpha = 1 power law of t_min and width w = ln(t_max / t_min), at any width.
@@ -152,11 +156,11 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
         return atmosphere_evaluator(model_at(width)) - fm
 
     errors = np.array([fm_error(width) for width in width_grid])
-    roots = exact_roots(fm_error, width_grid, errors)
+    roots = exact_roots(fm_error, width_grid, errors, tol=EXACT_TOL)
     widest = width_grid[-1]
     log_scale, width, success, path = 0., np.nan, True, 'root'
-    if not (np.any(errors == 0) or np.any(errors[1:] * errors[:-1] < 0)):
-        # No sign change on the grid: least squares, for an approximate fit, or to the one exact width of a pair
+    if not roots or not (np.any(errors == 0) or np.any(errors[1:] * errors[:-1] < 0)):
+        # No exact width, or no sign change on the grid: least squares, for an approximate fit, or to the one exact width of a pair
         # inside one grid step that it reaches, kept when that is the broadest (pick).
         def residual(params):
             scale = np.exp(params[0])
@@ -175,7 +179,7 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
         log_scale, width = fit.x
         model = model_at(width, np.exp(log_scale))
         success, path = fit.success, 'fallback'
-        exact = success and max(abs(model.T / turnover - 1.), abs(atmosphere_evaluator.exact(model) - fm)) < 1e-10
+        exact = success and max(abs(model.T / turnover - 1.), abs(atmosphere_evaluator.exact(model) - fm)) < EXACT_TOL
         if roots and pick(roots, [(width, exact, fit.cost)]) is None:
             width = np.nan
     if np.isnan(width):  # the broadest exact width
@@ -187,7 +191,7 @@ def fit_model(atmosphere_evaluator, turnover, fm, width_grid=WIDTH_GRID):
     if not np.isfinite(quadrature_error) or quadrature_error > 1e-9:
         raise ArithmeticError(f"radiocarbon interpolation error {quadrature_error:g}")
     turnover_error, fm_residual = model.T / turnover - 1., fm_pred - fm
-    exact = max(abs(turnover_error), abs(fm_residual)) < 1e-10
+    exact = max(abs(turnover_error), abs(fm_residual)) < EXACT_TOL
     if os.environ.get('EXACT_WIDTH_LOG'):
         log_fit('powerlaw', atmosphere_evaluator.atmosphere, dict(
             grid_lo=width_grid[0], grid_hi=width_grid[-1], n_grid=len(width_grid), turnover=turnover, fm=fm,

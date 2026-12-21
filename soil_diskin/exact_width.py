@@ -26,9 +26,12 @@ class Root(NamedTuple):
     hi: float
 
 
-def exact_roots(error, grid, errors=None, xtol=1e-12):
+def exact_roots(error, grid, errors=None, xtol=1e-12, *, tol):
     """Every zero of error over [grid[0], grid[-1]] that the grid resolves, ascending.
 
+    A zero is a width where |error| <= tol, the caller's own tolerance for an exact fit. A sign change is not a zero
+    by itself: error may jump across zero between nearby widths (the exact Fm's adaptive quadrature changes its
+    subdivision there, by about 7e-4), and Brent's method then ends at the jump; such a width is no root.
     Each step whose ends differ in sign holds one root. A step can also hold two, where the error turns toward
     zero and back without changing sign: at each grid point whose error is no farther from zero than its
     neighbours' and of the same sign (outside a flat run), the extremum over its two steps is refined (bounded
@@ -58,6 +61,8 @@ def exact_roots(error, grid, errors=None, xtol=1e-12):
         if turn.fun < 0:  # the extremum lies across zero: a root between it and each end
             roots += [Root(brentq(error, lo, turn.x, xtol=xtol), lo, turn.x),
                       Root(brentq(error, turn.x, hi, xtol=xtol), turn.x, hi)]
+    # Only a width that meets the caller's tolerance is exact: Brent's method ends at a jump across zero as well.
+    roots = [r for r in roots if abs(error(r.x)) <= tol]
     roots.sort()
     # Neighbouring grid points that tie as extrema search overlapping steps: keep each root once.
     return [r for k, r in enumerate(roots) if k == 0 or r.x - roots[k - 1].x > 1e-9 * max(1., abs(r.x))]
