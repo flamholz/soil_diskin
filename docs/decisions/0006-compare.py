@@ -45,7 +45,7 @@ def record(path, base, run, wave2, repo):
 
 def plain_svg(text):
     text = re.sub(r'<dc:date>.*?</dc:date>', '', text, flags=re.S)
-    return re.sub(r'\b(image|[mp])[0-9a-f]{10}\b', r'\1', text)
+    return re.sub(r'\b(image|[mp]|C[0-9]+_[0-9]+_)[0-9a-f]{10}\b', r'\1', text)
 
 
 def compare_tables(old, new, name, out):
