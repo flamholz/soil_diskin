@@ -10,7 +10,7 @@
 #   fallow     the imposed check, both error-map scans (Fm^c and bomb peak, timed) and the caps check, each fit
 #              logged (EXACT_WIDTH_LOG); then the census of every logged fit
 #   fig4b      Figure 4B (notebooks.depth_resolved_powerlaw, fig4b_powerlaw, fig4b_powerlaw_vegetation_age), logged
-#   npp        the NPP sensitivity and its figure (experiment_run), logged
+#   npp        the NPP sensitivity and its figure, logged
 #   pipeline   the 101-site pipeline's fit rules and figS7 (Snakemake, only those rules, forced), the frozen
 #              lognormal fits (experiment_run), the census of the pipeline's saved fits, experiment_run check-outputs
 #   b          the experiments that route their own fits through the one search (B in note 0006), with the
@@ -119,8 +119,11 @@ fig4b)
 npp)
   begin
   export EXACT_WIDTH_LOG=$OUT/logs/$STAGE
-  timed 'NPP sensitivity' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
-    --logs "$OUT/experiments_$STAGE" --only npp_scaling_sensitivity plot_npp_scaling_sensitivity | tail -5 || echo "!! exit $? (a step failed or was skipped)"
+  # Run directly: it reads the committed kinetics tables, which experiment_run accepts only from a step of the run.
+  export LOKY_MAX_CPU_COUNT=$CORES N_JOBS=$CORES
+  timed 'NPP sensitivity' bash -c "$PY -m notebooks.experimental.npp_scaling_sensitivity \
+    && $PY -m notebooks.experimental.plot_npp_scaling_sensitivity" > "$OUT/npp_run.log" 2>&1 || echo "!! NPP exit $?"
+  tail -3 "$OUT/npp_run.log"
   unset EXACT_WIDTH_LOG
   collect
   census
