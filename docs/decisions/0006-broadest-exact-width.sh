@@ -14,8 +14,9 @@
 #   pipeline   the 101-site pipeline's fit rules and figS7 (Snakemake, only those rules, forced), the frozen
 #              lognormal fits (experiment_run), the census of the pipeline's saved fits, experiment_run check-outputs
 #   b          the experiments that route their own fits through the one search (B in note 0006), with the
-#              figures that read their tables
-#   item6      the bare-fallow collapses, the age-turnover check and the Rothamsted site calibration
+#              figures that read their tables, and the frozen lognormal fits slow_tail_removal_experiment reads
+#   item6      the bare-fallow collapses, the age-turnover check and the Rothamsted site calibration, with the
+#              grassland inputs and rate fits they read
 #
 # Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept) and
 # its log in DIR/out/<commit>/<stage>.log. Compare two commits, or one with the record, with
@@ -38,7 +39,8 @@ OUT=$DIR/out/$C
 STAGE=${1:-}
 mkdir -p "$OUT"
 echo "== $STAGE at $(git log --oneline -1), $(TZ=Asia/Jerusalem date)"
-git diff --quiet HEAD || { echo 'tracked files differ from HEAD'; exit 3; }
+# Stages remake committed outputs under figures/ and results/; the code must be the commit's.
+git diff --quiet HEAD -- . ':(exclude)figures' ':(exclude)results' || { echo 'tracked code differs from HEAD'; exit 3; }
 
 begin() {  # a stage's start: outputs newer than this are the stage's; its fits are logged to OUT/logs/STAGE
   rm -rf "${OUT:?}/$STAGE" "$OUT/logs/$STAGE"
@@ -149,7 +151,7 @@ pipeline)
 b)
   begin
   timed 'B experiments' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
-    --logs "$OUT/experiments_$STAGE" --only bulk_powerlaw_alpha_rmse depth_powerlaw_alpha_rmse \
+    --logs "$OUT/experiments_$STAGE" --only frozen_bulk bulk_powerlaw_alpha_rmse depth_powerlaw_alpha_rmse \
     plot_powerlaw_exact_scaling_optima powerlaw_full_match_range plot_powerlaw_alpha_rmse \
     plot_powerlaw_alpha_rmse_full_match slow_tail_removal_experiment matched_century_perturbation | tail -12
   collect
@@ -158,7 +160,8 @@ b)
 item6)
   begin
   timed 'collapse, age-turnover, Rothamsted' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
-    --logs "$OUT/experiments_$STAGE" --only bare_fallow_fl_collapse bare_fallow_lognormal_collapse \
+    --logs "$OUT/experiments_$STAGE" --only bare_fallow_grassland_inputs bare_fallow_rate_fits \
+    bare_fallow_fl_collapse bare_fallow_lognormal_collapse \
     bare_fallow_age_turnover rothamsted_site_calibration rothamsted_site_calibration_turnover10 | tail -8
   collect
   ;;

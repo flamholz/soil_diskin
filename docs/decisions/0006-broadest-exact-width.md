@@ -17,6 +17,8 @@ Yinon chose **"Fix it in one place"** (2026-12-21). One shared search, `soil_dis
   - A step can also hold two roots with no sign change between them. At each grid point that is a discrete extremum toward zero (same sign as both neighbours, no farther from zero than either), the extremum over its two steps is refined by bounded Brent. If the refined extremum crosses zero, it brackets a root on each side.
   - Measured twin separations are at least 0.0165 in w and 0.0094 in σ.
 - **`pick(roots, candidates)`**: a fitter's own result is kept only when it is exact and lies on the broadest root's piece. Otherwise the fit is the broadest root. With no root, the fitter's lowest objective wins, as before.
+  - Several starts can end at the broadest root, a few ulps apart. Among them the fitter keeps its order from before item 67: the lognormal's highest σ (`Width.highest_first`), otherwise the lowest objective. Ranking them by objective instead moved 255 of 520 probe fits in their last digits at `9ccd56d`.
+  - Where the grid's error is constant over three or more points (the power law's Fm past widths of about 10^18), no extremum is searched. Searching that flat run took the Fm^c scan from 1,088 s to 2,503 s (`57d95f5`).
   - So a fit with one exact width, or already on the broadest, keeps its value of record bit for bit.
 
 Routed through it (the class covered):

@@ -145,6 +145,29 @@ def test_a_target_met_at_two_sigmas_takes_the_broadest():
     assert result['sigma'] == pytest.approx(broadest, rel=1e-9)
 
 
+def test_starts_at_the_broadest_root_keep_the_one_of_record(monkeypatch):
+    """Several starts end at the broadest sigma, apart by round-off. As before item 67, the highest sigma among the
+    exact starts is kept, not the lowest objective (at 9ccd56d, 255 of 520 probe fits moved in their last digits)."""
+    from soil_diskin.calibration import fit_observation as fit_pipeline, lognormal_spec
+    from soil_diskin.radiocarbon_utils import default_atmosphere
+    seen = []
+    original = calibration.least_squares
+    atm = lognormal.load_atm14c(lognormal.ATM_PATH)
+    turnover, fm = 35.26034025219583, 1.1223524092077108  # its starts end exact at one root, by round-off apart
+    monkeypatch.setattr(calibration, 'least_squares', lambda *a, **k: seen.append(original(*a, **k)) or seen[-1])
+    result = calibration.fit_observation(atm, cached_radiocarbon(atm), turnover, fm)
+    exact = [fit.x[1] for fit in seen if fit.success and np.max(np.abs(fit.fun)) < 1e-10]
+    assert len(set(exact)) > 1 and result['sigma'] == max(exact)
+
+    import soil_diskin.calibration as pipeline
+    seen.clear()
+    original = pipeline.least_squares
+    monkeypatch.setattr(pipeline, 'least_squares', lambda *a, **k: seen.append(original(*a, **k)) or seen[-1])
+    record = fit_pipeline(lognormal_spec(), turnover, fm, default_atmosphere())
+    exact = [fit.x[1] for fit in seen if fit.success and np.max(np.abs(fit.fun)) < 1e-10]
+    assert len(set(exact)) > 1 and record['sigma'] == max(exact)
+
+
 def test_fitting_does_not_require_layer_modules(monkeypatch, atmosphere):
     monkeypatch.setitem(sys.modules, 'soil_diskin.layered_lognormal', None)
     monkeypatch.setitem(sys.modules, 'soil_diskin.experimental.lognormal_quadrature', None)

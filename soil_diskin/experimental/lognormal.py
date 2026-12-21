@@ -295,7 +295,10 @@ def fit_observation(atm, fm_evaluator, turnover, fm):
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             continue
         results.append(result)
-        candidates.append((fit.x[1], result['calibration_status'] == 'calibrated', result['objective']))
+        # Ranked as before item 67: an exact start by its sigma, highest first, then the rest by objective. Starts
+        # at the broadest root differ only by round-off, and the one of record is kept.
+        exact = result['calibration_status'] == 'calibrated'
+        candidates.append((fit.x[1], exact, (0, -fit.x[1]) if exact else (1, result['objective'])))
 
     def mu_at(sigma):
         return sigma**2/2 - np.log(turnover)

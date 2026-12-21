@@ -66,11 +66,12 @@ def exact_roots(error, grid, errors=None, xtol=1e-12):
 def pick(roots, candidates):
     """Which of a fitter's own results to keep: its index, or None to take the broadest root, roots[-1].
 
-    `candidates` holds one (width, exact, objective) per result of the fitter's own search (its starts, its
-    fallback). With a root, a result is kept only when it is exact and lies on the broadest root's piece (its width
-    at least roots[-1].lo): it is then the fitter's own value of that root, and the lowest objective among such
-    results wins. Without a root no exact width exists to choose, and the lowest objective wins (an approximate
-    fit); None when there are no candidates.
+    `candidates` holds one (width, exact, rank) per result of the fitter's own search (its starts, its fallback);
+    rank is the fitter's own order of its results (its objective, or its order before item 67), lowest first. With
+    a root, a result is kept only when it is exact and lies on the broadest root's piece (its width at least
+    roots[-1].lo): it is then the fitter's own value of that root (several starts there differ by round-off), and
+    the lowest rank among such results wins. Without a root no exact width exists to choose, and the lowest rank
+    wins (an approximate fit); None when there are no candidates.
     """
     if roots:
         on = [k for k, (width, exact, _) in enumerate(candidates) if exact and width >= roots[-1].lo]

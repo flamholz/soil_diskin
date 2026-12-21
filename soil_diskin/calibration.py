@@ -59,10 +59,14 @@ class Width:
         of: free parameters -> their width.
         params: (turnover, width) -> the free parameters with that turnover and width.
         grid: trial widths; each fit searches those its bounds allow at its turnover.
+        highest_first: the starts that end exact are ranked by width, highest first (the lognormal's order before
+            item 67); otherwise every start by its objective. Starts at the broadest root differ by round-off only,
+            and this keeps the one of record.
     """
     of: Callable
     params: Callable
     grid: np.ndarray
+    highest_first: bool = False
 
 
 @dataclass(frozen=True)
@@ -189,7 +193,8 @@ def fit_observation(spec, turnover, fm_obs, atm=None, warm_start=None):
                  and abs(fit.fun[1] * fm_obs) < spec.exact_tol)
         width = spec.width.of(spec.params(fit.x)) if spec.width else 0.
         fits.append(fit)
-        candidates.append((width, exact, float(fit.fun @ fit.fun)))
+        first = exact and spec.width is not None and spec.width.highest_first
+        candidates.append((width, exact, (0, -width) if first else (1, float(fit.fun @ fit.fun))))
     roots = exact_widths(spec, turnover, fm_obs, atm, fast_fm) if spec.width else []
     keep = pick(roots, candidates)
     if keep is not None:
@@ -383,7 +388,7 @@ def lognormal_spec():
         lower=(-15., .01), upper=(10., 5.), starts=starts,
         width=Width(of=lambda params: params['sigma'],
                     params=lambda turnover, sigma: {'mu': sigma**2 / 2 - np.log(turnover), 'sigma': sigma},
-                    grid=SIGMA_GRID),
+                    grid=SIGMA_GRID, highest_first=True),
         least_squares_options=dict(x_scale='jac', max_nfev=2000, ftol=1e-13, xtol=1e-13, gtol=1e-13))
 
 
