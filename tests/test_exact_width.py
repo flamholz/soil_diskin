@@ -40,3 +40,17 @@ def test_within_reaches_the_edge_of_the_allowed_interval():
     np.testing.assert_allclose(points[[0, -1]], [.6, 3.3], atol=1e-11)
     np.testing.assert_array_equal(points[1:-1], GRID[(GRID > .6) & (GRID < 3.3)])
     assert len(within(GRID, lambda x: False)) == 0
+
+
+def test_a_flat_run_is_not_searched():
+    """Past ~1e18 years of width the power law's Fm no longer changes: a run of equal errors holds no root, and
+    searching each of its points cost the error-map scan twice its time (item 67). Only the grid is evaluated."""
+    calls = []
+
+    def error(x):
+        calls.append(x)
+        return -.9 - np.exp(-x)  # nears zero only to a constant -0.9 in floating point: no root
+
+    grid = np.r_[np.arange(0., 5., .5), np.geomspace(10., 1e30, 30)]
+    assert exact_roots(error, grid) == []
+    assert len(calls) == len(grid)

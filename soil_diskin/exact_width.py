@@ -31,8 +31,9 @@ def exact_roots(error, grid, errors=None, xtol=1e-12):
 
     Each step whose ends differ in sign holds one root. A step can also hold two, where the error turns toward
     zero and back without changing sign: at each grid point whose error is no farther from zero than its
-    neighbours' and of the same sign, the extremum over its two steps is refined (bounded Brent), and if it crosses
-    zero, a root is bracketed on each side of it. `errors` are error(grid), when the caller has them already.
+    neighbours' and of the same sign (outside a flat run), the extremum over its two steps is refined (bounded
+    Brent), and if it crosses zero, a root is bracketed on each side of it. `errors` are error(grid), when the
+    caller has them already.
     """
     grid = np.asarray(grid, dtype=float)
     errors = np.array([error(x) for x in grid], dtype=float) if errors is None else np.asarray(errors, dtype=float)
@@ -44,7 +45,11 @@ def exact_roots(error, grid, errors=None, xtol=1e-12):
     sign = np.sign(errors)
     padded = np.r_[np.inf, np.abs(errors), np.inf]
     same = np.r_[True, sign[1:] == sign[:-1]] & np.r_[sign[1:] == sign[:-1], True]
-    turns = np.flatnonzero(same & (sign != 0) & (padded[1:-1] <= padded[:-2]) & (padded[1:-1] <= padded[2:]))
+    # A run of three or more equal errors is flat (Fm saturated, as for power-law widths past ~1e18): no root lies in
+    # it, so none of its points is searched. Two equal errors can be the two sides of a turn and are kept.
+    flat = np.r_[False, errors[1:] == errors[:-1]] & np.r_[errors[1:] == errors[:-1], False]
+    flat = flat | np.r_[flat[1:], False] | np.r_[False, flat[:-1]]
+    turns = np.flatnonzero(same & (sign != 0) & ~flat & (padded[1:-1] <= padded[:-2]) & (padded[1:-1] <= padded[2:]))
     for i in turns:
         lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, n - 1)]
         s = sign[i]
