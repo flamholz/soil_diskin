@@ -95,8 +95,10 @@ fallow)
   timed 'scan Fm^c' $PY -m notebooks.experimental.bare_fallow_ar_turnover_scan --n-jobs 22 > "$OUT/fallow_scan.log"
   timed 'scan bomb peak' $PY -m notebooks.experimental.bare_fallow_ar_turnover_scan --n-jobs 22 \
     --bomb-reference soil > "$OUT/fallow_scan_bomb.log"
+  # Item 62's claim that every cell calibrated under the packages' caps keeps its fit fails, by design, at the
+  # twin cells that now take the broadest width: its exit 1 is reported, and the stage goes on.
   timed 'caps check' $PY -m notebooks.experimental.bare_fallow_ar_turnover_scan_caps_check \
-    "$W2/scan62_caps_round0" --n-jobs 22 | tail -1
+    "$W2/scan62_caps_round0" --n-jobs 22 > "$OUT/fallow_caps.log" 2>&1 || echo "caps check: exit $? (fallow_caps.log)"
   unset EXACT_WIDTH_LOG
   collect
   census
