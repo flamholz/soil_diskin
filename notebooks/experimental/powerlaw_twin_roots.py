@@ -333,6 +333,7 @@ def census_pipeline(results, model, out, n_jobs, records=False):
     table['fit_minus_nearest'] = table[shape] - table.nearest_root
     table['current_is_broadest'] = table.nearest_root == table.broadest
     table['current_misses_broadest'] = (table.n_exact > 0) & ~table.current_is_broadest
+    os.makedirs(out, exist_ok=True)
     table.to_csv(os.path.join(out, f'census_{"records" if records else "pipeline"}_{model}.csv'), index=False)
     return table
 
