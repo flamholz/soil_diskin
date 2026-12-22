@@ -68,9 +68,10 @@ census() {  # every fit the stage logged: how many have two exact widths, and ho
 
 timed() {
   local label=$1; shift
-  local start; start=$(date +%s)
-  "$@"
+  local start status=0; start=$(date +%s)
+  "$@" || status=$?  # kept: set -e is off inside a || list, and the echo would hide the step's status
   echo "$label: $(( $(date +%s) - start )) s"
+  return "$status"
 }
 
 case "$STAGE" in
@@ -184,12 +185,15 @@ item6)
 
 fig4a)
   begin
+  status=0
   timed 'Figure 4A and the isolines' uv run --no-sync python -m soil_diskin.experimental.experiment_run run \
     --logs "$OUT/experiments_$STAGE" --only fig4a_lognormal_fm_sensitivity fig4a_lognormal_fm_sensitivity_01 \
-    | tail -6 || echo "!! exit $? (a step failed or was skipped)"
+    | tail -6 || { status=$?; echo "!! exit $status (a step failed or was skipped)"; }
   # experiment_run refuses the isolines: they read the shuffle run's fits, which a step outside this run makes.
-  timed 'isolines' uv run --no-sync python -m notebooks.experimental.plot_lognormal_constraint_isolines
+  timed 'isolines' uv run --no-sync python -m notebooks.experimental.plot_lognormal_constraint_isolines \
+    || { status=$?; echo "!! isolines exit $status"; }
   collect
+  exit "$status"  # a failed step fails the stage, after what it wrote is collected
   ;;
 
 *)

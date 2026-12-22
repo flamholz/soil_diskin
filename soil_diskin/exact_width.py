@@ -38,7 +38,8 @@ def exact_roots(error, grid, errors=None, xtol=1e-12, *, tol):
     Brent), and if it crosses zero, a root is bracketed on each side of it. A grid point whose error is exactly zero
     is a root, and it has no sign to compare: each step beside it is searched for a turn (bounded Brent toward the
     sign of the step's far end), and a turn past zero brackets one more root between it and that end. Each root's
-    [lo, hi] ends at the turn that separates it from its twin, so pick cannot keep a twin's value as the other root.
+    [lo, hi] ends at the turn that separates it from its twin, so pick cannot keep a twin's value as the other root;
+    two neighbouring grid points that are both roots part at the turn between them, or midway along a run of zeros.
     `errors` are error(grid), when the caller has them already.
     """
     grid = np.asarray(grid, dtype=float)
@@ -48,9 +49,13 @@ def exact_roots(error, grid, errors=None, xtol=1e-12, *, tol):
     for i in np.flatnonzero(errors == 0):
         lo, hi = grid[max(i - 1, 0)], grid[min(i + 1, n - 1)]
         for far in (i - 1, i + 1):  # the steps beside a zero: a twin there changes no sign at the step's ends
-            s = np.sign(errors[far]) if 0 <= far < n else 0.
-            if s == 0:
+            if not 0 <= far < n:
                 continue
+            if errors[far] == 0:  # the neighbour is a root too: the two meet at the turn between them
+                split = _between(error, grid[i], grid[far])
+                lo, hi = (lo, split) if far > i else (split, hi)
+                continue
+            s = np.sign(errors[far])
             a, b = sorted((grid[i], grid[far]))
             turn = minimize_scalar(lambda x: s * error(x), bounds=(a, b), method='bounded',
                                    options=dict(xatol=1e-12 * max(1., abs(b))))
@@ -86,6 +91,19 @@ def exact_roots(error, grid, errors=None, xtol=1e-12, *, tol):
     roots.sort()
     # Neighbouring grid points that tie as extrema search overlapping steps: keep each root once.
     return [r for k, r in enumerate(roots) if k == 0 or r.x - roots[k - 1].x > 1e-9 * max(1., abs(r.x))]
+
+
+def _between(error, a, b):
+    """Where two neighbouring grid roots a and b part: the turn of the error between them (bounded Brent toward
+    the sign it has midway), or the midpoint when it is zero there too (a run of zeros). The same for (a, b) and
+    (b, a), so the two roots' intervals meet."""
+    a, b = sorted((a, b))
+    s = np.sign(error((a + b) / 2))
+    if s == 0:
+        return (a + b) / 2
+    turn = minimize_scalar(lambda x: -s * error(x), bounds=(a, b), method='bounded',
+                           options=dict(xatol=1e-12 * max(1., abs(b))))
+    return float(turn.x)
 
 
 def pick(roots, candidates):

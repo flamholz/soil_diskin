@@ -54,3 +54,32 @@ def test_the_experimental_lognormal_takes_the_broadest_from_a_narrow_start(monke
     fit = lognormal.fit_observation(atm, predict_fm, TURNOVER, FM)
     assert fit['calibration_status'] == 'calibrated'
     assert fit['sigma'] == pytest.approx(broadest, rel=1e-9)
+
+
+# Item 67 review round 2: a target met exactly at two neighbouring grid sigmas, 1 and 1.05 (Fm at 1.025 is 3.8e-5
+# above it, so they are two roots). From either start both fitters take 1.05.
+ADJACENT_PIPELINE = (5.990684441963268, 1.1545457348640757)
+ADJACENT_EXPERIMENTAL = (5.990684441963173, 1.1545457348640753)
+
+
+@pytest.mark.parametrize('sigma0', [1., 1.05])
+def test_the_pipeline_lognormal_takes_the_broader_of_two_grid_roots(sigma0):
+    atm, (turnover, fm) = default_atmosphere(), ADJACENT_PIPELINE
+    spec = lognormal_spec()
+    spec = replace(spec, starts=lambda t, f: [[sigma0**2 / 2 - np.log(turnover), sigma0]])
+    fit = fit_observation(spec, turnover, fm, atm)
+    assert fit['calibration_status'] == 'calibrated'
+    assert fit['sigma'] == pytest.approx(1.05, rel=1e-9)
+
+
+@pytest.mark.parametrize('sigma0', [1., 1.05])
+def test_the_experimental_lognormal_takes_the_broader_of_two_grid_roots(sigma0, monkeypatch):
+    atm = lognormal.load_atm14c(lognormal.ATM_PATH)
+    predict_fm = lognormal.cached_radiocarbon(atm)
+    turnover, fm = ADJACENT_EXPERIMENTAL
+    original = lognormal.least_squares
+    monkeypatch.setattr(lognormal, 'least_squares', lambda fun, x0, *args, **kwargs: original(
+        fun, [sigma0**2 / 2 - np.log(turnover), sigma0], *args, **kwargs))
+    fit = lognormal.fit_observation(atm, predict_fm, turnover, fm)
+    assert fit['calibration_status'] == 'calibrated'
+    assert fit['sigma'] == pytest.approx(1.05, rel=1e-9)

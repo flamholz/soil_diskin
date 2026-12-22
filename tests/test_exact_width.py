@@ -1,5 +1,6 @@
 """soil_diskin.exact_width: every exact width a grid resolves, and the broadest kept."""
 import numpy as np
+import pytest
 
 from soil_diskin.exact_width import exact_roots, pick, within
 
@@ -83,3 +84,35 @@ def test_a_zero_on_the_grid_does_not_hide_a_twin_in_either_step_beside_it():
     assert pick(broad_on_grid, [(1.25, True, 0.)]) == 0
     single = exact_roots(lambda x: x - 1., np.r_[.5, 1., 1.25, 2.], tol=TOL)  # a lone zero: nothing beside it
     np.testing.assert_allclose([r.x for r in single], [1.])
+
+
+
+# Item 67 review round 2: two consecutive grid points that are both roots used to skip each other, so the narrower's
+# interval reached the broader's width and pick kept the narrower.
+PAIR_GRID = np.r_[.5, 1., 1.25, 2.]
+
+
+def test_neighbouring_grid_roots_part_at_the_turn_between_them():
+    pair = exact_roots(lambda x: (x - 1.) * (x - 1.25), PAIR_GRID, tol=TOL)
+    np.testing.assert_allclose([r.x for r in pair], [1., 1.25])
+    assert pair[0].hi == pair[1].lo == pytest.approx(1.125, abs=1e-9)
+
+
+@pytest.mark.parametrize('width, kept', [(1., None), (1.25, 0)])
+def test_of_two_neighbouring_grid_roots_only_the_broader_candidate_is_kept(width, kept):
+    pair = exact_roots(lambda x: (x - 1.) * (x - 1.25), PAIR_GRID, tol=TOL)
+    assert pick(pair, [(width, True, 0.)]) == kept  # None: the broadest root is taken instead
+
+
+def test_a_run_of_grid_zeros_parts_at_the_midpoints():
+    flat = exact_roots(lambda x: 0. if 1. <= x <= 1.5 else (x - 1.) * (x - 1.5), np.r_[.5, 1., 1.25, 1.5, 2.],
+                       tol=TOL)
+    assert [r.x for r in flat] == [1., 1.25, 1.5]
+    assert [(r.lo, r.hi) for r in flat] == [(.5, 1.125), (1.125, 1.375), (1.375, 2.)]
+    assert pick(flat, [(1.25, True, 0.)]) is None
+
+
+def test_a_lone_grid_root_keeps_both_its_steps():
+    [lone] = exact_roots(lambda x: (x - 1.) * (x - 3.), PAIR_GRID, tol=TOL)
+    assert (lone.x, lone.lo, lone.hi) == (1., .5, 1.25)
+    assert pick([lone], [(1., True, 0.)]) == 0
