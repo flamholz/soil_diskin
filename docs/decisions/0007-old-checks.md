@@ -57,6 +57,33 @@ Every proof run showed "3 failed" and pixel differences that each builder had to
 
 Item 67's census failed because a function defined in a script run as `__main__`, sent to a loky worker, reached a `functools.cache` helper defined in that same script. cloudpickle sends the function by value, but sends the cache by reference to `__main__`, which the worker cannot resolve. Of the 15 scripts item 67 named, none would fail today. Only `bare_fallow_imposed_check.py` defines a cache of its own (`radiocarbon_tools`, line 182), and it already sends `run_job` by module name (line 1499). `bulk_log_rate_shuffle` uses threads. `bulk_powerlaw_alpha_rmse` uses a ProcessPoolExecutor, which sends `__main__.score` by name and resolves under fork and spawn. The others send functions whose cached helpers are imported from other modules, and those resolve. Five of them (six steps) ran in this note's `remake` stage. Moving them to `run_parallel` has no failure to fix; the item's report lists each with its line.
 
+## 5. The month index in `_dX`: measured, and stopped before the fix
+
+Yinon's lead asked for the month index to be fixed as a class, after measuring what the fix does to the tracer tests. The measurement found a test bound the correct index breaks, so by the lead's rule no model code changed.
+
+- **The bug:** `_dX` takes the month as `int((t % (1/12)) * 144)`, with t in years. That runs through all 12 months inside each month, so the forcing switches 144 times a year. The month meant at time t is `int((t % 1) * 12)`.
+- **Class:** every place that turns a time in years into a month index by `(t % (1/12)) * 144`, or describes the forcing as cycling 144 times a year.
+- **Members in code** (`soil_diskin/compartmental_models.py`): `CLM5._dX` (line 407, when `tres='Y'`), `CLM5_jax._dX` (689, a class nothing uses), and JSBACH's `_dX` (1066), `_impulse` (1081) and `pA` (1100). No scheduled step calls any of them: the JSBACH and CLM4.5 predictions, and every figure that draws those models, use the annual-mean operator. The callers are the two tracer test classes, `notebooks/experimental/compare_sasu_fnew_methods.py` (not scheduled) and `age_dist_utils.predict_fnew` (no caller).
+- **Members in text:** the class docstrings in `tests/test_CLM_models.py` (lines 397-398 and 443) and `tests/test_JSBACH_model.py` (160 and 218); the note in `notebooks/experimental/04_CLM45_model_predictions_sasu.py` (lines 46-55: "agreement to ~2e-4" and the 144-a-year note); `compare_sasu_fnew_methods.py` (line 73); `docs/notes/modeling/clm45_fnew_sasu_normalization.md` ("Month indexing"); `docs/notes/modeling/jsbach_fnew_sasu_normalization.md` (section 4); and this note's "Left as they are".
+- **In `notebooks/archive/`, left alone:** `original_script.py:416` and `original_scroipt.py:416` (the same index, in JAX), and `04_model_predictions.py`, which calls `_dX` at lines 158, 175 and 369.
+- **Measured** on oort (job `j_ytqs4i`, `.reports/month_diag.py`; job `j_yxnl2t`, `.reports/month_pools.py`). Both indexes drive the model's own `_dX`; the correct month m is reached through it by the time m/144. Spin-up at the solver's defaults as the tests do it, tracers at rtol = atol = 1e-8, Balesdent site 19:
+
+| Quantity | Test bound | Today's index | Correct index |
+|---|---|---|---|
+| JSBACH: analytical F_new against the tracer, largest gap | 2e-3 | 3.6e-4 | 7.2e-4 |
+| JSBACH: same, with the spin-up also at 1e-8 | | 2.3e-5 | 6.8e-4 |
+| JSBACH: labeled + unlabeled against sum(X_ss) | 5e-3 | 1.2e-3 | 1.5e-3 |
+| JSBACH: spun-up total against sum(X_ss) | 2e-2 | 1.4e-3 | 2.8e-3 |
+| CLM4.5: analytical F_new against the tracer, largest relative gap | 1e-3 | 3.8e-4 | 6.4e-4 |
+| CLM4.5: labeled + unlabeled against its age-10 value | 1e-3 | 3.7e-4 | 3.3e-4 |
+| CLM4.5: spun-up total against sum(X_ss) | 5e-3 | 3.2e-4 | 8.5e-5 |
+| **CLM4.5: largest spun-up pool against X_ss** | **1e-1** | **5.0e-2** | **1.18e-1: fails** |
+
+- **Why the pool bound breaks:** the test's 10% was set from the pools' orbit under the 144-a-year forcing. Started at X_ss and run for 30 years at 1e-8, the fast litter pool (Litter1) swings 2.8% over a year under today's index, 5.5% in its worst layer. Under the correct index it swings 23.9%, and 42% in its worst layer. The spun-up state is one phase of that orbit, so whether the test passes depends on the phase of the year the spin-up ends in. Widening the bound to pass is not allowed, so the fix stops here.
+- **What else the correct index does:** the F_new gaps double but stay inside their bounds. For JSBACH the gap with a tight spin-up, 6.8e-4 against 2.3e-5 today, is the real cost of the annual-mean approximation, which the 144-a-year forcing hid. The runs get faster: the CLM spin-up takes 343 s instead of 1306 s, its tracers 41 s instead of 391 s.
+- **The paper and supplement text were not checked:** neither is in the repository, and the lead has no record of where they live. No pipeline step behind a paper or supplement figure or table passes through the index.
+- **Found on the way:** `docs/notes/modeling/jsbach_fnew_sasu_normalization.md` still quoted the default-tolerance gap from part 2 (1.49e-2 at 200 years) as the annual-mean cost, and built a Jensen's-inequality argument on it. It now gives the tight-solve numbers. `JSBACH.run` calls `self._dX(X, t)` with its arguments swapped; nothing calls it.
+
 ## Runs (oort, `/home/yinonmb/projects/item84_old_checks`; setup by note 0006's `setup` stage, job `j_dwbtch`)
 
 | Stage | Job | Commit | Result |
@@ -68,9 +95,11 @@ Item 67's census failed because a function defined in a script run as `__main__`
 | `clmslow` (in the checkout) | `j_xrd2os` | `3f13516` | 2 failed, 3 passed |
 | `clmslow 2c6dbcf`, CLM diagnosis (`.reports/clm_diag.py`) | `j_omkle6` | `b72e348` | 2 failed, 3 passed; above |
 | `clmslow HEAD` | see the item's report | final | see the item's report |
+| month index, both models (`.reports/month_diag.py`) | `j_ytqs4i` | `a969835` | part 5 |
+| CLM4.5 pool orbit (`.reports/month_pools.py`) | `j_yxnl2t` | `a969835` | part 5 |
 | `tests` | see the item's report | final | see the item's report |
 
 ## Left as they are
 
-- `_dX` in CLM5 and JSBACH indexes the month as `int((t % (1/12)) * 144)`, which cycles the year 144 times a year. `notebooks/experimental/04_CLM45_model_predictions_sasu.py` already flags it as a likely indexing bug, left untouched. The pipeline's predictions use the annual-mean operator and do not pass through it. It is model code; changing it is Yinon's call.
+- `_dX`'s month index: measured in part 5. The fix waits for Yinon, since the correct index breaks the slow CLM class's per-pool spin-up bound.
 - The 56 other old tracked files under `figures/experimental` that note 0005 left as they are: no scheduled step makes them, or their producer is unknown.

@@ -8,8 +8,9 @@ Tests live in [`tests/test_JSBACH_model.py`](../../../tests/test_JSBACH_model.py
 This note records two independent changes to the JSBACH $F_{new}$ predictions:
 a genuine bug fix, and the same steady-state normalization applied to CLM4.5
 (see [`clm45_fnew_sasu_normalization.md`](clm45_fnew_sasu_normalization.md)).
-It also documents an approximation cost that is materially larger for JSBACH
-than for CLM4.5.
+It also recorded an approximation cost thought to be materially larger for
+JSBACH than for CLM4.5; section 4 says why that measurement was the solver's
+(item 84, note 0007).
 
 ---
 
@@ -72,18 +73,24 @@ evaluated by `calc_age_dist_cdf` directly at each site's `Duration_labeling`.
 
 ---
 
-## 4. The annual-mean approximation is much costlier here than for CLM4.5
+## 4. The annual-mean approximation costs JSBACH little (corrected, item 84)
 
 JSBACH's slowest mode has an e-folding time of only **167 yr**, so $F_{new}$
 saturates at 1.0 well before the longest labeling durations; 4 of the 99 sites
 now sit above 0.999. Ages beyond ~1000 yr carry no information for this model.
 
-More importantly, replacing the monthly forcing with its annual mean costs far
-more for JSBACH than for CLM4.5. Measured at the same grid cell (Balesdent site
-19), analytical vs. a tracer driven by the model's own `_dX`:
+This section first reported that replacing the monthly forcing with its annual
+mean cost JSBACH 2.3e-3 to 1.49e-2 in $F_{new}$ (Balesdent site 19, ages 5 to
+200 yr), about 350 times CLM4.5's, and credited it to Jensen's inequality.
+That gap was the solver's: the tracers ran at LSODA's default tolerance, and
+the labeled and unlabeled runs, solved apart, each carried an error that did
+not cancel. Solved at rtol = atol = 1e-8 (oort, note 0007), the analytical
+$F_{new}$ is within 2.6e-4 to 3.6e-4 of the monthly-forced tracer at the same
+ages, nearly all of it from the default-tolerance spin-up; with the spin-up at
+1e-8 too it is within 2e-5. These numbers are for `_dX` as it is, whose month
+index cycles the year 144 times a year (note 0007, part 5).
 
-| age (yr) | 5 | 10 | 25 | 50 | 100 | 200 |
-| --- | --- | --- | --- | --- | --- | --- |
+--- | --- | --- | --- | --- | --- | --- |
 | \|difference\| | 2.3e-3 | 4.2e-3 | 9.2e-3 | 1.28e-2 | 1.31e-2 | **1.49e-2** |
 
 For CLM4.5 at the same cell the corresponding figure is ~4e-5, roughly **350x
@@ -131,7 +138,7 @@ separates the two error sources:
 | ground truth | agreement | what it isolates |
 | --- | --- | --- |
 | tracer on the **same annual-mean operator** | ~1e-11 | the analytical solution itself |
-| tracer on the model's own **`_dX`** | 2.3e-3 – 1.5e-2 | the annual-mean approximation |
+| tracer on the model's own **`_dX`** | 2.6e-4 – 3.6e-4 (tracers at 1e-8) | the annual-mean approximation and the spin-up |
 
 Tolerances are set from those measurements, not by taste, and the measured
 values are recorded in the test docstrings.
@@ -143,10 +150,11 @@ Additional guards:
   vacuously through saturation. 90 of the 99 sites have durations in this
   informative range.
 - Total carbon during labeling is asserted against $\mathbf{1}^{\mathsf T}X_{ss}$
-  (rtol 2e-2). Under monthly forcing the system rides a periodic orbit: total
-  carbon circles $X_{ss}$ with a measured amplitude of 0.30% and the totals
-  spread by up to 1.2% across sampled phases; the worst per-pool amplitude is
-  3.8%.
+  (rtol 5e-3, since item 84). Under monthly forcing the system rides a periodic
+  orbit: total carbon circles $X_{ss}$ with a measured amplitude of 0.30%; the
+  worst per-pool amplitude is 3.8%. With the tracers at 1e-8 the totals sit
+  0.03% to 0.12% below $X_{ss}$; the 1.2% spread first measured here was the
+  default-tolerance solve.
 
 The class skips cleanly if the JSBACH forcing files are absent, since
 `data/model_params/JSBACH/*.nc` are downloaded rather than committed.
