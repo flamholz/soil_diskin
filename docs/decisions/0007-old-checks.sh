@@ -5,8 +5,10 @@
 #   bash docs/decisions/0007-old-checks.sh STAGE        (cwd: the checkout to run in)
 #
 #   oldtail     the old-tail steps below, with only the atmosphere beyond the record set back to the mean of the
-#               record's last 50,000 rows (1.359, as before the merge of main, 969cec3): a diagnostic patch to
-#               load_atm14c, reverted when the stage ends. Its outputs should be the committed ones.
+#               record's last 50,000 rows (1.359, as before the merge of main, 969cec3): a diagnostic patch to both
+#               loaders, soil_diskin.radiocarbon_utils.load_atm14c and the experimental Mathematica port's
+#               (notebooks/experimental/lognormal_radiocarbon.load_atm14c, whose default became main's tail in
+#               c2c11e0), reverted when the stage ends. Its outputs should be the committed ones.
 #   remake      the same steps at the commit, under main's tail: the committed outputs' replacements
 #   constraint [REV]  tests/test_lognormal_constraint_plots.py as REV has it (default HEAD), in a git worktree of
 #               REV, against the 101-record shuffle run (the setup's) and against October's 99-record one
@@ -69,12 +71,16 @@ case "$STAGE" in
 oldtail)
   # Only the code must be the commit's: the stages rewrite tracked outputs under figures/ and results/.
   git diff --quiet -- . ':!figures' ':!results' || { echo "the checkout's code has changes" >&2; exit 1; }
-  trap 'git checkout -- soil_diskin/radiocarbon_utils.py' EXIT
+  PORT=notebooks/experimental/lognormal_radiocarbon.py
+  trap 'git checkout -- soil_diskin/radiocarbon_utils.py "$PORT"' EXIT
   # The pre-merge tail (2ba0883's load_atm14c): the mean R_14C of the last 50,000 rows in file order.
   sed -i 's/^    return AtmC14(a\[mask\], f\[mask\])$/    return AtmC14(a[mask], f[mask], float(raw_fm[-50_000:].mean()))/' \
     soil_diskin/radiocarbon_utils.py
-  git diff --stat -- soil_diskin | grep -q '1 insertion' || { echo "the patch did not apply" >&2; exit 1; }
+  sed -i 's/^def load_atm14c(path: str = "data\/14C_atm_annot.csv", tail: str = "main") -> AtmC14:$/def load_atm14c(path: str = "data\/14C_atm_annot.csv", tail: str = "historical") -> AtmC14:/' "$PORT"
+  [ "$(git diff --numstat -- soil_diskin/radiocarbon_utils.py "$PORT" | awk '{s += $1} END {print s}')" = 2 ] \
+    || { echo "the patch did not apply" >&2; exit 1; }
   $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
+  $PY -c 'from notebooks.experimental.lognormal_radiocarbon import load_atm14c; print("port tail", load_atm14c().tail_fm)'
   begin
   steps
   ;;
@@ -82,6 +88,7 @@ oldtail)
 remake)
   git diff --quiet -- . ':!figures' ':!results' || { echo "the checkout's code has changes" >&2; exit 1; }
   $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
+  $PY -c 'from notebooks.experimental.lognormal_radiocarbon import load_atm14c; print("port tail", load_atm14c().tail_fm)'
   begin
   steps
   ;;
