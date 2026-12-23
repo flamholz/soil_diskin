@@ -29,7 +29,11 @@ Run from the repo root (item 84, docs/decisions/0007-old-checks.md part 5):
 writes one row per Balesdent record and model: F_new from the annual mean and
 from the calendar month at the record's labeling duration, each pool's
 yearly-mean offset from X_ss, the total's, and a check that the orbit is the
-model's own (one year of `_dX` from the orbit's start, solved at rtol 1e-10,
+model's own. For CLM4.5 a pool's offset is that of its sum over the 10 layers;
+largest_cell_offset and stock_share_over_10pct look instead at the 70 single
+layer-pool cells (the largest cell offset, and the share of the stock in cells
+more than 10% off), and stock_share_in_pools_over_10pct at the 7 summed pools.
+JSBACH has no layers, so its cells are its pools (one year of `_dX` from the orbit's start, solved at rtol 1e-10,
 returns to it).
 """
 
@@ -171,7 +175,10 @@ def measure(dX, dX_no_input, n, duration, pool_of, pool_names):
         cell = np.abs(orbit.mean / X_ss - 1)
     cell = np.where(np.isfinite(cell), cell, 0.0)
     row['largest_cell_offset'] = float(cell.max())
-    row['stock_share_over_10pct'] = float(X_ss[cell > 0.1].sum() / X_ss.sum())
+    row['stock_share_over_10pct'] = float(X_ss[cell > 0.1].sum() / X_ss.sum())  # cells: CLM4.5's 70 layer-pools
+    with np.errstate(divide='ignore', invalid='ignore'):
+        pooled = np.abs(mean / ss - 1)  # pools: CLM4.5's 7, each summed over its layers
+    row['stock_share_in_pools_over_10pct'] = float(ss[pooled > 0.1].sum() / X_ss.sum())
     row['orbit_residual'] = orbit_residual(dX, orbit.start)
     return row
 
@@ -227,3 +234,8 @@ if __name__ == '__main__':
         for col in offsets.columns:
             if (offsets[col] > 0.1).any():
                 print(f'   {col}: over 10% at {int((offsets[col] > 0.1).sum())} records, max {offsets[col].max():.3f}')
+        for col, what in [('stock_share_in_pools_over_10pct', 'pools (summed over layers)'),
+                          ('stock_share_over_10pct', 'single cells (layer-pools)')]:
+            share = g[col]
+            print(f'   share of the stock in {what} over 10%: at {int((share > 0).sum())} records, '
+                  f'median {share.median():.4%}, max {share.max():.4%} (record {int(g.loc[share.idxmax(), "record"])})')
