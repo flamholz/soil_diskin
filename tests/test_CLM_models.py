@@ -15,6 +15,8 @@ from soil_diskin.compartmental_models import ConfigParams, GlobalData
 from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY
 from itertools import product
 from joblib import Parallel, delayed
+
+from notebooks.experimental.monthly_orbit import YearlyOrbit, monthly_operators
 from tqdm import tqdm
 
 from tests.conftest import require_inputs
@@ -492,6 +494,14 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
                           t_eval=cls.ages).y.sum(axis=0)
         cls.total_reference = lab_r + unl_r
         cls.fnew_reference = lab_r / cls.total_reference
+        # The same two runs with no solver: each month's map composed exactly,
+        # from the same start.
+        orbit = YearlyOrbit(*monthly_operators(cls.model._dX, cls.model_no_input._dX, n))
+        orbit0 = YearlyOrbit(np.zeros_like(orbit.b), orbit.M)
+        lab_x = np.array([orbit.propagate(np.zeros(n), a).sum() for a in cls.ages])
+        unl_x = np.array([orbit0.propagate(cls.X_spun, a).sum() for a in cls.ages])
+        cls.total_exact = lab_x + unl_x
+        cls.fnew_exact = lab_x / cls.total_exact
 
     def test_tracer_solves_match_a_tighter_reference(self):
         """Numerical control: the 1e-8 tracer solves against the same solves at 1e-10, from the same start.
@@ -507,6 +517,25 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         """
         np.testing.assert_allclose(self.fnew_simulated, self.fnew_reference, rtol=0, atol=1e-6)
         np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_reference, rtol=1e-6)
+
+    def test_tracer_solves_match_the_exact_monthly_solve(self):
+        """Numerical control with no solver: the 1e-8 solves and the 1e-10 reference against the exact monthly maps.
+
+        An adaptive solve can step over a whole month without evaluating it
+        (JSBACH.pA did, item 84 review 2), and a tighter solve of the same
+        system can step over the same month, so the control above cannot see
+        it. Here each month's map is composed exactly
+        (notebooks/experimental/monthly_orbit.py), from the same spun-up start.
+        Measured (item 84, oort job j_qkgipy,
+        docs/decisions/0007-month-skips.py): the 1e-8 solves evaluate every
+        one of the 48,000 months and their F_new is within 4.8e-8 of the exact
+        one, the reference's within 8.0e-10. At the default tolerance the
+        unlabeled run never evaluates 8,465 of the 48,000 months and F_new is
+        2.3e-4 off, which this fails.
+        """
+        for fnew in (self.fnew_simulated, self.fnew_reference):
+            np.testing.assert_allclose(fnew, self.fnew_exact, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_exact, rtol=1e-6)
 
     def test_spinup_total_carbon_matches_analytical_steady_state(self):
         """Total spun-up carbon must match sum(X_ss), which sets F_new's denominator.

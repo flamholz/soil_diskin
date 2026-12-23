@@ -13,6 +13,8 @@ from soil_diskin.constants import DAYS_PER_YEAR, SECS_PER_DAY, T_MELT
 from soil_diskin.data_wrangling import jsbach_forcing, jsbach_site_forcing
 import subprocess
 
+from notebooks.experimental.monthly_orbit import YearlyOrbit, monthly_operators
+
 from tests.conftest import require_inputs
 
 JSBACH_FORCING_DIR = 'data/model_params/JSBACH'
@@ -243,6 +245,13 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
                           method='LSODA', rtol=1e-11, atol=1e-11, t_eval=cls.AGES).y.sum(axis=0)
         cls.total_reference = lab_r + unl_r
         cls.fnew_reference = lab_r / cls.total_reference
+        # (d) the same two runs with no solver: each month's map composed exactly, from the same start.
+        orbit = YearlyOrbit(*monthly_operators(cls.model._dX, cls.model_no_input._dX, n))
+        orbit0 = YearlyOrbit(np.zeros_like(orbit.b), orbit.M)
+        lab_x = np.array([orbit.propagate(np.zeros(n), a).sum() for a in cls.AGES])
+        unl_x = np.array([orbit0.propagate(cls.X_spun, a).sum() for a in cls.AGES])
+        cls.total_exact = lab_x + unl_x
+        cls.fnew_exact = lab_x / cls.total_exact
 
     def test_fnew_is_informative_over_the_tested_ages(self):
         """Guard against a vacuous comparison: F_new must not be pinned at 0 or 1."""
@@ -313,3 +322,22 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         """
         np.testing.assert_allclose(self.fnew_monthly, self.fnew_reference, rtol=0, atol=1e-6)
         np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_reference, rtol=1e-6)
+
+    def test_tracer_solves_match_the_exact_monthly_solve(self):
+        """Numerical control with no solver: the 1e-8 solves and the 1e-11 reference against the exact monthly maps.
+
+        An adaptive solve can step over a whole month without evaluating it
+        (JSBACH.pA did, item 84 review 2), and a tighter solve of the same
+        system can step over the same month, so the control above cannot see
+        it. Here each month's map is composed exactly
+        (notebooks/experimental/monthly_orbit.py), from the same spun-up start.
+        Measured (item 84, oort job j_qkgipy,
+        docs/decisions/0007-month-skips.py): the 1e-8 solves evaluate every
+        one of the 2,400 months and their F_new is within 3.8e-8 of the exact
+        one, the reference's within 3.6e-10. At the default tolerance the
+        unlabeled run never evaluates 474 of the 2,400 months and F_new is
+        1.4e-3 off, which this fails.
+        """
+        for fnew in (self.fnew_monthly, self.fnew_reference):
+            np.testing.assert_allclose(fnew, self.fnew_exact, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_exact, rtol=1e-6)
