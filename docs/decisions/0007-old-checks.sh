@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Proof of note 0007 (item 84): the old failing checks. Run on oort from a checkout of this repository set up by
+# note 0006's setup stage (DIR=<this folder's parent> bash docs/decisions/0006-broadest-exact-width.sh setup):
+#
+#   bash docs/decisions/0007-old-checks.sh STAGE        (cwd: the checkout to run in)
+#
+#   oldtail     the old-tail steps below, with only the atmosphere beyond the record set back to the mean of the
+#               record's last 50,000 rows (1.359, as before the merge of main, 969cec3): a diagnostic patch to
+#               load_atm14c, reverted when the stage ends. Its outputs should be the committed ones.
+#   remake      the same steps at the commit, under main's tail: the committed outputs' replacements
+#   constraint [REV]  tests/test_lognormal_constraint_plots.py as REV has it (default HEAD), in a git worktree of
+#               REV, against the 101-record shuffle run (the setup's) and against October's 99-record one
+#               (soil_diskin_tailclass_20261215)
+#   tests       ruff, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
+#
+# Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept), as
+# note 0006's stages do; compare with the committed outputs by
+#   python docs/decisions/0006-compare.py record DIR/out/<commit>/<stage> --base HEAD
+set -euo pipefail
+
+DIR=${DIR:-/home/yinonmb/projects/item84_old_checks}
+OCTOBER=/home/yinonmb/projects/soil_diskin_tailclass_20261215  # October's 99-record outputs, read only
+CORES=12
+cd "$(git rev-parse --show-toplevel)"
+export UV_PROJECT_ENVIRONMENT=$DIR/repo/.venv MPLBACKEND=Agg LOKY_MAX_CPU_COUNT=$CORES
+PY=$UV_PROJECT_ENVIRONMENT/bin/python
+C=$(git rev-parse --short=7 HEAD)
+OUT=$DIR/out/$C
+STAGE=${1:-}
+mkdir -p "$OUT"
+echo "== $STAGE at $(git log --oneline -1), $(TZ=Asia/Jerusalem date)"
+
+# The experiment steps whose committed outputs were drawn under the old tail and that no run since has committed
+# (note 0007): every bare-fallow and Rothamsted step, and the multiroot recovery experiment. The bare-fallow steps
+# that make no tracked output run too, since later steps read their tables.
+STEPS=(bare_fallow_grassland_inputs bare_fallow_rate_fits bare_fallow_weighted_fits bare_fallow_lognormal_inert_fits
+       bare_fallow_pool_plus_inert bare_fallow_fl_collapse bare_fallow_lognormal_collapse bare_fallow_age_turnover
+       bare_fallow_log_time bare_fallow_prediction_scatter bare_fallow_prediction_scatter_inert
+       bare_fallow_prediction_scatter_grassland bare_fallow_prediction_tests rothamsted_model_selection
+       rothamsted_model_selection_report rothamsted_site_calibration rothamsted_site_calibration_turnover10
+       rothamsted_calibration_diagnosis lognormal_recovery_experiment_multiroot matched_century_perturbation)
+
+begin() {  # a stage's start: outputs newer than this are the stage's
+  rm -rf "${OUT:?}/$STAGE"
+  touch "$OUT/$STAGE.start"
+}
+
+collect() {  # copy what the stage wrote under results/ and figures/ to OUT/STAGE
+  find results figures -type f -newer "$OUT/$STAGE.start" -not -path '*/.snakemake/*' | sort | while read -r f; do
+    mkdir -p "$OUT/$STAGE/$(dirname "$f")"
+    cp -p "$f" "$OUT/$STAGE/$f"
+  done
+  echo "collected $(find "$OUT/$STAGE" -type f | wc -l) files in $OUT/$STAGE"
+}
+
+steps() {  # run STEPS through the experiment runner; a failed or skipped step fails the stage after collecting
+  local status=0
+  uv run --no-sync python -m soil_diskin.experimental.experiment_run run --logs "$OUT/experiments_$STAGE" \
+    --only "${STEPS[@]}" | tail -25 || status=$?
+  collect
+  return "$status"
+}
+
+case "$STAGE" in
+oldtail)
+  git diff --quiet || { echo "the checkout has changes; the patch needs a clean tree" >&2; exit 1; }
+  trap 'git checkout -- soil_diskin/radiocarbon_utils.py' EXIT
+  # The pre-merge tail (2ba0883's load_atm14c): the mean R_14C of the last 50,000 rows in file order.
+  sed -i 's/^    return AtmC14(a\[mask\], f\[mask\])$/    return AtmC14(a[mask], f[mask], float(raw_fm[-50_000:].mean()))/' \
+    soil_diskin/radiocarbon_utils.py
+  git diff --stat | grep -q '1 insertion' || { echo "the patch did not apply" >&2; exit 1; }
+  $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
+  begin
+  steps
+  ;;
+
+remake)
+  git diff --quiet || { echo "the checkout has changes; the remake needs the commit's code" >&2; exit 1; }
+  $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
+  begin
+  steps
+  ;;
+
+constraint)
+  RUN=results/experimental/bulk_log_rate_shuffle_completed
+  REV=$(git rev-parse --short=7 "${2:-HEAD}")
+  for source in "$PWD" "$OCTOBER"; do
+    scratch=$(mktemp -d "$OUT/constraint-$REV-XXXX")
+    git worktree add -q --detach "$scratch" "$REV"
+    mkdir -p "$scratch/$RUN"
+    cp -p "$source/$RUN"/original_{inputs,refits}.csv "$scratch/$RUN/"
+    echo "-- the test at $REV, on the shuffle run of $source: $(( $(wc -l < "$scratch/$RUN/original_refits.csv") - 1 )) refit rows"
+    (cd "$scratch" && $PY -m pytest -q -p no:cacheprovider -rfs tests/test_lognormal_constraint_plots.py 2>&1 \
+      | grep -E '^E  .*(assert|shuffle-run|bulk-soil)|^(FAILED|SKIPPED)|passed|failed' || true)
+    git worktree remove --force "$scratch"
+  done
+  ;;
+
+tests)
+  "$UV_PROJECT_ENVIRONMENT/bin/ruff" check
+  start=$(date +%s)
+  status=0
+  $PY -m pytest -q -p no:cacheprovider -rsfE tests > "$OUT/tests.log" 2>&1 || status=$?
+  echo "test suite: $(( $(date +%s) - start )) s, exit status $status"
+  grep -E '^(SKIPPED|FAILED|ERROR) |^[0-9]+ (passed|failed)|^=+ .*(passed|failed)' "$OUT/tests.log" || true
+  exit "$status"
+  ;;
+
+*)
+  echo "usage: $0 oldtail|remake|constraint|tests" >&2
+  exit 2
+  ;;
+esac
