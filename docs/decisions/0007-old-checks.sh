@@ -26,6 +26,11 @@
 #     constraint 2c6dbcf 0:test_isolines_read_the_run_fits_and_redraw_the_committed_figure,test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure 1:test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure
 #     jsbach 2c6dbcf 4:test_total_carbon_is_conserved_during_labeling
 #     clmslow 2c6dbcf 3:test_analytical_fnew_at_the_labeling_duration,test_analytical_fnew_matches_monthly_forced_simulation
+#   calendar [REV [EXPECT]]  this checkout's tests/test_month_index.py in a git worktree of REV (default HEAD),
+#               PYTHONPATH and the working directory inside it, with the CLM4.5 global input linked in: before and
+#               after a fix to the month index or to JSBACH.pA
+#   skips STAGE docs/decisions/0007-month-skips.py STAGE (tests, sasu, jsbach or means): which adaptive solves over the
+#               calendar-month forcing step over months, against the exact monthly solve; tables in OUT
 #   tests       ruff on the changed tests, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
 #
 # Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept), as
@@ -169,6 +174,21 @@ clmslow)
     -k TestCLM45FnewAccuracyMonthlyForcing
   ;;
 
+calendar)
+  REV=$(git rev-parse --short=7 "${2:-HEAD}")
+  worktree "$REV" calendar
+  cp tests/test_month_index.py "$scratch/tests/test_month_index.py"
+  ln -s "$PWD/data/CLM5_global_simulation/global_demo_in.nc" "$scratch/data/CLM5_global_simulation/global_demo_in.nc"
+  echo "-- tests/test_month_index.py at $C in a worktree of $REV"
+  (cd "$scratch" && PYTHONPATH=$scratch $PY -c 'import soil_diskin.compartmental_models as c; print("code from", c.__file__)')
+  focused "$scratch" "$OUT/calendar-$REV.log" "${3:-}" tests/test_month_index.py
+  ;;
+
+skips)
+  git diff --quiet -- . ':!figures' ':!results' || { echo "the checkout's code has changes" >&2; exit 1; }
+  $PY docs/decisions/0007-month-skips.py "$2" "$OUT"
+  ;;
+
 tests)
   # ruff on the files this note changes (the repository as a whole has 689 findings from before it, at 2c6dbcf);
   # test_JSBACH_model.py's three (two unused imports, the name I) and test_CLM_models.py's four (two unused imports,
@@ -185,7 +205,7 @@ tests)
   ;;
 
 *)
-  echo "usage: $0 oldtail|remake|constraint|jsbach|clmslow|tests" >&2
+  echo "usage: $0 oldtail|remake|constraint|jsbach|clmslow|calendar|skips|tests" >&2
   exit 2
   ;;
 esac
