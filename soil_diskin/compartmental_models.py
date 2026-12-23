@@ -27,8 +27,15 @@ def month_index(t):
     Month m covers t in [k + m/12, k + (m + 1)/12) for every whole year k, so the forcing switches 12 times a year.
     Every monthly-forced right-hand side (CLM5, CLM5_jax and JSBACH) takes its month from here. Takes a scalar
     (returns an int), or a numpy or JAX array (returns an integer array).
+
+    The edges are exact: month n since year 0 starts at the double n / 12, the one nearest k + m/12 (a monthly grid
+    such as np.arange(n) / 12 lands on them), and the largest double below an edge belongs to the month before.
+    (t % 1) * 12 is not: it rounds, so 13/12 fell in month 0, the double just below 5/12 in month 5 and the one just
+    below 0 in a month 12.
     """
-    month = (t % 1.0) * 12
+    months = (t * 12) // 1  # months since year 0, but the product rounds, so it can be one off at an edge
+    months = months + ((months + 1) / 12 <= t) - (months / 12 > t)
+    month = months % 12
     if isinstance(month, (int, float)):
         return int(month)
     return month.astype(int)
@@ -1095,38 +1102,52 @@ class JSBACH(CompartmentalModel):
         dX = (self.A @ self.K[t_ind,:]) @ X
         return dX
 
-    def pA(self, tmax: np.ndarray) -> np.ndarray:
-        """Calculate the age distribution for the model.
+    def pA(self, tmax: np.ndarray, t_obs: float = 0.0, rtol: float = 1e-10) -> np.ndarray:
+        """The age distribution of the stock observed at time t_obs, in years (0, the default, is 1 January).
+
+        Carbon of age a entered at t_obs - a, with that date's input I[month_index(t_obs - a)] u, and has decayed
+        since under each month's climate from its entry date to t_obs. So, with Phi(t_obs, s) the propagator of
+        dX/dt = A K(t) X,
+
+            pA(a) = I[month_index(t_obs - a)] * 1^T Phi(t_obs, t_obs - a) u .
+
+        The row w(a) = 1^T Phi(t_obs, t_obs - a) obeys dw/da = w A K(t_obs - a), w(0) = 1^T, which runs back in
+        time from the observation: one solve gives every age. Until item 84 this ran an impulse forward from
+        January and took ages as forward dates, which is the stock's age distribution only if the climate and the
+        input do not change through the year.
 
         Args:
-            tmax: maximum time in years to calculate the age distribution for
+            tmax: the oldest age, in years
+            t_obs: the time of the observation, in years; only its phase within the year matters
+            rtol: the solver's relative tolerance (atol is 1e-12)
 
         Returns:
-            np.ndarray: age distribution for the model
+            np.ndarray: pA at the 1000 ages np.logspace(-2, log10(tmax), 1000)
         """
-        
-        ts = np.logspace(-2,np.log10(tmax),1000)
-        solution = solve_ivp(self._impulse, t_span=(0,tmax*1.01), y0 = self.u, method="LSODA", t_eval=ts)
-        ys = solution.y.sum(axis=0)
+        ages = np.logspace(-2, np.log10(tmax), 1000)
+        AK = self.A @ self.K  # A K[m] for each month m
 
-        t_inds = month_index(ts)  # ts are in years; I is monthly
-        pA = ys * self.I[t_inds]
-        return pA
-    
+        def back(a, w):
+            return AK[month_index(t_obs - a)].T @ w
 
-    
-    def run(self, timesteps, dt):
+        w = solve_ivp(back, t_span=(0, ages[-1]), y0=np.ones(len(self.u)), method="LSODA", t_eval=ages,
+                      rtol=rtol, atol=1e-12).y
+        return self.I[month_index(t_obs - ages)] * (self.u @ w)
+
+    def run(self, timesteps, dt, X0=None):
         """
         Run the model forward by explicit Euler steps.
 
         Args:
             timesteps: the times, in years, at which each step takes its month's forcing
             dt: timestep size, in years
+            X0: the start state, 18 pools; None (the default) starts from bare soil, all zeros
 
         Returns:
-            np.ndarray: the states, one row per time: the initial state env_params.X0, then one after each step
+            np.ndarray: the states, one row per time: X0, then one after each step
         """
-        Xs = [np.asarray(self.env.X0, dtype=float)]
+        X0 = np.zeros(len(self.u)) if X0 is None else X0
+        Xs = [np.asarray(X0, dtype=float)]
         for ts in timesteps:
             Xs.append(Xs[-1] + self._dX(ts, Xs[-1]) * dt)
 
