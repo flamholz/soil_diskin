@@ -88,28 +88,8 @@ not cancel. Solved at rtol = atol = 1e-8 (oort, note 0007), the analytical
 $F_{new}$ is within 2.6e-4 to 3.6e-4 of the monthly-forced tracer at the same
 ages, nearly all of it from the default-tolerance spin-up; with the spin-up at
 1e-8 too it is within 2e-5. These numbers are for `_dX` as it is, whose month
-index cycles the year 144 times a year (note 0007, part 5).
-
---- | --- | --- | --- | --- | --- | --- |
-| \|difference\| | 2.3e-3 | 4.2e-3 | 9.2e-3 | 1.28e-2 | 1.31e-2 | **1.49e-2** |
-
-For CLM4.5 at the same cell the corresponding figure is ~4e-5, roughly **350x
-smaller**.
-
-The error is systematic and grows with age rather than being phase noise. The
-reason is Jensen's inequality: $X_{ss} = -(A\bar K)^{-1}\bar I$ averages $K$
-*before* inverting, which is not the same as averaging the inverse. JSBACH's
-climate modifier
-
-$$
-k_{clim} = e^{\,b_1 T + b_2 T^2}\bigl(1 - e^{\gamma P}\bigr)
-$$
-
-swings strongly over the seasonal cycle, so the two differ appreciably.
-CLM4.5's environmental scalars are milder relative to its much slower pools.
-
-This is a real cost of the analytical method for JSBACH and should be kept in
-mind when interpreting its predictions.
+index cycles the year 144 times a year and so hides the seasons; with the
+calendar month the cost is larger (note 0007, part 5).
 
 ---
 

@@ -82,6 +82,7 @@ Yinon's lead asked for the month index to be fixed as a class, after measuring w
 
 - **Why the pool bound breaks:** the test's 10% was set from the pools' orbit under the 144-a-year forcing. Started at X_ss and run for 30 years at 1e-8, the fast litter pool (Litter1) swings 2.8% over a year under today's index, 5.5% in its worst layer. Under the correct index it swings 23.9%, and 42% in its worst layer. The spun-up state is one phase of that orbit, so whether the test passes depends on the phase of the year the spin-up ends in. With the spin-up at 1e-8 too (39 minutes), the pool still lands 11.8% off, so this is the orbit, not the solver. Widening the bound to pass is not allowed, so the fix stops here.
 - **What else the correct index does:** the F_new gaps double but stay inside their bounds. For JSBACH the gap with a tight spin-up, 6.8e-4 against 2.3e-5 today, is the real cost of the annual-mean approximation, which the 144-a-year forcing hid. The runs get faster: the CLM spin-up takes 343 s instead of 1306 s, its tracers 41 s instead of 391 s.
+- **Second step, stopped again (23 Dec).** The lead decided the fix goes in, with the CLM pool check replaced by two: each pool ends the spin-up where it stood a year before (measured 2.0e-3 at the default tolerance, 1.7e-8 at 1e-8, so the bound would be 1e-2), and each pool's mean over the last year sits within the kept 10% of X_ss. At the tests' site both hold (yearly means within 2.1%, job `j_hpcksh`), and so does every other tracer bound once each spin-up ends on a whole year, the January the tracers start in. But the lead's condition was that no pool's yearly mean be more than 10% off, and across the 101 Balesdent records it is: Litter1's yearly mean, summed over layers, sits more than 10% from X_ss at 50 records, up to 110% (twice X_ss in layer 0) at -6.78, -35.10. A run at 1e-8 from X_ss confirms it is the seasons, not the solver (job `j_h0l7on`, `.reports/month_clm_means.py`). Those pools hold 0.1% of the stock at the median record and at most 4.9%, and the total's yearly mean stays within 1.2%. The same per-site runs (job `j_fvz0jn`, `.reports/month_sites.py`) put the annual-mean approximation's cost in F_new at the labeling duration at a median 1.7e-3 and at most 2.1e-2 for CLM4.5, and a median 8.1e-4 and at most 8.2e-3 for JSBACH; a JSBACH water-soluble litter pool's yearly mean is 13.5% off at -4.07, 12.22. No model code changed on this branch; the unfinished fix is kept on `yinonbaron/old-checks-month-index` (`e50f5ab`).
 - **The paper and supplement text were not checked:** neither is in the repository, and the lead has no record of where they live. No pipeline step behind a paper or supplement figure or table passes through the index.
 - **Found on the way:** `docs/notes/modeling/jsbach_fnew_sasu_normalization.md` still quoted the default-tolerance gap from part 2 (1.49e-2 at 200 years) as the annual-mean cost, and built a Jensen's-inequality argument on it. It now gives the tight-solve numbers. `JSBACH.run` calls `self._dX(X, t)` with its arguments swapped; nothing calls it.
 
@@ -98,9 +99,12 @@ Yinon's lead asked for the month index to be fixed as a class, after measuring w
 | `clmslow HEAD` | see the item's report | final | see the item's report |
 | month index, both models (`.reports/month_diag.py`) | `j_ytqs4i` | `a969835` | part 5 |
 | CLM4.5 pool orbit (`.reports/month_pools.py`) | `j_yxnl2t` | `a969835` | part 5 |
+| CLM4.5 spin-up checks, calendar month (`.reports/month_spun.py`) | `j_hpcksh`, `j_sohcgy` | `a969835`, `60dfa6f` | part 5 |
+| every site, both models (`.reports/month_sites.py`) | `j_fvz0jn` | `bfc745f` | part 5 |
+| CLM4.5 pool yearly means at 1e-8 (`.reports/month_clm_means.py`) | `j_h0l7on` | `bfc745f` | part 5 |
 | `tests` | see the item's report | final | see the item's report |
 
 ## Left as they are
 
-- `_dX`'s month index: measured in part 5. The fix waits for Yinon, since the correct index breaks the slow CLM class's per-pool spin-up bound.
+- `_dX`'s month index: measured in part 5. The fix waits for a decision, since with real seasons CLM4.5's Litter1 yearly mean sits more than 10% from the annual-mean steady state at half the records.
 - The 56 other old tracked files under `figures/experimental` that note 0005 left as they are: no scheduled step makes them, or their producer is unknown.
