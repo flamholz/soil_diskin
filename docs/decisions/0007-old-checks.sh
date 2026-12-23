@@ -15,8 +15,9 @@
 #               (soil_diskin_tailclass_20261215)
 #   jsbach [REV]  TestJSBACHFnewAccuracy as REV has it (default HEAD), in a git worktree of REV, with this
 #               checkout's JSBACH forcing (data/model_params/JSBACH, not in git) linked in
-#   clmslow     the slow monthly-forced CLM4.5 tracer tests (RUN_SLOW_TESTS=1), the sibling of the JSBACH test, in
-#               this checkout (about an hour)
+#   clmslow [REV]  the slow monthly-forced CLM4.5 tracer tests (RUN_SLOW_TESTS=1), the sibling of the JSBACH
+#               test, as REV has them (default HEAD), in a git worktree of REV, with this checkout's CLM4.5 global
+#               input (data/CLM5_global_simulation/global_demo_in.nc, not in git) linked in (about 20 minutes)
 #   tests       ruff on the changed tests, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
 #
 # Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept), as
@@ -121,8 +122,14 @@ jsbach)
   ;;
 
 clmslow)
-  RUN_SLOW_TESTS=1 $PY -m pytest -q -p no:cacheprovider -rfs --durations=5 tests/test_CLM_models.py \
-    -k TestCLM45FnewAccuracyMonthlyForcing 2>&1 | grep -E '^E  |^(FAILED|SKIPPED)|passed|failed|s (setup|call) ' || true
+  REV=$(git rev-parse --short=7 "${2:-HEAD}")
+  scratch=$(mktemp -d "$OUT/clmslow-$REV-XXXX")
+  git worktree add -q --detach "$scratch" "$REV"
+  ln -s "$PWD/data/CLM5_global_simulation/global_demo_in.nc" "$scratch/data/CLM5_global_simulation/global_demo_in.nc"
+  echo "-- TestCLM45FnewAccuracyMonthlyForcing at $REV"
+  (cd "$scratch" && RUN_SLOW_TESTS=1 $PY -m pytest -q -p no:cacheprovider -rfs --durations=5 tests/test_CLM_models.py \
+    -k TestCLM45FnewAccuracyMonthlyForcing 2>&1 | grep -E '^E  |^(FAILED|SKIPPED)|passed|failed|s (setup|call) ' || true)
+  git worktree remove --force "$scratch"
   ;;
 
 tests)
