@@ -399,11 +399,17 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
     350 kyr spin-up. That is roughly an hour, which is why this is opt-in via
     RUN_SLOW_TESTS=1 rather than part of the default suite.
 
-    The tolerance here is set by physics, not numerics: replacing the monthly
-    forcing with its annual mean shifts F_new by ~4e-5 at this site (and at most
-    3.9e-3 across all 99 sites, per
-    notebooks/experimental/compare_sasu_fnew_methods.py), so rtol=1e-3 leaves
-    headroom while still catching a genuinely wrong analytical solution.
+    The tolerance here is set by physics: replacing the monthly forcing with its
+    annual mean shifts F_new by ~4e-5 at this site (and at most 3.9e-3 across all
+    99 sites, per notebooks/experimental/compare_sasu_fnew_methods.py), so
+    rtol=1e-3 leaves headroom while still catching a genuinely wrong analytical
+    solution. That holds only if the tracers are solved well inside it. The
+    labeled and unlabeled runs are solved apart, so their errors add: at LSODA's
+    defaults (rtol 1e-3, atol 1e-6) F_new missed the analytical one by up to
+    1.6e-3 and the total drifted 1.7e-3. At rtol = atol = 1e-8 the misses are at
+    most 3.8e-4 and 3.7e-4, for about 5 more minutes (measured on oort, note
+    0007, scipy 1.15.3). The spin-up keeps the defaults: its total lands within
+    3.2e-4 of sum(X_ss).
     """
 
     LAT, LON = TestCLM45FnewAccuracy.LAT, TestCLM45FnewAccuracy.LON
@@ -444,10 +450,12 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         cls.X_spun = spin.y[:, -1]
 
         cls.ages = np.array([10.0, 100.0, 1000.0, cls.DURATION_LABELING])
+        # Tight tracer solves: see the class docstring.
         labeled = solve_ivp(cls.model._dX, (0, cls.ages[-1]), np.zeros(n),
-                            method='LSODA', t_eval=cls.ages)
+                            method='LSODA', rtol=1e-8, atol=1e-8, t_eval=cls.ages)
         unlabeled = solve_ivp(cls.model_no_input._dX, (0, cls.ages[-1]),
-                              cls.X_spun, method='LSODA', t_eval=cls.ages)
+                              cls.X_spun, method='LSODA', rtol=1e-8, atol=1e-8,
+                              t_eval=cls.ages)
 
         cls.labeled_C = labeled.y.sum(axis=0)
         cls.unlabeled_C = unlabeled.y.sum(axis=0)
@@ -483,9 +491,15 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         np.testing.assert_allclose(self.X_spun, X_ss, rtol=1e-1)
 
     def test_total_carbon_is_conserved_during_labeling(self):
-        """labeled + unlabeled stays put, so the F_new denominator is stable."""
+        """labeled + unlabeled stays put, so the F_new denominator is stable.
+
+        The two are one linear system split in two, so their sum is one full run
+        from the spun-up state. With tight tracer solves it moves at most 3.7e-4
+        from its age-10 value; at the solver's defaults it moved 1.7e-3, which
+        1e-3 catches.
+        """
         total = self.labeled_C + self.unlabeled_C
-        np.testing.assert_allclose(total, total[0], rtol=1e-2)
+        np.testing.assert_allclose(total, total[0], rtol=1e-3)
 
     def test_analytical_fnew_matches_monthly_forced_simulation(self):
         """Analytical F_new survives the model's real time-varying forcing."""

@@ -134,9 +134,11 @@ clmslow)
 
 tests)
   # ruff on the files this note changes (the repository as a whole has 689 findings from before it, at 2c6dbcf);
-  # test_JSBACH_model.py's three (two unused imports, the name I) are from before it too.
+  # test_JSBACH_model.py's three (two unused imports, the name I) and test_CLM_models.py's four (two unused imports,
+  # two unused locals) are from before it too.
   "$UV_PROJECT_ENVIRONMENT/bin/ruff" check tests/test_lognormal_constraint_plots.py || echo "!! ruff exit $?"
   "$UV_PROJECT_ENVIRONMENT/bin/ruff" check tests/test_JSBACH_model.py | tail -2 || true
+  "$UV_PROJECT_ENVIRONMENT/bin/ruff" check tests/test_CLM_models.py | tail -2 || true
   start=$(date +%s)
   status=0
   $PY -m pytest -q -p no:cacheprovider -rsfE tests > "$OUT/tests.log" 2>&1 || status=$?
