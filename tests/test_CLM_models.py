@@ -381,7 +381,7 @@ class TestCLM45FnewAccuracy(unittest.TestCase):
 
 @unittest.skipUnless(
     os.environ.get('RUN_SLOW_TESTS') == '1',
-    "slow (~1 hr): spins up 350+ kyr through the model's monthly forcing. "
+    "slow (~10 min): spins up 350+ kyr through the model's monthly forcing. "
     "Set RUN_SLOW_TESTS=1 to run."
 )
 class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
@@ -394,22 +394,23 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
     stronger and different: that the annual-mean analytical F_new is still right
     when the underlying system is actually driven by time-varying forcing.
 
-    Cost: _dX cycles its forcing 144 times per year (see the month index
-    `int((t % (1/12)) * 144)`), so the stiff solver takes ~10^6 steps to cover a
-    350 kyr spin-up. That is roughly an hour, which is why this is opt-in via
-    RUN_SLOW_TESTS=1 rather than part of the default suite.
+    Cost: _dX switches its forcing 12 times a year, at each calendar month
+    (soil_diskin.compartmental_models.month_index), so the stiff solver takes
+    millions of steps to cover a 350 kyr spin-up: about 6 minutes on oort, which
+    is why this is opt-in via RUN_SLOW_TESTS=1. Until item 84 the month index
+    ran through the twelve months inside every month, 144 switches a year; that
+    hid the seasons and took about 20 minutes.
 
     The tolerance here is set by physics: replacing the monthly forcing with its
-    annual mean shifts F_new by ~4e-5 at this site (and at most 3.9e-3 across all
-    99 sites, per notebooks/experimental/compare_sasu_fnew_methods.py), so
-    rtol=1e-3 leaves headroom while still catching a genuinely wrong analytical
-    solution. That holds only if the tracers are solved well inside it. The
-    labeled and unlabeled runs are solved apart, so their errors add: at LSODA's
-    defaults (rtol 1e-3, atol 1e-6) F_new missed the analytical one by up to
-    1.6e-3 and the total drifted 1.7e-3. At rtol = atol = 1e-8 the misses are at
-    most 3.8e-4 and 3.7e-4, for about 5 more minutes (measured on oort, note
-    0007, scipy 1.15.3). The spin-up keeps the defaults: its total lands within
-    3.2e-4 of sum(X_ss).
+    annual mean shifts F_new by 1.3e-4 at this site when the spin-up and the
+    tracers are both solved at 1e-8 (ACROSS_SITES_NOTE), so rtol=1e-3 leaves
+    headroom while still catching a genuinely wrong analytical solution. That
+    holds only if the tracers are solved well inside it. The labeled and
+    unlabeled runs are solved apart, so their errors add: at LSODA's defaults
+    (rtol 1e-3, atol 1e-6) F_new missed the analytical one by up to 1.6e-3. At
+    rtol = atol = 1e-8, with the spin-up at its defaults as here, F_new misses by
+    at most 6.4e-4 and the total drifts at most 3.3e-4 (measured on oort, note
+    0007 part 5, scipy 1.15.3).
     """
 
     LAT, LON = TestCLM45FnewAccuracy.LAT, TestCLM45FnewAccuracy.LON
@@ -439,15 +440,18 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         cls.tau_slow = -1.0 / real_eigs[real_eigs < 0].max()
 
         n = cls.model.X_size
-        t_spin = cls.SPINUP_TAU_MULTIPLE * cls.tau_slow
-        # t_eval is essential here, not cosmetic: _dX changes its forcing 144
-        # times a year, so over 350 kyr the stiff solver takes on the order of
-        # 1e8 internal steps. Without t_eval solve_ivp retains the state at
-        # every one of them (~70 floats each) and the run is OOM-killed. Asking
-        # for only the final time keeps memory flat.
-        spin = solve_ivp(cls.model._dX, (0, t_spin), np.zeros(n),
-                         method='LSODA', t_eval=[t_spin])
-        cls.X_spun = spin.y[:, -1]
+        # A whole number of years, so the spun-up state is the yearly orbit at
+        # January, the month the tracers below start in.
+        t_spin = np.ceil(cls.SPINUP_TAU_MULTIPLE * cls.tau_slow)
+        # t_eval is essential here, not cosmetic: _dX changes its forcing 12
+        # times a year, so over 350 kyr the stiff solver takes millions of
+        # internal steps, and without t_eval solve_ivp keeps the state at every
+        # one (~70 floats each). Only the last year is kept, 96 times: the
+        # spin-up checks compare its end with its start, and its mean with X_ss.
+        cls.last_year = solve_ivp(cls.model._dX, (0, t_spin), np.zeros(n),
+                                  method='LSODA',
+                                  t_eval=t_spin - 1 + np.arange(97) / 96).y
+        cls.X_spun = cls.last_year[:, -1]
 
         cls.ages = np.array([10.0, 100.0, 1000.0, cls.DURATION_LABELING])
         # Tight tracer solves: see the class docstring.
@@ -467,34 +471,52 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
     def test_spinup_total_carbon_matches_analytical_steady_state(self):
         """Total spun-up carbon must match sum(X_ss), which sets F_new's denominator.
 
-        The monthly-forced system settles onto a periodic orbit rather than a
-        fixed point, so individual pools oscillate about the annual-mean steady
-        state (see the per-pool test below). The total, which is the quantity
-        F_new is normalized by, is far steadier: starting exactly on X_ss and
-        running _dX, total carbon stays within 6.4e-4 of sum(X_ss), so 5e-3
-        leaves roughly 8x headroom.
+        The monthly-forced system settles onto a yearly orbit rather than a
+        fixed point, so individual pools swing about the annual-mean steady
+        state (see the yearly-mean test below). The total, which is the
+        quantity F_new is normalized by, is far steadier: the spun-up total lands
+        8.5e-5 from sum(X_ss) (item 84, note 0007 part 5), so 5e-3 holds a wide
+        margin.
         """
         X_ss = np.linalg.solve(-self.M, self.I_bar)
         np.testing.assert_allclose(self.X_spun.sum(), X_ss.sum(), rtol=5e-3)
 
-    def test_spinup_pools_orbit_the_analytical_steady_state(self):
-        """Individual pools sit near X_ss, within their periodic-orbit amplitude.
+    def test_spinup_has_reached_its_yearly_orbit(self):
+        """Spun up: each pool ends the spin-up where it stood one year before.
 
-        This tolerance is set by measurement, not by taste. Initializing exactly
-        at X_ss and integrating _dX, the orbit amplitude per pool is: Litter1
-        5.3% (fastest pool, so it tracks the intra-annual forcing most closely),
-        Litter2/3 ~1.5%, CWD 0.8%, SOM1 0.9%, SOM2 0.4%, SOM3 0.01%. 10% keeps
-        roughly 2x headroom over the worst pool while still catching a spin-up
-        that has genuinely landed in the wrong place.
+        The monthly-forced system settles onto a yearly orbit, not a fixed
+        point, so the spun-up state is one phase of that orbit and is compared
+        with the same phase a year earlier. Measured on the correct month at the
+        spin-up's default tolerance (item 84, note 0007 part 5, oort job
+        j_hpcksh): every pool within 2.0e-3 of its value a year before, the
+        largest in Litter1; SPINUP_PERIODIC_RTOL_NOTE. 1e-2 leaves 5x headroom.
+        A slow pool still drifting barely moves in one year, so this check
+        catches a state off its orbit; the yearly-mean check below catches a
+        state off the steady state.
+        """
+        np.testing.assert_allclose(self.last_year[:, -1], self.last_year[:, 0],
+                                   rtol=1e-2)
+
+    def test_spinup_yearly_mean_sits_near_the_analytical_steady_state(self):
+        """Each pool's mean over the last spun-up year is within 10% of X_ss.
+
+        One phase of the orbit cannot be compared with X_ss: with real seasons
+        the fastest pool, Litter1, swings 24% over a year (42% in its worst
+        layer), so one phase measures the season, not the spin-up. Its mean
+        over the year, sampled 96 times, is what X_ss stands for. Measured
+        (item 84, j_hpcksh): every pool's yearly mean within 2.1% of X_ss, the
+        largest in Litter1, the rest within 0.6%. The 10% is the bound this
+        test had for the single phase under the old 144-a-year forcing, kept.
         """
         X_ss = np.linalg.solve(-self.M, self.I_bar)
-        np.testing.assert_allclose(self.X_spun, X_ss, rtol=1e-1)
+        np.testing.assert_allclose(self.last_year[:, :-1].mean(axis=1), X_ss,
+                                   rtol=1e-1)
 
     def test_total_carbon_is_conserved_during_labeling(self):
         """labeled + unlabeled stays put, so the F_new denominator is stable.
 
         The two are one linear system split in two, so their sum is one full run
-        from the spun-up state. With tight tracer solves it moves at most 3.7e-4
+        from the spun-up state. With tight tracer solves it moves at most 3.3e-4
         from its age-10 value; at the solver's defaults it moved 1.7e-3, which
         1e-3 catches.
         """

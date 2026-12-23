@@ -73,7 +73,7 @@ evaluated by `calc_age_dist_cdf` directly at each site's `Duration_labeling`.
 
 ---
 
-## 4. The annual-mean approximation costs JSBACH little (corrected, item 84)
+## 4. What the annual-mean approximation costs JSBACH (corrected, item 84)
 
 JSBACH's slowest mode has an e-folding time of only **167 yr**, so $F_{new}$
 saturates at 1.0 well before the longest labeling durations; 4 of the 99 sites
@@ -81,15 +81,31 @@ now sit above 0.999. Ages beyond ~1000 yr carry no information for this model.
 
 This section first reported that replacing the monthly forcing with its annual
 mean cost JSBACH 2.3e-3 to 1.49e-2 in $F_{new}$ (Balesdent site 19, ages 5 to
-200 yr), about 350 times CLM4.5's, and credited it to Jensen's inequality.
-That gap was the solver's: the tracers ran at LSODA's default tolerance, and
-the labeled and unlabeled runs, solved apart, each carried an error that did
-not cancel. Solved at rtol = atol = 1e-8 (oort, note 0007), the analytical
-$F_{new}$ is within 2.6e-4 to 3.6e-4 of the monthly-forced tracer at the same
-ages, nearly all of it from the default-tolerance spin-up; with the spin-up at
-1e-8 too it is within 2e-5. These numbers are for `_dX` as it is, whose month
-index cycles the year 144 times a year and so hides the seasons; with the
-calendar month the cost is larger (note 0007, part 5).
+200 yr), about 350 times CLM4.5's. That gap was the solver's: the tracers ran
+at LSODA's default tolerance, and the labeled and unlabeled runs, solved apart,
+each carried an error that did not cancel (note 0007, part 2).
+
+Measured again with both fixes of item 84 (note 0007, part 5), at the same
+cell and ages, with the tracers at rtol = atol = 1e-8 and `_dX` taking the
+calendar month:
+
+| spin-up | \|analytical − monthly-forced tracer\| |
+| --- | --- |
+| default tolerance (as the test runs it) | 1.9e-4 – 7.2e-4 |
+| rtol 1e-8 | 1.5e-4 – 6.8e-4 |
+
+The second row is the approximation's real cost, largest at the youngest ages.
+It is systematic, and it is Jensen's inequality: $X_{ss} = -(A\bar K)^{-1}\bar I$
+averages $K$ *before* inverting, which is not the same as averaging over the
+seasons. JSBACH's climate modifier
+
+$$
+k_{clim} = e^{\,b_1 T + b_2 T^2}\bigl(1 - e^{\gamma P}\bigr)
+$$
+
+swings over the seasonal cycle. Until item 84, `_dX` ran through the twelve
+months inside every month, 144 times a year, which hid the seasons: the cost
+then measured 2e-5. For CLM4.5 at the same cell the cost is 1.3e-4.
 
 ---
 
@@ -118,7 +134,7 @@ separates the two error sources:
 | ground truth | agreement | what it isolates |
 | --- | --- | --- |
 | tracer on the **same annual-mean operator** | ~1e-11 | the analytical solution itself |
-| tracer on the model's own **`_dX`** | 2.6e-4 – 3.6e-4 (tracers at 1e-8) | the annual-mean approximation and the spin-up |
+| tracer on the model's own **`_dX`** | 1.9e-4 – 7.2e-4 (tracers at 1e-8, calendar month) | the annual-mean approximation and the spin-up |
 
 Tolerances are set from those measurements, not by taste, and the measured
 values are recorded in the test docstrings.
@@ -130,11 +146,10 @@ Additional guards:
   vacuously through saturation. 90 of the 99 sites have durations in this
   informative range.
 - Total carbon during labeling is asserted against $\mathbf{1}^{\mathsf T}X_{ss}$
-  (rtol 5e-3, since item 84). Under monthly forcing the system rides a periodic
-  orbit: total carbon circles $X_{ss}$ with a measured amplitude of 0.30%; the
-  worst per-pool amplitude is 3.8%. With the tracers at 1e-8 the totals sit
-  0.03% to 0.12% below $X_{ss}$; the 1.2% spread first measured here was the
-  default-tolerance solve.
+  (rtol 5e-3, since item 84). Under monthly forcing the system rides a yearly
+  orbit, and the spun-up state is one phase of it. With the tracers at 1e-8 and
+  the calendar month the totals sit 0.12% to 0.15% below $X_{ss}$ (note 0007,
+  part 5); the 1.2% spread first measured here was the default-tolerance solve.
 
 The class skips cleanly if the JSBACH forcing files are absent, since
 `data/model_params/JSBACH/*.nc` are downloaded rather than committed.

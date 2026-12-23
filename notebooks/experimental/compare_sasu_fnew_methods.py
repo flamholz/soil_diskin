@@ -70,7 +70,7 @@ def tracer_fnew(model, duration, rtol=None, atol=None):
     """F_new from a numerical tracer driven by the model's own RHS.
 
     Integrates CLM5._dX directly (tres='Y', so it uses the model's monthly
-    forcing and its `int((t % (1/12)) * 144)` month index) starting from zero
+    forcing, switched at each calendar month by month_index) starting from zero
     labeled carbon, then divides the labeled total by the SASU steady-state
     total.
 

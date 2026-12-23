@@ -42,17 +42,17 @@ so this script does not depend on M being well conditioned.
 We evaluate it via an eigendecomposition of M, so all 1000 output times cost
 one 70x70 decomposition.
 
-Validation (site 0, against a numerical tracer driven by the original
-monthly-varying forcing of CLM5._dX): agreement to ~2e-4 in F_new at t = 4-200
-yr, and F_new(1e6) = 1.0 exactly.
+Validation (site 0, against a numerical tracer driven by the monthly-varying
+forcing of CLM5._dX, solved at rtol 1e-8): agreement to SITE0_NOTE in F_new at
+t = 4-200 yr, and F_new(1e6) = 1.0 exactly.
 
-Note on the monthly forcing: CLM5._dX indexes the month as
-`int((t % (1/12)) * 144)`, which cycles all 12 months within each 1/12 of a
-year, i.e. 144 times per year rather than once. Because that is far faster than
-any pool turnover time, the system responds to the annual-mean operator, which
-is exactly the operator used here. This also makes the closed form and the SASU
-steady state mutually consistent. Flagged for the record -- it looks like an
-indexing bug in the original model, but it is left untouched here.
+Note on the monthly forcing: CLM5._dX takes the calendar month,
+`int((t % 1) * 12)` (soil_diskin.compartmental_models.month_index), so the
+forcing has real seasons and the system rides a yearly orbit about the steady
+state of the annual-mean operator used here. Until item 84 it took
+`int((t % (1/12)) * 144)`, which ran through all 12 months inside each month,
+144 times a year; that hid the seasons, and the agreement quoted above was
+measured under it. See docs/decisions/0007-old-checks.md, part 5.
 
 Run from the repo root:
     python notebooks/experimental/04_CLM45_model_predictions_sasu.py

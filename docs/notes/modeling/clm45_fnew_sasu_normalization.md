@@ -132,7 +132,7 @@ long enough to exercise the slow passive SOM pool):
 | class | ground truth driven by | agreement | runtime |
 | --- | --- | --- | --- |
 | `TestCLM45FnewAccuracy` | annual-mean operator $M$ | 1.1e-8 | **0.2 s** |
-| `TestCLM45FnewAccuracyMonthlyForcing` | the model's own `_dX` | ≤1e-3 | **25 min**, opt-in |
+| `TestCLM45FnewAccuracyMonthlyForcing` | the model's own `_dX` | ≤1e-3 | **about 10 min**, opt-in |
 
 The slow class is gated behind `RUN_SLOW_TESTS=1`; the default suite skips it.
 
@@ -142,15 +142,19 @@ normalization's 1.6% bias — i.e. it would have caught the bug this work fixed.
 
 ### Periodic orbits under monthly forcing
 
-The monthly-forced system settles onto a periodic orbit rather than a fixed
-point, so per-pool equality with $X_{ss}$ cannot hold tightly. Measured orbit
-amplitudes: Litter1 **5.3%** (fastest pool, tracks the forcing most closely),
-Litter2/3 ~1.5%, CWD 0.8%, SOM1 0.9%, SOM2 0.4%, SOM3 0.01%. Total carbon —
-the quantity $F_{new}$ is normalized by — is far steadier at **6.4e-4**.
+The monthly-forced system settles onto a yearly orbit rather than a fixed
+point, so per-pool equality with $X_{ss}$ cannot hold at any one phase.
+Measured yearly swings about $X_{ss}$, pools summed over layers (item 84,
+note 0007 part 5): Litter1 **23.9%** (42% in its worst layer; fastest pool,
+tracks the seasons most closely), Litter3 3.2%, SOM1 2.5%, Litter2 2.1%, CWD
+0.9%, SOM2 0.07%, SOM3 0.008%. Until item 84 the month index ran through the
+twelve months inside every month, which hid the seasons: Litter1 swung 5.3%.
 
-The steady-state assertion is therefore split: a tight bound on the total
-(rtol 5e-3) and a loose per-pool bound (rtol 1e-1) justified by those measured
-amplitudes.
+The steady-state assertions are therefore: the total — the quantity
+$F_{new}$ is normalized by, which lands 8.5e-5 from its steady state — within
+rtol 5e-3; each pool within 1e-2 of where it stood one year earlier (spun up
+onto its orbit); and each pool's mean over the last spun-up year within 1e-1
+of $X_{ss}$ (measured: 2.1% at most, in Litter1).
 
 ---
 
@@ -164,14 +168,16 @@ amplitudes.
   [`tests/test_CLM_models.py`](../../../tests/test_CLM_models.py) reassigns
   `model.I` after construction.
 
-- **Month indexing.** `_dX` computes its month index as
-  `int((t % (1/12)) * 144)`, which cycles all 12 months within each 1/12 of a
-  year — 144 times per year rather than once. This looks like a bug but was
-  left untouched. It has a convenient side effect: because the forcing then
-  varies far faster than any pool turnover, the system responds to the
-  annual-mean operator, which is exactly the operator used above. If it is ever
-  fixed, the mean-operator equivalence is no longer guaranteed and the
-  validation should be re-run.
+- **Month indexing (fixed in item 84).** `_dX` computed its month index as
+  `int((t % (1/12)) * 144)`, which cycled all 12 months within each 1/12 of a
+  year — 144 times per year rather than once — so the system responded to the
+  annual-mean operator and the seasons were hidden. It now takes the calendar
+  month, `int((t % 1) * 12)`, from `soil_diskin.compartmental_models.month_index`,
+  as do `CLM5_jax._dX` and JSBACH's `_dX`, `_impulse` and `pA`. The validation
+  was re-run: at Balesdent site 19 the analytical $F_{new}$ is within 1.3e-4 of
+  the monthly-forced tracer when spin-up and tracers are solved at 1e-8 (6.4e-4
+  with the test's default-tolerance spin-up); ACROSS_SITES_NOTE. The
+  pipeline's predictions use the annual-mean operator and do not change.
 
 - **Pipeline.** `results/04_model_predictions/CLM45.csv` (the full CDF grid) is
   no longer written. Nothing reads it, but the Snakefile still lists it as an

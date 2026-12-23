@@ -157,17 +157,17 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         analytical solution itself (agreement ~1e-11);
       * against a tracer driven by the model's own _dX, i.e. the real
         monthly-varying forcing -> additionally absorbs the cost of replacing
-        that forcing with its annual mean. _dX cycles its twelve months 144
-        times a year (notebooks/experimental/04_CLM45_model_predictions_sasu.py),
-        far faster than any pool turns over, so that cost is small; see
-        test_analytical_matches_monthly_forced_tracer.
+        that forcing with its annual mean. _dX switches its forcing at each
+        calendar month (soil_diskin.compartmental_models.month_index), so the
+        seasons are real; see test_analytical_matches_monthly_forced_tracer for
+        what the annual mean costs.
 
     The monthly-forced tracers are solved at rtol = atol = 1e-8. At LSODA's
     default tolerance (rtol 1e-3) the labeled and the unlabeled runs, solved
     apart, each carried an error that did not cancel: their sum fell 0.9% to
     2.1% below steady state, and F_new moved by up to 1.7e-2 (item 84, oort
-    jobs j_myxctl and j_ahbpzm). The spin-up keeps the default, since the
-    tight one takes 15 times as long (150 s).
+    jobs j_myxctl and j_ahbpzm). The spin-up keeps the default (2 s on oort;
+    17 s at 1e-8).
 
     Ages are capped at 200 yr because JSBACH's slowest mode has an e-folding
     time of only ~167 yr, so F_new saturates at 1.0 well before then; beyond
@@ -199,7 +199,9 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
 
         real_eigs = np.linalg.eigvals(cls.M).real
         cls.tau_slow = -1.0 / real_eigs[real_eigs < 0].max()
-        t_spin = cls.SPINUP_TAU_MULTIPLE * cls.tau_slow
+        # A whole number of years, so the spun-up state is the yearly orbit at
+        # January, the month the tracers below start in.
+        t_spin = np.ceil(cls.SPINUP_TAU_MULTIPLE * cls.tau_slow)
 
         cls.fnew_analytical = np.asarray(
             calc_age_dist_cdf(cls.M, cls.I_bar, cls.AGES)
@@ -215,7 +217,7 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
 
         # (b) tracer on the model's own monthly-varying forcing. t_eval keeps
         # only the requested times; without it solve_ivp retains every internal
-        # step, and _dX changes its forcing 144 times a year.
+        # step, and _dX changes its forcing 12 times a year.
         spin = solve_ivp(cls.model._dX, (0, t_spin), np.zeros(n),
                          method='LSODA', t_eval=[t_spin])
         cls.X_spun = spin.y[:, -1]
@@ -241,10 +243,11 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     def test_analytical_matches_monthly_forced_tracer(self):
         """Analytical CDF survives the model's real monthly-varying forcing.
 
-        Measured on oort (item 84, j_ahbpzm): 2.6e-4 to 3.6e-4 over the tested
-        ages. Nearly all of it is the spun-up start of the unlabeled run, 0.14%
-        off steady state at the spin-up's default tolerance: with the spin-up
-        also at 1e-8 the gap is 2e-5. 2e-3 leaves over 5x headroom. (This test
+        Measured on oort with the calendar month (item 84, note 0007 part 5, job
+        j_ytqs4i): 1.9e-4 to 7.2e-4 over the tested ages, the largest at 5 yr.
+        With the spin-up also at 1e-8 it is 1.5e-4 to 6.8e-4: that is the real
+        cost of the annual-mean approximation, which the old 144-a-year month
+        index hid (2e-5 under it). 2e-3 leaves nearly 3x headroom. (This test
         once allowed 2.5e-2, crediting a gap of 1.5e-2 at 200 yr to the
         annual-mean approximation; that gap was the default-tolerance solve.)
         """
@@ -254,9 +257,9 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     def test_spinup_total_carbon_matches_analytical_steady_state(self):
         """Monthly-forced spin-up lands on sum(X_ss), the F_new denominator.
 
-        The monthly-forced system settles onto a periodic orbit rather than a
-        fixed point; total carbon circles sum(X_ss) with a measured amplitude of
-        0.30%, and the spun-up state is one phase of that orbit (0.32% off).
+        The monthly-forced system settles onto a yearly orbit rather than a
+        fixed point, and the spun-up state is one phase of that orbit: its
+        total lands 0.28% from sum(X_ss) (item 84, note 0007 part 5).
         """
         np.testing.assert_allclose(self.X_spun.sum(), self.X_ss.sum(), rtol=2e-2)
 
@@ -264,10 +267,11 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         """labeled + unlabeled stays near steady state, so F_new's denominator holds.
 
         The system is linear, so the sum is the full model run from the spun-up
-        state, and it differs from sum(X_ss) by the spin-up's own error and the
-        solver's: measured 0.03% to 0.12% below over the tested ages (item 84,
-        j_ahbpzm). 5e-3 leaves 4x headroom. At LSODA's default tolerance the two
-        runs fell up to 2.1% below and failed the 2e-2 this test once allowed.
+        state, and it differs from sum(X_ss) by the orbit's phase, the spin-up's
+        own error and the solver's: measured 0.12% to 0.15% below over the
+        tested ages (item 84, note 0007 part 5, j_ytqs4i). 5e-3 leaves over 3x
+        headroom. At LSODA's default tolerance the two runs fell up to 2.1%
+        below and failed the 2e-2 this test once allowed.
         """
         total = self.labeled_C + self.unlabeled_C
         np.testing.assert_allclose(total, self.X_ss.sum(), rtol=5e-3)

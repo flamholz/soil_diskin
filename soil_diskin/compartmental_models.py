@@ -21,6 +21,19 @@ from soil_diskin.age_dist_utils import calc_age_dist_cdf
 # clear by trying to write simple tests. This should be improved.
 
 
+def month_index(t):
+    """The month of the year, 0 to 11, whose forcing a monthly model uses at time t (in years).
+
+    Month m covers t in [k + m/12, k + (m + 1)/12) for every whole year k, so the forcing switches 12 times a year.
+    Every monthly-forced right-hand side (CLM5, CLM5_jax and JSBACH) takes its month from here. Takes a scalar
+    (returns an int), or a numpy or JAX array (returns an integer array).
+    """
+    month = (t % 1.0) * 12
+    if isinstance(month, (int, float)):
+        return int(month)
+    return month.astype(int)
+
+
 # Data structures
 # Global configuration parameters
 ConfigParams = namedtuple('CP', ['decomp_depth_efolding', 'taus', 'Gamma_soil', 'F_soil',
@@ -404,7 +417,7 @@ class CLM5(CompartmentalModel):
         """
         assert tres in ['M','Y'], "tres must be 'M' or 'Y'"
         if tres == 'Y':
-            t_ind = int((t % (1 / 12)) * 12 * 12) # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
+            t_ind = month_index(t)  # t is in years; I, T and P are monthly
         else:
             t_ind = int(t % 12) # t is in units of months
         I_t = self._I_np[t_ind]
@@ -685,8 +698,7 @@ class CLM5_jax(CompartmentalModel):
             dX: change in state matrix of C pools
         """
 
-        # t_ind = int((t % (1 / 12)) * 12 * 12)  # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
-        t_ind = jnp.array((t % (1 / 12)) * 12 * 12, int)  # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
+        t_ind = month_index(t)  # t is in years; I, T and P are monthly
         I_t = self.I[t_ind,:].values
         
         # taus = self.config.taus
@@ -1063,7 +1075,7 @@ class JSBACH(CompartmentalModel):
 
     def _dX(self, t, X):
         
-        t_ind = int((t % (1 / 12)) * 12 * 12) # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
+        t_ind = month_index(t)  # t is in years; I, T and P are monthly
         I_t = self.I[t_ind]
         
         dX = I_t * self.u + (self.A @ self.K[t_ind,:]) @ X
@@ -1078,8 +1090,8 @@ class JSBACH(CompartmentalModel):
         """
         # Define the impulse input as a function of time
         # This is a placeholder, you can define your own impulse input function
-        t_ind = int((t % (1 / 12)) * 12 * 12) # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
-        
+        t_ind = month_index(t)  # t is in years; T and P are monthly
+
         dX = (self.A @ self.K[t_ind,:]) @ X
         return dX
 
@@ -1097,7 +1109,7 @@ class JSBACH(CompartmentalModel):
         solution = solve_ivp(self._impulse, t_span=(0,tmax*1.01), y0 = self.u, method="LSODA", t_eval=ts)
         ys = solution.y.sum(axis=0)
 
-        t_inds = ((ts % (1 / 12)) * 12 * 12).astype(int) # t is in units of years, and the dt for the I, T and P is in months, so we multiply by 12 to get the index
+        t_inds = month_index(ts)  # ts are in years; I is monthly
         pA = ys * self.I[t_inds]
         return pA
     
@@ -1105,19 +1117,20 @@ class JSBACH(CompartmentalModel):
     
     def run(self, timesteps, dt):
         """
-        Run the model for a series of timesteps.
+        Run the model forward by explicit Euler steps.
 
         Args:
-            timesteps: list of timesteps to run the model for
-            dt: timestep size
+            timesteps: the times, in years, at which each step takes its month's forcing
+            dt: timestep size, in years
+
+        Returns:
+            np.ndarray: the states, one row per time: the initial state env_params.X0, then one after each step
         """
-        Xs = [self.env.X0]
-        for i,ts in enumerate(timesteps):
-            # print("Running timestep ", i,ts)
-            # print(self._CLM_vertical(Xs[-1], ts))
-            Xs.append(Xs[-1] + self._dX(Xs[-1], ts) * dt)
-        
-        return xr.concat(Xs, dim = 'TIME')
+        Xs = [np.asarray(self.env.X0, dtype=float)]
+        for ts in timesteps:
+            Xs.append(Xs[-1] + self._dX(ts, Xs[-1]) * dt)
+
+        return np.stack(Xs)
 
 
 class ReducedComplexModel(CompartmentalModel):
