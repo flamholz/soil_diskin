@@ -5,10 +5,10 @@ import jax.numpy as jnp
 import jax
 
 from collections import namedtuple
+from fractions import Fraction
 from jax import numpy as jnp
 from jax import scipy as jsp
-from scipy.integrate import solve_ivp
-from scipy.linalg import block_diag
+from scipy.linalg import block_diag, expm
 from soil_diskin.constants import SECS_PER_DAY, DAYS_PER_YEAR
 from soil_diskin.age_dist_utils import box_model_ss_age_dist, dynamic_age_dist
 from soil_diskin.age_dist_utils import calc_age_dist_cdf
@@ -33,12 +33,20 @@ def month_index(t):
     (t % 1) * 12 is not: it rounds, so 13/12 fell in month 0, the double just below 5/12 in month 5 and the one just
     below 0 in a month 12.
     """
-    months = (t * 12) // 1  # months since year 0, but the product rounds, so it can be one off at an edge
-    months = months + ((months + 1) / 12 <= t) - (months / 12 > t)
-    month = months % 12
+    month = months_since_year_0(t) % 12
     if isinstance(month, (int, float)):
         return int(month)
     return month.astype(int)
+
+
+def months_since_year_0(t):
+    """The number n of the month t (in years) falls in, counted from year 0: t is in [n / 12, (n + 1) / 12).
+
+    The edges are the doubles n / 12, as in month_index, which is this number modulo 12. Returns a float (or a float
+    array) holding a whole number.
+    """
+    months = (t * 12) // 1  # but the product rounds, so it can be one off at an edge
+    return months + ((months + 1) / 12 <= t) - (months / 12 > t)
 
 
 # Data structures
@@ -1102,7 +1110,7 @@ class JSBACH(CompartmentalModel):
         dX = (self.A @ self.K[t_ind,:]) @ X
         return dX
 
-    def pA(self, tmax: np.ndarray, t_obs: float = 0.0, rtol: float = 1e-10) -> np.ndarray:
+    def pA(self, tmax: float, t_obs: float = 0.0) -> np.ndarray:
         """The age distribution of the stock observed at time t_obs, in years (0, the default, is 1 January).
 
         Carbon of age a entered at t_obs - a, with that date's input I[month_index(t_obs - a)] u, and has decayed
@@ -1111,28 +1119,48 @@ class JSBACH(CompartmentalModel):
 
             pA(a) = I[month_index(t_obs - a)] * 1^T Phi(t_obs, t_obs - a) u .
 
-        The row w(a) = 1^T Phi(t_obs, t_obs - a) obeys dw/da = w A K(t_obs - a), w(0) = 1^T, which runs back in
-        time from the observation: one solve gives every age. Until item 84 this ran an impulse forward from
-        January and took ages as forward dates, which is the stock's age distribution only if the climate and the
-        input do not change through the year.
+        The row w(a) = 1^T Phi(t_obs, t_obs - a) runs back in time from the observation, w(0) = 1^T. The climate
+        is constant within each month, so over a stretch of h years inside month m, w is multiplied by
+        expm(A K[m] h), exactly: walking back from t_obs month edge by month edge, one pass gives every age, with no
+        solver. (An adaptive solver of dw/da stepped over whole months: with rain only in May, K is zero in the
+        other months, and it jumped from age 0.3 to 1 without seeing May; item 84, review 2.)
+
+        The ages are exact at both ends, 0.01 and tmax (np.logspace's round trip through log10 gave 5.000000000000001
+        for 5, whose entry date falls in the December before). Each entry date's month is that of the exact
+        difference of the two doubles t_obs and a; where the rounded difference lands on a month's first double
+        but the exact one is below it, the carbon entered in the month before, as month_index has it for the double
+        below an edge. Until item 84 pA ran an impulse forward from January and took ages as forward dates, which
+        is the stock's age distribution only if the climate and the input do not change through the year.
 
         Args:
             tmax: the oldest age, in years
             t_obs: the time of the observation, in years; only its phase within the year matters
-            rtol: the solver's relative tolerance (atol is 1e-12)
 
         Returns:
-            np.ndarray: pA at the 1000 ages np.logspace(-2, log10(tmax), 1000)
+            np.ndarray: pA at the 1000 ages np.logspace(-2, log10(tmax), 1000), whose first is 0.01 and last tmax
         """
         ages = np.logspace(-2, np.log10(tmax), 1000)
+        ages[0], ages[-1] = 0.01, tmax
+        entry = t_obs - ages
+        below = np.nextafter(entry, -np.inf)
+        on_edge = month_index(below) != month_index(entry)
+        rounded_up = np.array([edge and Fraction(t_obs) - Fraction(a) < Fraction(s)
+                               for edge, a, s in zip(on_edge, ages, entry)], dtype=bool)
+        entry_month = month_index(np.where(rounded_up, below, entry))
+
         AK = self.A @ self.K  # A K[m] for each month m
-
-        def back(a, w):
-            return AK[month_index(t_obs - a)].T @ w
-
-        w = solve_ivp(back, t_span=(0, ages[-1]), y0=np.ones(len(self.u)), method="LSODA", t_eval=ages,
-                      rtol=rtol, atol=1e-12).y
-        return self.I[month_index(t_obs - ages)] * (self.u @ w)
+        whole = [expm(AK[m] / 12) for m in range(12)]  # a whole month
+        w, t = np.ones(len(self.u)), t_obs
+        n = int(months_since_year_0(np.nextafter(t_obs, -np.inf)))  # the month just before the observation
+        rows = np.empty((len(ages), len(self.u)))
+        for i in np.argsort(ages, kind='stable'):  # back from the observation, youngest first
+            while entry[i] < n / 12:  # entered before month n: cross the rest of it
+                w = w @ (whole[n % 12] if t == (n + 1) / 12 else expm(AK[n % 12] * (t - n / 12)))
+                t, n = n / 12, n - 1
+            w = w @ expm(AK[n % 12] * (t - entry[i]))
+            t = entry[i]
+            rows[i] = w
+        return self.I[entry_month] * (rows @ self.u)
 
     def run(self, timesteps, dt, X0=None):
         """

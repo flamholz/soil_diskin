@@ -12,7 +12,9 @@ January. CLM5_jax._dX uses the same month index but cannot run: it is a jax.jit 
 The edges (item 84 review, finding 1): month n since year 0 starts at the double n / 12, and the double just below
 it belongs to the month before. Both neighbours of every edge are checked, as scalars and as arrays, and on a real
 monthly Euler grid. pA (finding 2) is checked against the age distribution worked by hand from its definition, and
-run (finding 3) from an ordinary four-field environment and from a nonzero start.
+run (finding 3) from an ordinary four-field environment and from a nonzero start. The second review found pA's
+adaptive solve stepping over whole dry-year months and its oldest age moved across a month edge by np.logspace: pA
+is checked on those years, at the oldest age asked for, next to month edges, and at a single repeated age.
 """
 from collections import namedtuple
 
@@ -37,11 +39,12 @@ EDGES = np.array([12 * y + m for y in YEARS for m in range(12)])
 EDGE_MONTHS = EDGES % 12
 
 
-def jsbach(inputs=None, T=None):
+def jsbach(inputs=None, T=None, P=None):
     """JSBACH with month-numbered inputs I[m] = m + 1, so a step's input names the month it used."""
     inputs = np.arange(1.0, 13.0) if inputs is None else inputs
     T = np.full(12, 20.0) if T is None else T
-    return JSBACH(Config(np.array([0.72, 5.9, 0.28, 0.031])), Env(inputs, T, np.full(12, 1.0), 4))
+    P = np.full(12, 1.0) if P is None else P
+    return JSBACH(Config(np.array([0.72, 5.9, 0.28, 0.031])), Env(inputs, T, P, 4))
 
 
 def test_month_index_is_exact_at_month_edges_scalars():
@@ -135,6 +138,7 @@ def test_jsbach_pA_weights_each_age_by_its_entry_month(t_obs):
     # in June (6) and May (5). An impulse run forward from January gave 1 and 2.
     tmax = 5.0
     ages = np.logspace(-2, np.log10(tmax), 1000)
+    ages[-1] = tmax  # pA's grid ends on the age asked for
     ratio = jsbach().pA(tmax, t_obs=t_obs) / jsbach(inputs=np.ones(12)).pA(tmax, t_obs=t_obs)
     entry = 12 * ((t_obs - ages) % 1)
     inside = np.abs(entry - np.round(entry)) > 1e-9  # away from a month's edge
@@ -152,9 +156,61 @@ def test_jsbach_pA_against_the_age_distribution_worked_by_hand(t_obs):
     model = jsbach(T=np.linspace(0.0, 27.5, 12))
     tmax = 5.0
     ages = np.logspace(-2, np.log10(tmax), 1000)
+    ages[-1] = tmax  # pA's grid ends on the age asked for
     pA = model.pA(tmax, t_obs=t_obs)
     for i in range(0, 1000, 37):
         np.testing.assert_allclose(pA[i], pA_by_hand(model, ages[i], t_obs), rtol=1e-7, err_msg=f'age {ages[i]}')
+
+
+# Rain in these months and none in the others, so K is zero in the dry months (item 84, review 2). The adaptive
+# solve pA used stepped over whole wet months it never sampled: February to August (the example) and May alone gave
+# survival 1. January to July and December alone happened to be sampled (controls).
+@pytest.mark.parametrize('wet', [range(1, 8), [4], [7], range(0, 7), [11]],
+                         ids=['Feb-Aug', 'May', 'Aug', 'Jan-Jul', 'Dec'])
+def test_jsbach_pA_sees_every_month_of_a_dry_year(wet):
+    P = np.zeros(12)
+    P[list(wet)] = 0.5
+    model = jsbach(inputs=np.ones(12), T=np.linspace(5.0, 25.0, 12), P=P)
+    # Observed on 1 January, carbon one year old entered on 1 January a year before and went through each month
+    # in order: the input forward through each month's exact map, January first.
+    y = model.u
+    for m in range(12):
+        y = expm(model.A @ model.K[m] / 12) @ y
+    pA = model.pA(1.0)
+    np.testing.assert_allclose(pA[-1], y.sum(), rtol=1e-9)
+    ages = np.logspace(-2, 0, 1000)
+    for i in range(0, 1000, 37):
+        np.testing.assert_allclose(pA[i], pA_by_hand(model, ages[i], 0.0), rtol=1e-9, err_msg=f'age {ages[i]}')
+
+
+# The oldest age is the one asked for. Observed on 1 January (1 July), carbon a whole number of years old entered
+# on 1 January (1 July), whose input is 1 (7). np.logspace's round trip through log10 made 5 into 5.000000000000001,
+# which entered in the December (June) before, at 5, 11, 12, 15, 20 and 25 years; 1, 3, 7 and 10 came back exact.
+@pytest.mark.parametrize('t_obs, month', [(0.0, 1), (0.5, 7)])
+@pytest.mark.parametrize('tmax', [5, 11, 12, 15, 20, 25, 1, 3, 7, 10])
+def test_jsbach_pA_takes_the_oldest_input_from_the_age_asked_for(tmax, t_obs, month):
+    ratio = jsbach().pA(tmax, t_obs=t_obs)[-1] / jsbach(inputs=np.ones(12)).pA(tmax, t_obs=t_obs)[-1]
+    assert ratio == pytest.approx(month, rel=1e-12)
+
+
+# A real neighbour of a month edge keeps the month month_index gives it: the double just above 5 years entered just
+# before 1 January (December, 12), the one just below just after (January, 1). And the entry date is the exact
+# difference of the doubles: the double 1.1 minus the double 0.1 is 1 + 8.3e-17, so carbon of age 1.1 observed at
+# 0.1 entered just before 1 January, in December, though the rounded difference is exactly 1.
+@pytest.mark.parametrize('tmax, t_obs, month', [(np.nextafter(5.0, np.inf), 0.0, 12),
+                                                (np.nextafter(5.0, -np.inf), 0.0, 1),
+                                                (1.1, 0.1, 12)])
+def test_jsbach_pA_entry_month_of_ages_next_to_a_month_edge(tmax, t_obs, month):
+    ratio = jsbach().pA(tmax, t_obs=t_obs)[-1] / jsbach(inputs=np.ones(12)).pA(tmax, t_obs=t_obs)[-1]
+    assert ratio == pytest.approx(month, rel=1e-12)
+
+
+def test_jsbach_pA_at_a_single_age():
+    # tmax = 0.01, the youngest age: every one of the 1000 ages is 0.01 (an adaptive solve refused the repeats).
+    model = jsbach(T=np.linspace(0.0, 27.5, 12))
+    pA = model.pA(0.01)
+    assert pA.shape == (1000,)
+    np.testing.assert_allclose(pA, pA_by_hand(model, 0.01, 0.0), rtol=1e-12)
 
 
 @pytest.mark.parametrize('t, month', TIMES[:36] + YEAR_STARTS)
