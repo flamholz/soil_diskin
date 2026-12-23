@@ -1,4 +1,4 @@
-# 0007: The old failing checks: two pinned tests, one loose solver, and figures from the old atmosphere tail
+# 0007: The old failing checks: two pinned tests, two loose tracer solves, and figures from the old atmosphere tail
 
 Date: 2026-12-23. Branch: `yinonbaron/old-checks`, from `2c6dbcf` (`yinonbaron/broadest-exact-width`). Item 84.
 
@@ -21,7 +21,7 @@ Every proof run showed "3 failed" and pixel differences that each builder had to
 | `2c6dbcf` | October's 99 (`soil_diskin_tailclass_20261215`) | passes (a stale run accepted) | fails (tables differ) |
 | `fb69f42` | October's 99 | fails: `'101 shuffle-run fits'` not in `['99 shuffle-run fits', ...]` | fails |
 
-## 2. The JSBACH tracer's labeled + unlabeled carbon fell 2.1% short
+## 2. The JSBACH tracer's labeled + unlabeled carbon fell 2.1% short, and the slow CLM tracer missed by 1.6e-3
 
 - **Seen:** `TestJSBACHFnewAccuracy.test_total_carbon_is_conserved_during_labeling`: the totals were 11,214 to 11,077 against sum(X_ss) 11,318, 2.12% short at 25 years, against a 2% bound.
 - **Cause:** the monthly-forced tracers ran at LSODA's default tolerance (rtol 1e-3, atol 1e-6), on a forcing that jumps 144 times a year. The labeled run and the unlabeled run are solved apart, and their errors add. Measured on oort (jobs `j_myxctl`, `j_ahbpzm`; scipy 1.15.3):
@@ -29,12 +29,13 @@ Every proof run showed "3 failed" and pixel differences that each builder had to
   - At rtol = atol = 1e-8 the sum was within 0.12%.
   - The forcing did not change at `b5118d9`, where the test's sampler did: the old and the new sampler give the same I, T and P at this cell.
 - **Also found:** the same loose solve moved the tracer's F_new by up to 1.7e-2. With tight solves the analytical F_new is within 3.6e-4 of the monthly-forced tracer, and within 2e-5 when the spin-up is tight too. The test credited a 1.5e-2 gap at 200 years to the annual-mean approximation and allowed 2.5e-2. That gap was the solver's.
-- **Class:** a tracer check fails whenever the labeled and unlabeled runs are solved apart at the default tolerance, and the check's bound is tighter than that solve's error. The sibling is `TestCLM45FnewAccuracyMonthlyForcing` (`tests/test_CLM_models.py`): the same pattern, a 1% conservation bound, about an hour, and skipped unless `RUN_SLOW_TESTS=1`. Its run is listed below.
+- **Class:** a tracer check fails whenever the labeled and unlabeled runs are solved apart at the default tolerance, and the check's bound is tighter than that solve's error. The one other member is `TestCLM45FnewAccuracyMonthlyForcing` (`tests/test_CLM_models.py`), which skips unless `RUN_SLOW_TESTS=1` and takes about 20 minutes on oort. At `2c6dbcf` it failed 2 of 5: F_new missed the analytical one by up to 1.6e-3, against a 1e-3 bound. With the spin-up unchanged and the tracers at 1e-8, the miss is at most 3.8e-4, and the total moves at most 3.7e-4 (job `j_omkle6`, `.reports/clm_diag.py`). The docstring's physics bound held; the solve did not.
 - **Fix** (`08ce159`):
   - The two 200-year tracer solves run at rtol = atol = 1e-8. This adds about 17 s to the class setup on oort (17 s to 34 s). The spin-up keeps the default, since a tight one takes 150 s.
   - The bounds now come from the measurements: conservation 5e-3 (4x headroom) and analytical against monthly 2e-3 (5x). A return to the default tolerance would fail both.
   - The docstrings say what was measured, and the count of informative records is now 92 of 101.
-- **Proof** (stage `jsbach`, in git worktrees): at `2c6dbcf` the conservation test fails and 4 pass; at `3f5694e` all 5 pass. The mean-operator test, already tight, passes in both (the control).
+- **The CLM fix** (`79577d5`): the same, for its two 4,000-year tracer solves, about 5 more minutes. Its conservation bound goes from 1e-2 to 1e-3, which the default solve's 1.7e-3 would fail; the F_new bound stays at 1e-3.
+- **Proof** (stages `jsbach` and `clmslow`, in git worktrees): at `2c6dbcf` the JSBACH conservation test fails and 4 pass; at `3f5694e` all 5 pass. The mean-operator test, already tight, passes in both (the control). The CLM class fails 2 and passes 3 at `2c6dbcf`; its run at this note's last commit is in the item's report.
 
 ## 3. The bare-fallow, Rothamsted and multiroot figures were drawn under the old atmosphere tail
 
@@ -64,7 +65,9 @@ Item 67's census failed because a function defined in a script run as `__main__`
 | `constraint 2c6dbcf`, `constraint HEAD`, `oldtail` (soil_diskin's loader only) | `j_6l9aa1` | `fb69f42` | above; 20 of 20 steps ok |
 | rate fits at Yinon's code (`.reports/rate_fits_2ba0883.sh`) | `j_rixwl5` | `2ba0883` | 1e-7 against his Mac table, 4e-16 against today's old-tail fits |
 | `jsbach 2c6dbcf`, `jsbach HEAD`, `oldtail` (both loaders), `remake` | `j_gvny57` | `3f5694e` | 1 failed, 4 passed; 5 passed; 20 of 20 ok; 20 of 20 ok |
-| `clmslow` | `j_xrd2os` | `3f13516` | see the item's report |
+| `clmslow` (in the checkout) | `j_xrd2os` | `3f13516` | 2 failed, 3 passed |
+| `clmslow 2c6dbcf`, CLM diagnosis (`.reports/clm_diag.py`) | `j_omkle6` | `b72e348` | 2 failed, 3 passed; above |
+| `clmslow HEAD` | see the item's report | final | see the item's report |
 | `tests` | see the item's report | final | see the item's report |
 
 ## Left as they are
