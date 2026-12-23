@@ -75,11 +75,12 @@ Yinon's lead asked for the month index to be fixed as a class, after measuring w
 | JSBACH: labeled + unlabeled against sum(X_ss) | 5e-3 | 1.2e-3 | 1.5e-3 |
 | JSBACH: spun-up total against sum(X_ss) | 2e-2 | 1.4e-3 | 2.8e-3 |
 | CLM4.5: analytical F_new against the tracer, largest relative gap | 1e-3 | 3.8e-4 | 6.4e-4 |
+| CLM4.5: same, with the spin-up also at 1e-8 | | not run (too slow) | 1.3e-4 |
 | CLM4.5: labeled + unlabeled against its age-10 value | 1e-3 | 3.7e-4 | 3.3e-4 |
 | CLM4.5: spun-up total against sum(X_ss) | 5e-3 | 3.2e-4 | 8.5e-5 |
 | **CLM4.5: largest spun-up pool against X_ss** | **1e-1** | **5.0e-2** | **1.18e-1: fails** |
 
-- **Why the pool bound breaks:** the test's 10% was set from the pools' orbit under the 144-a-year forcing. Started at X_ss and run for 30 years at 1e-8, the fast litter pool (Litter1) swings 2.8% over a year under today's index, 5.5% in its worst layer. Under the correct index it swings 23.9%, and 42% in its worst layer. The spun-up state is one phase of that orbit, so whether the test passes depends on the phase of the year the spin-up ends in. Widening the bound to pass is not allowed, so the fix stops here.
+- **Why the pool bound breaks:** the test's 10% was set from the pools' orbit under the 144-a-year forcing. Started at X_ss and run for 30 years at 1e-8, the fast litter pool (Litter1) swings 2.8% over a year under today's index, 5.5% in its worst layer. Under the correct index it swings 23.9%, and 42% in its worst layer. The spun-up state is one phase of that orbit, so whether the test passes depends on the phase of the year the spin-up ends in. With the spin-up at 1e-8 too (39 minutes), the pool still lands 11.8% off, so this is the orbit, not the solver. Widening the bound to pass is not allowed, so the fix stops here.
 - **What else the correct index does:** the F_new gaps double but stay inside their bounds. For JSBACH the gap with a tight spin-up, 6.8e-4 against 2.3e-5 today, is the real cost of the annual-mean approximation, which the 144-a-year forcing hid. The runs get faster: the CLM spin-up takes 343 s instead of 1306 s, its tracers 41 s instead of 391 s.
 - **The paper and supplement text were not checked:** neither is in the repository, and the lead has no record of where they live. No pipeline step behind a paper or supplement figure or table passes through the index.
 - **Found on the way:** `docs/notes/modeling/jsbach_fnew_sasu_normalization.md` still quoted the default-tolerance gap from part 2 (1.49e-2 at 200 years) as the annual-mean cost, and built a Jensen's-inequality argument on it. It now gives the tight-solve numbers. `JSBACH.run` calls `self._dX(X, t)` with its arguments swapped; nothing calls it.
