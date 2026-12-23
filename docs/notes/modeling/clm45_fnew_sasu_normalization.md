@@ -152,9 +152,10 @@ twelve months inside every month, which hid the seasons: Litter1 swung 5.3%.
 
 The steady-state assertions are therefore: the total — the quantity
 $F_{new}$ is normalized by, which lands 3.3e-4 from its steady state — within
-rtol 5e-3; each pool within 1e-2 of where it stood one year earlier (spun up
-onto its orbit); and each pool's mean over the last spun-up year within 1e-1
-of $X_{ss}$ (measured: 2.1% at most, in Litter1).
+rtol 5e-3; each of the 70 layer-pool cells within 1e-2 of where it stood one
+year earlier (spun up onto its orbit); and each cell's mean over the last
+spun-up year within 1e-1 of $X_{ss}$ (measured: 2.1% at most, in a Litter1
+layer).
 
 ---
 
@@ -183,8 +184,10 @@ of $X_{ss}$ (measured: 2.1% at most, in Litter1).
   $F_{new}$ at the labeling duration by a median 1.6e-3 and at most 2.1e-2
   (JSBACH: 1.0e-3 and 9.2e-3), and Litter1's yearly mean, summed over
   layers, sits more than 10% from $X_{ss}$ at 50 records, up to 110%
-  (Litter2 and Litter3 at 10 and 12; the pools over 10% hold at most 4.9% of
-  the stock, the total's yearly mean within 1.3%). The pipeline's predictions
+  (Litter2 and Litter3 at 10 and 12; those summed pools hold at most 5.30% of
+  the stock, and none at the median record). Single layer-pool cells are more
+  than 10% off at 59 records, holding 0.0995% of the stock at the median
+  record and at most 4.86%. The total's yearly mean stays within 1.3%. The pipeline's predictions
   use the annual-mean operator and do not change; what the approximation
   costs them is measured separately (note 0007, part 5).
 

@@ -400,7 +400,8 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
     Cost: _dX switches its forcing 12 times a year, at each calendar month
     (soil_diskin.compartmental_models.month_index), so the stiff solver takes
     millions of steps to cover a 350 kyr spin-up: about 6 minutes on oort, which
-    is why this is opt-in via RUN_SLOW_TESTS=1. Until item 84 the month index
+    is why this is opt-in via RUN_SLOW_TESTS=1. The numerical control adds about
+    a minute. Until item 84 the month index
     ran through the twelve months inside every month, 144 switches a year; that
     hid the seasons and took about 20 minutes.
 
@@ -411,7 +412,10 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
     headroom while still catching a genuinely wrong analytical solution. That
     holds only if the tracers are solved well inside it. The labeled and
     unlabeled runs are solved apart, so their errors add: at LSODA's defaults
-    (rtol 1e-3, atol 1e-6) F_new missed the analytical one by up to 1.6e-3. At
+    (rtol 1e-3, atol 1e-6) and under the old month index F_new missed the
+    analytical one by up to 1.6e-3. (With the calendar month the default solve
+    passes these physics bounds, so test_tracer_solves_match_a_tighter_reference
+    checks the solve against a tighter one from the same start.) At
     rtol = atol = 1e-8, with the spin-up at its defaults as here, F_new misses by
     at most 6.4e-4 and the total drifts at most 3.7e-4 (measured on oort, note
     0007 part 5, job j_fvz0jn, scipy 1.15.3).
@@ -478,6 +482,31 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         cls.fnew_analytical = np.asarray(
             calc_age_dist_cdf(cls.M, cls.I_bar, cls.ages)
         ).reshape(-1)
+        # The same two solves, tighter, from the same start: the numerical
+        # control (about 1 minute more on oort).
+        lab_r = solve_ivp(cls.model._dX, (0, cls.ages[-1]), np.zeros(n),
+                          method='LSODA', rtol=1e-10, atol=1e-10,
+                          t_eval=cls.ages).y.sum(axis=0)
+        unl_r = solve_ivp(cls.model_no_input._dX, (0, cls.ages[-1]), cls.X_spun,
+                          method='LSODA', rtol=1e-10, atol=1e-10,
+                          t_eval=cls.ages).y.sum(axis=0)
+        cls.total_reference = lab_r + unl_r
+        cls.fnew_reference = lab_r / cls.total_reference
+
+    def test_tracer_solves_match_a_tighter_reference(self):
+        """Numerical control: the 1e-8 tracer solves against the same solves at 1e-10, from the same start.
+
+        The physics bounds here leave room for the solver's error: on the
+        calendar month a default-tolerance tracer misses the reference by only
+        2.3e-4 in F_new, inside the 1e-3 bound. This checks the integration
+        itself. Measured (item 84 review, oort job j_smfqtj): at 1e-8, F_new
+        within 4.8e-8 of a 1e-11 solve and the total within 5.1e-8; at the
+        default tolerance, 2.3e-4 and 4.9e-4. The 1e-10 reference is within
+        7.9e-10 of a 1e-12 solve. 1e-6 leaves 20x headroom and fails the
+        default solve by over 200x.
+        """
+        np.testing.assert_allclose(self.fnew_simulated, self.fnew_reference, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_reference, rtol=1e-6)
 
     def test_spinup_total_carbon_matches_analytical_steady_state(self):
         """Total spun-up carbon must match sum(X_ss), which sets F_new's denominator.
@@ -515,16 +544,20 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         One phase of the orbit cannot be compared with X_ss: with real seasons
         the fastest pool, Litter1, swings 24% over a year (42% in its worst
         layer), so one phase measures the season, not the spin-up. Its mean
-        over the year, sampled 96 times, is what X_ss stands for. Measured
-        (item 84, j_hpcksh): every pool's yearly mean within 2.1% of X_ss, the
-        largest in Litter1, the rest within 0.6%; the exact orbit
-        (notebooks/experimental/monthly_orbit.py) gives the same 2.1%. The 10%
-        is the bound this test had for the single phase under the old
-        144-a-year forcing, kept, and it is set for this site. It does not hold
-        at every site: across the 101 Balesdent records Litter1's yearly mean,
-        summed over layers, is more than 10% from X_ss at 50 (up to 110%;
-        Litter2 and Litter3 at 10 and 12), small pools holding at most 4.9% of
-        the stock (note 0007 part 5).
+        over the year, sampled 96 times, is what X_ss stands for. The check is
+        on each of the 70 single layer-pool cells. Measured (item 84,
+        j_hpcksh): every cell's yearly mean within 2.1% of X_ss, the largest in
+        a Litter1 layer, the rest within 0.6%; the exact orbit
+        (notebooks/experimental/monthly_orbit.py) gives the same 2.1% (1.1% for
+        Litter1 summed over its layers). The 10% is the bound this test had for
+        the single phase under the old 144-a-year forcing, kept, and it is set
+        for this site. It does not hold at every site (note 0007 part 5): across
+        the 101 Balesdent records some single cell is more than 10% from X_ss at
+        59 records, and those cells hold 0.0995% of the stock at the median
+        record and at most 4.86%. Summed over layers, Litter1 is more than 10%
+        off at 50 records (up to 110%; Litter2 and Litter3 at 10 and 12), and
+        the pools over 10% hold 0% of the stock at the median record and at
+        most 5.30%.
         """
         X_ss = np.linalg.solve(-self.M, self.I_bar)
         np.testing.assert_allclose(self.last_year[:, :-1].mean(axis=1), X_ss,
@@ -535,8 +568,8 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
 
         The two are one linear system split in two, so their sum is one full run
         from the spun-up state. With tight tracer solves it moves at most 3.7e-4
-        from its age-10 value (j_fvz0jn); at the solver's defaults it moved 1.7e-3, which
-        1e-3 catches.
+        from its age-10 value (j_fvz0jn); at the solver's defaults and under the
+        old month index it moved 1.7e-3, which 1e-3 catches.
         """
         total = self.labeled_C + self.unlabeled_C
         np.testing.assert_allclose(total, total[0], rtol=1e-3)

@@ -29,7 +29,7 @@ Run from the repo root (item 84, docs/decisions/0007-old-checks.md part 5):
 writes one row per Balesdent record and model: F_new from the annual mean and
 from the calendar month at the record's labeling duration, each pool's
 yearly-mean offset from X_ss, the total's, and a check that the orbit is the
-model's own. For CLM4.5 a pool's offset is that of its sum over the 10 layers;
+model's own. For CLM4.5 a pool's offset is that of its sum over its layers;
 largest_cell_offset and stock_share_over_10pct look instead at the 70 single
 layer-pool cells (the largest cell offset, and the share of the stock in cells
 more than 10% off), and stock_share_in_pools_over_10pct at the 7 summed pools.

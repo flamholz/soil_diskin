@@ -171,7 +171,11 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     apart, each carried an error that did not cancel: their sum fell 0.9% to
     2.1% below steady state, and F_new moved by up to 1.7e-2 (item 84, oort
     jobs j_myxctl and j_ahbpzm). The spin-up keeps the default (2 s on oort;
-    17 s at 1e-8).
+    17 s at 1e-8). Those failures were under the old 144-a-year month index.
+    With the calendar month the default-tolerance solve passes the physics
+    bounds below too (item 84 review, job j_ggwuap), so they cannot vouch for
+    the integration: test_tracer_solves_match_a_tighter_reference does, against
+    the same solves at 1e-11 from the same spun-up state.
 
     Ages are capped at 200 yr because JSBACH's slowest mode has an e-folding
     time of only ~167 yr, so F_new saturates at 1.0 well before then; beyond
@@ -232,6 +236,13 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         cls.labeled_C = lab_m.y.sum(axis=0)
         cls.unlabeled_C = unl_m.y.sum(axis=0)
         cls.fnew_monthly = cls.labeled_C / (cls.labeled_C + cls.unlabeled_C)
+        # (c) the same two solves, tighter, from the same start: the numerical control.
+        lab_r = solve_ivp(cls.model._dX, (0, cls.AGES[-1]), np.zeros(n),
+                          method='LSODA', rtol=1e-11, atol=1e-11, t_eval=cls.AGES).y.sum(axis=0)
+        unl_r = solve_ivp(cls.model_no_input._dX, (0, cls.AGES[-1]), cls.X_spun,
+                          method='LSODA', rtol=1e-11, atol=1e-11, t_eval=cls.AGES).y.sum(axis=0)
+        cls.total_reference = lab_r + unl_r
+        cls.fnew_reference = lab_r / cls.total_reference
 
     def test_fnew_is_informative_over_the_tested_ages(self):
         """Guard against a vacuous comparison: F_new must not be pinned at 0 or 1."""
@@ -256,7 +267,10 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         headroom. Across the 101 Balesdent records the cost at each labeling
         duration has median 1.0e-3 and at most 9.2e-3 (job j_h2bkbp). (This
         test once allowed 2.5e-2, crediting a gap of 1.5e-2 at 200 yr to the
-        annual-mean approximation; that gap was the default-tolerance solve.)
+        annual-mean approximation; that gap was the default-tolerance solve,
+        under the old month index. With the calendar month a default solve
+        stays inside 2e-3 (j_ggwuap); test_tracer_solves_match_a_tighter_reference
+        checks the solve.)
         """
         np.testing.assert_allclose(self.fnew_analytical, self.fnew_monthly,
                                    atol=2e-3)
@@ -278,8 +292,24 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         state, and it differs from sum(X_ss) by the orbit's phase, the spin-up's
         own error and the solver's: measured within 0.13% over the tested ages
         (item 84, note 0007 part 5, j_fvz0jn). 5e-3 leaves over 3x
-        headroom. At LSODA's default tolerance the two runs fell up to 2.1%
-        below and failed the 2e-2 this test once allowed.
+        headroom. At LSODA's default tolerance and under the old month index the
+        two runs fell up to 2.1% below and failed the 2e-2 this test once
+        allowed; with the calendar month they pass it (j_ggwuap), so the
+        numerical control below is what checks the solve.
         """
         total = self.labeled_C + self.unlabeled_C
         np.testing.assert_allclose(total, self.X_ss.sum(), rtol=5e-3)
+
+    def test_tracer_solves_match_a_tighter_reference(self):
+        """Numerical control: the 1e-8 tracer solves against the same solves at 1e-11, from the same start.
+
+        The physics bounds above leave room for the solver's error, so on the
+        calendar month a default-tolerance solve passes them too. This checks
+        the integration itself. Measured (item 84 review, oort job j_jc9whx):
+        at 1e-8, F_new within 3.7e-8 of the reference and the total within
+        6.7e-8; at the default tolerance, 1.4e-3 and 2.2e-3. The reference
+        itself is within 2.1e-9 of a 1e-10 solve and 3.2e-10 of a 1e-12 one.
+        1e-6 leaves 15x headroom and fails the default solve by over 1000x.
+        """
+        np.testing.assert_allclose(self.fnew_monthly, self.fnew_reference, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(self.labeled_C + self.unlabeled_C, self.total_reference, rtol=1e-6)

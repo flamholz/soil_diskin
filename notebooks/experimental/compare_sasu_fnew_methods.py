@@ -89,9 +89,7 @@ def tracer_fnew(model, model_no_input, start, duration, rtol=None, atol=None):
     stock at the same point of the year, which is what F_new is a fraction of.
 
     Using the built-in _dX rather than a local reimplementation keeps this in
-    sync with the model definition. It costs ~37x more per RHS evaluation than
-    an equivalent pure-numpy closure, because _dX does an xarray lookup
-    (`self.I[t_ind, :].values`) on every call.
+    sync with the model definition.
     """
     kwargs = {}
     if rtol is not None:
