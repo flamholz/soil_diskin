@@ -5,7 +5,6 @@ import jax.numpy as jnp
 import jax
 
 from collections import namedtuple
-from fractions import Fraction
 from jax import numpy as jnp
 from jax import scipy as jsp
 from scipy.linalg import block_diag, expm
@@ -1126,10 +1125,9 @@ class JSBACH(CompartmentalModel):
         other months, and it jumped from age 0.3 to 1 without seeing May; item 84, review 2.)
 
         The ages are exact at both ends, 0.01 and tmax (np.logspace's round trip through log10 gave 5.000000000000001
-        for 5, whose entry date falls in the December before). Each entry date's month is that of the exact
-        difference of the two doubles t_obs and a; where the rounded difference lands on a month's first double
-        but the exact one is below it, the carbon entered in the month before, as month_index has it for the double
-        below an edge. Until item 84 pA ran an impulse forward from January and took ages as forward dates, which
+        for 5, whose entry date falls in the December before). Each entry date is the difference t_obs - a as the
+        double gives it: observed at 0.1, carbon 1.1 years old entered on 1 January, as meant, though the exact
+        difference of the doubles 0.1 and 1.1 is a hair before it. Until item 84 pA ran an impulse forward from January and took ages as forward dates, which
         is the stock's age distribution only if the climate and the input do not change through the year.
 
         Args:
@@ -1142,11 +1140,7 @@ class JSBACH(CompartmentalModel):
         ages = np.logspace(-2, np.log10(tmax), 1000)
         ages[0], ages[-1] = 0.01, tmax
         entry = t_obs - ages
-        below = np.nextafter(entry, -np.inf)
-        on_edge = month_index(below) != month_index(entry)
-        rounded_up = np.array([edge and Fraction(t_obs) - Fraction(a) < Fraction(s)
-                               for edge, a, s in zip(on_edge, ages, entry)], dtype=bool)
-        entry_month = month_index(np.where(rounded_up, below, entry))
+        entry_month = month_index(entry)
 
         AK = self.A @ self.K  # A K[m] for each month m
         whole = [expm(AK[m] / 12) for m in range(12)]  # a whole month

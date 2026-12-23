@@ -194,12 +194,12 @@ def test_jsbach_pA_takes_the_oldest_input_from_the_age_asked_for(tmax, t_obs, mo
 
 
 # A real neighbour of a month edge keeps the month month_index gives it: the double just above 5 years entered just
-# before 1 January (December, 12), the one just below just after (January, 1). And the entry date is the exact
-# difference of the doubles: the double 1.1 minus the double 0.1 is 1 + 8.3e-17, so carbon of age 1.1 observed at
-# 0.1 entered just before 1 January, in December, though the rounded difference is exactly 1.
+# before 1 January (December, 12), the one just below just after (January, 1). Observed at 0.1, carbon 1.1 years old
+# entered on 1 January, as meant (the rounded difference is -1.0; the exact difference of the doubles 0.1 and 1.1 is a
+# hair before it); a millionth of a year older, in December, a millionth younger, in January.
 @pytest.mark.parametrize('tmax, t_obs, month', [(np.nextafter(5.0, np.inf), 0.0, 12),
                                                 (np.nextafter(5.0, -np.inf), 0.0, 1),
-                                                (1.1, 0.1, 12)])
+                                                (1.1, 0.1, 1), (1.1 + 1e-6, 0.1, 12), (1.1 - 1e-6, 0.1, 1)])
 def test_jsbach_pA_entry_month_of_ages_next_to_a_month_edge(tmax, t_obs, month):
     ratio = jsbach().pA(tmax, t_obs=t_obs)[-1] / jsbach(inputs=np.ones(12)).pA(tmax, t_obs=t_obs)[-1]
     assert ratio == pytest.approx(month, rel=1e-12)
