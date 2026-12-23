@@ -151,7 +151,7 @@ tracks the seasons most closely), Litter3 3.2%, SOM1 2.5%, Litter2 2.1%, CWD
 twelve months inside every month, which hid the seasons: Litter1 swung 5.3%.
 
 The steady-state assertions are therefore: the total — the quantity
-$F_{new}$ is normalized by, which lands 8.5e-5 from its steady state — within
+$F_{new}$ is normalized by, which lands 3.3e-4 from its steady state — within
 rtol 5e-3; each pool within 1e-2 of where it stood one year earlier (spun up
 onto its orbit); and each pool's mean over the last spun-up year within 1e-1
 of $X_{ss}$ (measured: 2.1% at most, in Litter1).
@@ -176,8 +176,17 @@ of $X_{ss}$ (measured: 2.1% at most, in Litter1).
   as do `CLM5_jax._dX` and JSBACH's `_dX`, `_impulse` and `pA`. The validation
   was re-run: at Balesdent site 19 the analytical $F_{new}$ is within 1.3e-4 of
   the monthly-forced tracer when spin-up and tracers are solved at 1e-8 (6.4e-4
-  with the test's default-tolerance spin-up); ACROSS_SITES_NOTE. The
-  pipeline's predictions use the annual-mean operator and do not change.
+  with the test's default-tolerance spin-up), and the exact yearly orbit
+  ([`notebooks/experimental/monthly_orbit.py`](../../../notebooks/experimental/monthly_orbit.py),
+  no solver) gives the same 1.3e-4. That site's cost is among the smallest.
+  Across the 101 Balesdent records the annual-mean approximation moves
+  $F_{new}$ at the labeling duration by a median 1.6e-3 and at most 2.1e-2
+  (JSBACH: 1.0e-3 and 9.2e-3), and Litter1's yearly mean, summed over
+  layers, sits more than 10% from $X_{ss}$ at 50 records, up to 110%
+  (Litter2 and Litter3 at 10 and 12; the pools over 10% hold at most 4.9% of
+  the stock, the total's yearly mean within 1.3%). The pipeline's predictions
+  use the annual-mean operator and do not change; what the approximation
+  costs them is measured separately (note 0007, part 5).
 
 - **Pipeline.** `results/04_model_predictions/CLM45.csv` (the full CDF grid) is
   no longer written. Nothing reads it, but the Snakefile still lists it as an

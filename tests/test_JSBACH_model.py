@@ -162,6 +162,10 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         seasons are real; see test_analytical_matches_monthly_forced_tracer for
         what the annual mean costs.
 
+    The scheduled predictions (notebooks/04_JSBACH_model_predictions.py) use the
+    annual-mean operator. What that costs them across the Balesdent records is
+    measured separately (note 0007 part 5); this class checks one site.
+
     The monthly-forced tracers are solved at rtol = atol = 1e-8. At LSODA's
     default tolerance (rtol 1e-3) the labeled and the unlabeled runs, solved
     apart, each carried an error that did not cancel: their sum fell 0.9% to
@@ -243,12 +247,15 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     def test_analytical_matches_monthly_forced_tracer(self):
         """Analytical CDF survives the model's real monthly-varying forcing.
 
-        Measured on oort with the calendar month (item 84, note 0007 part 5, job
-        j_ytqs4i): 1.9e-4 to 7.2e-4 over the tested ages, the largest at 5 yr.
-        With the spin-up also at 1e-8 it is 1.5e-4 to 6.8e-4: that is the real
-        cost of the annual-mean approximation, which the old 144-a-year month
-        index hid (2e-5 under it). 2e-3 leaves nearly 3x headroom. (This test
-        once allowed 2.5e-2, crediting a gap of 1.5e-2 at 200 yr to the
+        Measured on oort with the calendar month, as this test runs (item 84,
+        note 0007 part 5, job j_fvz0jn): at most 8.5e-4 over the tested ages.
+        The exact yearly orbit (notebooks/experimental/monthly_orbit.py, no
+        solver, job j_kuw7e8) puts the real cost of the annual-mean
+        approximation here at 1.6e-4 to 7.9e-4, the largest at 5 yr; the old
+        144-a-year month index hid it (2e-5 under it). 2e-3 leaves over 2x
+        headroom. Across the 101 Balesdent records the cost at each labeling
+        duration has median 1.0e-3 and at most 9.2e-3 (job j_h2bkbp). (This
+        test once allowed 2.5e-2, crediting a gap of 1.5e-2 at 200 yr to the
         annual-mean approximation; that gap was the default-tolerance solve.)
         """
         np.testing.assert_allclose(self.fnew_analytical, self.fnew_monthly,
@@ -258,8 +265,9 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         """Monthly-forced spin-up lands on sum(X_ss), the F_new denominator.
 
         The monthly-forced system settles onto a yearly orbit rather than a
-        fixed point, and the spun-up state is one phase of that orbit: its
-        total lands 0.28% from sum(X_ss) (item 84, note 0007 part 5).
+        fixed point, and the spun-up state is one phase of that orbit, on 1
+        January: its total lands 0.09% from sum(X_ss) (item 84, note 0007
+        part 5, j_fvz0jn).
         """
         np.testing.assert_allclose(self.X_spun.sum(), self.X_ss.sum(), rtol=2e-2)
 
@@ -268,8 +276,8 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
 
         The system is linear, so the sum is the full model run from the spun-up
         state, and it differs from sum(X_ss) by the orbit's phase, the spin-up's
-        own error and the solver's: measured 0.12% to 0.15% below over the
-        tested ages (item 84, note 0007 part 5, j_ytqs4i). 5e-3 leaves over 3x
+        own error and the solver's: measured within 0.13% over the tested ages
+        (item 84, note 0007 part 5, j_fvz0jn). 5e-3 leaves over 3x
         headroom. At LSODA's default tolerance the two runs fell up to 2.1%
         below and failed the 2e-2 this test once allowed.
         """

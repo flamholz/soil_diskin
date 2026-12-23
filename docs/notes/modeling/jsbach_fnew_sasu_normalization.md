@@ -86,13 +86,12 @@ at LSODA's default tolerance, and the labeled and unlabeled runs, solved apart,
 each carried an error that did not cancel (note 0007, part 2).
 
 Measured again with both fixes of item 84 (note 0007, part 5), at the same
-cell and ages, with the tracers at rtol = atol = 1e-8 and `_dX` taking the
-calendar month:
+cell and ages, with `_dX` taking the calendar month:
 
-| spin-up | \|analytical − monthly-forced tracer\| |
+| ground truth | \|analytical − monthly-forced\| |
 | --- | --- |
-| default tolerance (as the test runs it) | 1.9e-4 – 7.2e-4 |
-| rtol 1e-8 | 1.5e-4 – 6.8e-4 |
+| tracers at 1e-8, spin-up at the default tolerance to a whole year (as the test runs it) | up to 8.5e-4 |
+| the exact yearly orbit ([`monthly_orbit.py`](../../../notebooks/experimental/monthly_orbit.py), no solver) | 1.6e-4 – 7.9e-4 |
 
 The second row is the approximation's real cost, largest at the youngest ages.
 It is systematic, and it is Jensen's inequality: $X_{ss} = -(A\bar K)^{-1}\bar I$
@@ -106,6 +105,15 @@ $$
 swings over the seasonal cycle. Until item 84, `_dX` ran through the twelve
 months inside every month, 144 times a year, which hid the seasons: the cost
 then measured 2e-5. For CLM4.5 at the same cell the cost is 1.3e-4.
+
+Across the 101 Balesdent records the cost at each labeling duration has a
+median of 1.0e-3 and is at most 9.2e-3 (CLM4.5: 1.6e-3 and 2.1e-2). Pool by
+pool, the below-ground water-soluble non-woody litter pool's yearly mean sits
+more than 10% from $X_{ss}$ at 2 records (up to 13.3%; it holds under 0.5% of
+the stock), every other pool within 10%, and the total's yearly mean within
+0.44% (note 0007, part 5; CLM4.5's Litter1 is over 10% at 50 records). The
+predictions use the annual-mean operator; what the approximation costs them
+is measured separately.
 
 ---
 
@@ -134,7 +142,7 @@ separates the two error sources:
 | ground truth | agreement | what it isolates |
 | --- | --- | --- |
 | tracer on the **same annual-mean operator** | ~1e-11 | the analytical solution itself |
-| tracer on the model's own **`_dX`** | 1.9e-4 – 7.2e-4 (tracers at 1e-8, calendar month) | the annual-mean approximation and the spin-up |
+| tracer on the model's own **`_dX`** | up to 8.5e-4 (tracers at 1e-8, calendar month) | the annual-mean approximation and the spin-up |
 
 Tolerances are set from those measurements, not by taste, and the measured
 values are recorded in the test docstrings.
@@ -148,7 +156,7 @@ Additional guards:
 - Total carbon during labeling is asserted against $\mathbf{1}^{\mathsf T}X_{ss}$
   (rtol 5e-3, since item 84). Under monthly forcing the system rides a yearly
   orbit, and the spun-up state is one phase of it. With the tracers at 1e-8 and
-  the calendar month the totals sit 0.12% to 0.15% below $X_{ss}$ (note 0007,
+  the calendar month the totals sit within 0.13% of $X_{ss}$ (note 0007,
   part 5); the 1.2% spread first measured here was the default-tolerance solve.
 
 The class skips cleanly if the JSBACH forcing files are absent, since

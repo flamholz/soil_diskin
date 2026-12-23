@@ -286,8 +286,11 @@ class TestCLM45FnewAccuracy(unittest.TestCase):
     Both are evaluated on the annual-mean operator M = A K_bar - V, so this
     isolates the accuracy of the analytical solution. The separate question of
     whether the annual mean stands in for the model's monthly-varying forcing is
-    covered by notebooks/experimental/compare_sasu_fnew_methods.py (max
-    difference 3.9e-3 across the 99 sites).
+    covered by TestCLM45FnewAccuracyMonthlyForcing below and by
+    notebooks/experimental/compare_sasu_fnew_methods.py: with the calendar
+    month, F_new at each record's labeling duration moves by a median 1.6e-3
+    and at most 2.1e-2 across the 101 Balesdent records (item 84, note 0007
+    part 5, job j_1mf3nv).
     """
 
     # Balesdent (2018) site 19: Amazon, and one of the longest labeling
@@ -403,14 +406,22 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
 
     The tolerance here is set by physics: replacing the monthly forcing with its
     annual mean shifts F_new by 1.3e-4 at this site when the spin-up and the
-    tracers are both solved at 1e-8 (ACROSS_SITES_NOTE), so rtol=1e-3 leaves
+    tracers are both solved at 1e-8, and by 1.3e-4 too on the exact orbit
+    (notebooks/experimental/monthly_orbit.py, job j_kosupf), so rtol=1e-3 leaves
     headroom while still catching a genuinely wrong analytical solution. That
     holds only if the tracers are solved well inside it. The labeled and
     unlabeled runs are solved apart, so their errors add: at LSODA's defaults
     (rtol 1e-3, atol 1e-6) F_new missed the analytical one by up to 1.6e-3. At
     rtol = atol = 1e-8, with the spin-up at its defaults as here, F_new misses by
-    at most 6.4e-4 and the total drifts at most 3.3e-4 (measured on oort, note
-    0007 part 5, scipy 1.15.3).
+    at most 6.4e-4 and the total drifts at most 3.7e-4 (measured on oort, note
+    0007 part 5, job j_fvz0jn, scipy 1.15.3).
+
+    This site's cost is among the smallest. Across the 101 Balesdent records the
+    annual-mean approximation moves F_new at the labeling duration by a median
+    1.6e-3 and at most 2.1e-2 for CLM4.5, and by a median 1.0e-3 and at most
+    9.2e-3 for JSBACH (exact orbit, job j_h2bkbp). The scheduled predictions
+    (notebooks/04_CLM45_model_predictions.py) use the annual-mean operator; what
+    this costs them is measured separately.
     """
 
     LAT, LON = TestCLM45FnewAccuracy.LAT, TestCLM45FnewAccuracy.LON
@@ -475,8 +486,8 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         fixed point, so individual pools swing about the annual-mean steady
         state (see the yearly-mean test below). The total, which is the
         quantity F_new is normalized by, is far steadier: the spun-up total lands
-        8.5e-5 from sum(X_ss) (item 84, note 0007 part 5), so 5e-3 holds a wide
-        margin.
+        3.3e-4 from sum(X_ss) (item 84, note 0007 part 5, j_fvz0jn), so 5e-3
+        holds a wide margin.
         """
         X_ss = np.linalg.solve(-self.M, self.I_bar)
         np.testing.assert_allclose(self.X_spun.sum(), X_ss.sum(), rtol=5e-3)
@@ -489,7 +500,8 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         with the same phase a year earlier. Measured on the correct month at the
         spin-up's default tolerance (item 84, note 0007 part 5, oort job
         j_hpcksh): every pool within 2.0e-3 of its value a year before, the
-        largest in Litter1; SPINUP_PERIODIC_RTOL_NOTE. 1e-2 leaves 5x headroom.
+        largest in Litter1. With the spin-up at 1e-8 the same check gives
+        1.7e-8, so the 2.0e-3 is the solver's. 1e-2 leaves 5x headroom.
         A slow pool still drifting barely moves in one year, so this check
         catches a state off its orbit; the yearly-mean check below catches a
         state off the steady state.
@@ -505,8 +517,14 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         layer), so one phase measures the season, not the spin-up. Its mean
         over the year, sampled 96 times, is what X_ss stands for. Measured
         (item 84, j_hpcksh): every pool's yearly mean within 2.1% of X_ss, the
-        largest in Litter1, the rest within 0.6%. The 10% is the bound this
-        test had for the single phase under the old 144-a-year forcing, kept.
+        largest in Litter1, the rest within 0.6%; the exact orbit
+        (notebooks/experimental/monthly_orbit.py) gives the same 2.1%. The 10%
+        is the bound this test had for the single phase under the old
+        144-a-year forcing, kept, and it is set for this site. It does not hold
+        at every site: across the 101 Balesdent records Litter1's yearly mean,
+        summed over layers, is more than 10% from X_ss at 50 (up to 110%;
+        Litter2 and Litter3 at 10 and 12), small pools holding at most 4.9% of
+        the stock (note 0007 part 5).
         """
         X_ss = np.linalg.solve(-self.M, self.I_bar)
         np.testing.assert_allclose(self.last_year[:, :-1].mean(axis=1), X_ss,
@@ -516,8 +534,8 @@ class TestCLM45FnewAccuracyMonthlyForcing(unittest.TestCase):
         """labeled + unlabeled stays put, so the F_new denominator is stable.
 
         The two are one linear system split in two, so their sum is one full run
-        from the spun-up state. With tight tracer solves it moves at most 3.3e-4
-        from its age-10 value; at the solver's defaults it moved 1.7e-3, which
+        from the spun-up state. With tight tracer solves it moves at most 3.7e-4
+        from its age-10 value (j_fvz0jn); at the solver's defaults it moved 1.7e-3, which
         1e-3 catches.
         """
         total = self.labeled_C + self.unlabeled_C

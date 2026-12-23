@@ -42,17 +42,30 @@ so this script does not depend on M being well conditioned.
 We evaluate it via an eigendecomposition of M, so all 1000 output times cost
 one 70x70 decomposition.
 
-Validation (site 0, against a numerical tracer driven by the monthly-varying
-forcing of CLM5._dX, solved at rtol 1e-8): agreement to SITE0_NOTE in F_new at
-t = 4-200 yr, and F_new(1e6) = 1.0 exactly.
+Validation (site 0, against numerical tracers driven by the monthly forcing
+of CLM5._dX, solved at rtol 1e-8, as compare_sasu_fnew_methods.py runs them:
+labeled over labeled + unlabeled, the unlabeled from the yearly orbit's state
+on 1 January): agreement to 5.7e-3 in F_new at t = 4-200 yr (see the note on
+the monthly forcing below), and F_new(1e6) = 1.0 exactly.
 
 Note on the monthly forcing: CLM5._dX takes the calendar month,
 `int((t % 1) * 12)` (soil_diskin.compartmental_models.month_index), so the
 forcing has real seasons and the system rides a yearly orbit about the steady
 state of the annual-mean operator used here. Until item 84 it took
 `int((t % (1/12)) * 144)`, which ran through all 12 months inside each month,
-144 times a year; that hid the seasons, and the agreement quoted above was
-measured under it. See docs/decisions/0007-old-checks.md, part 5.
+144 times a year; that hid the seasons, and this note then quoted an
+agreement of ~2e-4 at site 0 (5.9e-4 when measured again under it, dividing
+the labeled tracer by sum(X_ss)). With the calendar month and the stock at the
+same point of the year, the analytical F_new at site 0 is 3.5e-3 to 5.7e-3
+below the tracer at t = 4-200 yr, as it is below the exact yearly orbit
+(notebooks/experimental/monthly_orbit.py, no solver; item 84 job j_kuw7e8).
+Across the 101 Balesdent
+records the annual mean moves F_new at the labeling duration by a median
+1.6e-3 and at most 2.1e-2, and Litter1's yearly mean sits more than 10% from
+X_ss at 50 of them. This script uses the annual-mean operator, as the
+scheduled notebooks/04_CLM45_model_predictions.py does; what the approximation
+costs these predictions is measured separately. See
+docs/decisions/0007-old-checks.md, part 5.
 
 Run from the repo root:
     python notebooks/experimental/04_CLM45_model_predictions_sasu.py
