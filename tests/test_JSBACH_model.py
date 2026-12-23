@@ -157,13 +157,22 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
         analytical solution itself (agreement ~1e-11);
       * against a tracer driven by the model's own _dX, i.e. the real
         monthly-varying forcing -> additionally absorbs the cost of replacing
-        that forcing with its annual mean (2.3e-3 at 5 yr growing to 1.5e-2 at
-        200 yr; see test_analytical_matches_monthly_forced_tracer).
+        that forcing with its annual mean. _dX cycles its twelve months 144
+        times a year (notebooks/experimental/04_CLM45_model_predictions_sasu.py),
+        far faster than any pool turns over, so that cost is small; see
+        test_analytical_matches_monthly_forced_tracer.
+
+    The monthly-forced tracers are solved at rtol = atol = 1e-8. At LSODA's
+    default tolerance (rtol 1e-3) the labeled and the unlabeled runs, solved
+    apart, each carried an error that did not cancel: their sum fell 0.9% to
+    2.1% below steady state, and F_new moved by up to 1.7e-2 (item 84, oort
+    jobs j_myxctl and j_ahbpzm). The spin-up keeps the default, since the
+    tight one takes 15 times as long (150 s).
 
     Ages are capped at 200 yr because JSBACH's slowest mode has an e-folding
     time of only ~167 yr, so F_new saturates at 1.0 well before then; beyond
-    ~1000 yr the comparison would be trivially satisfied. 90 of the 99
-    Balesdent sites have labeling durations within this informative range.
+    ~1000 yr the comparison would be trivially satisfied. 92 of the 101
+    Balesdent records have labeling durations within this informative range.
     """
 
     # Same grid cell as the CLM4.5 F_new test (Balesdent site 19, Amazon).
@@ -211,9 +220,9 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
                          method='LSODA', t_eval=[t_spin])
         cls.X_spun = spin.y[:, -1]
         lab_m = solve_ivp(cls.model._dX, (0, cls.AGES[-1]), np.zeros(n),
-                          method='LSODA', t_eval=cls.AGES)
+                          method='LSODA', rtol=1e-8, atol=1e-8, t_eval=cls.AGES)
         unl_m = solve_ivp(cls.model_no_input._dX, (0, cls.AGES[-1]), cls.X_spun,
-                          method='LSODA', t_eval=cls.AGES)
+                          method='LSODA', rtol=1e-8, atol=1e-8, t_eval=cls.AGES)
         cls.labeled_C = lab_m.y.sum(axis=0)
         cls.unlabeled_C = unl_m.y.sum(axis=0)
         cls.fnew_monthly = cls.labeled_C / (cls.labeled_C + cls.unlabeled_C)
@@ -232,18 +241,15 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     def test_analytical_matches_monthly_forced_tracer(self):
         """Analytical CDF survives the model's real monthly-varying forcing.
 
-        The tolerance is set by the annual-mean approximation, not by numerical
-        precision, and it is looser than the CLM4.5 equivalent for a real
-        reason. X_ss = -(A K_bar)^-1 I_bar averages K before inverting, which is
-        not the same as averaging the inverse, and JSBACH's climate modifier
-        k_clim = exp(b1 T + b2 T^2) (1 - exp(gamma P)) swings strongly over the
-        seasonal cycle. The resulting bias grows with age: measured 2.3e-3 at
-        5 yr, 9.2e-3 at 25 yr and 1.5e-2 at 200 yr, versus ~4e-5 for CLM4.5 at
-        the same grid cell. 2.5e-2 leaves roughly 1.7x headroom over the worst
-        age tested.
+        Measured on oort (item 84, j_ahbpzm): 2.6e-4 to 3.6e-4 over the tested
+        ages. Nearly all of it is the spun-up start of the unlabeled run, 0.14%
+        off steady state at the spin-up's default tolerance: with the spin-up
+        also at 1e-8 the gap is 2e-5. 2e-3 leaves over 5x headroom. (This test
+        once allowed 2.5e-2, crediting a gap of 1.5e-2 at 200 yr to the
+        annual-mean approximation; that gap was the default-tolerance solve.)
         """
         np.testing.assert_allclose(self.fnew_analytical, self.fnew_monthly,
-                                   atol=2.5e-2)
+                                   atol=2e-3)
 
     def test_spinup_total_carbon_matches_analytical_steady_state(self):
         """Monthly-forced spin-up lands on sum(X_ss), the F_new denominator.
@@ -257,8 +263,11 @@ class TestJSBACHFnewAccuracy(unittest.TestCase):
     def test_total_carbon_is_conserved_during_labeling(self):
         """labeled + unlabeled stays near steady state, so F_new's denominator holds.
 
-        Each age samples a different phase of the periodic orbit, so the totals
-        spread by up to 1.2% rather than being exactly equal.
+        The system is linear, so the sum is the full model run from the spun-up
+        state, and it differs from sum(X_ss) by the spin-up's own error and the
+        solver's: measured 0.03% to 0.12% below over the tested ages (item 84,
+        j_ahbpzm). 5e-3 leaves 4x headroom. At LSODA's default tolerance the two
+        runs fell up to 2.1% below and failed the 2e-2 this test once allowed.
         """
         total = self.labeled_C + self.unlabeled_C
-        np.testing.assert_allclose(total, self.X_ss.sum(), rtol=2e-2)
+        np.testing.assert_allclose(total, self.X_ss.sum(), rtol=5e-3)

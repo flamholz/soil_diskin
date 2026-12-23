@@ -11,7 +11,11 @@
 #   constraint [REV]  tests/test_lognormal_constraint_plots.py as REV has it (default HEAD), in a git worktree of
 #               REV, against the 101-record shuffle run (the setup's) and against October's 99-record one
 #               (soil_diskin_tailclass_20261215)
-#   tests       ruff, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
+#   jsbach [REV]  TestJSBACHFnewAccuracy as REV has it (default HEAD), in a git worktree of REV, with this
+#               checkout's JSBACH forcing (data/model_params/JSBACH, not in git) linked in
+#   clmslow     the slow monthly-forced CLM4.5 tracer tests (RUN_SLOW_TESTS=1), the sibling of the JSBACH test, in
+#               this checkout (about an hour)
+#   tests       ruff on the changed tests, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
 #
 # Each stage keeps the files it wrote under results/ and figures/ in DIR/out/<commit>/<stage>/ (paths kept), as
 # note 0006's stages do; compare with the committed outputs by
@@ -63,19 +67,20 @@ steps() {  # run STEPS through the experiment runner; a failed or skipped step f
 
 case "$STAGE" in
 oldtail)
-  git diff --quiet || { echo "the checkout has changes; the patch needs a clean tree" >&2; exit 1; }
+  # Only the code must be the commit's: the stages rewrite tracked outputs under figures/ and results/.
+  git diff --quiet -- . ':!figures' ':!results' || { echo "the checkout's code has changes" >&2; exit 1; }
   trap 'git checkout -- soil_diskin/radiocarbon_utils.py' EXIT
   # The pre-merge tail (2ba0883's load_atm14c): the mean R_14C of the last 50,000 rows in file order.
   sed -i 's/^    return AtmC14(a\[mask\], f\[mask\])$/    return AtmC14(a[mask], f[mask], float(raw_fm[-50_000:].mean()))/' \
     soil_diskin/radiocarbon_utils.py
-  git diff --stat | grep -q '1 insertion' || { echo "the patch did not apply" >&2; exit 1; }
+  git diff --stat -- soil_diskin | grep -q '1 insertion' || { echo "the patch did not apply" >&2; exit 1; }
   $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
   begin
   steps
   ;;
 
 remake)
-  git diff --quiet || { echo "the checkout has changes; the remake needs the commit's code" >&2; exit 1; }
+  git diff --quiet -- . ':!figures' ':!results' || { echo "the checkout's code has changes" >&2; exit 1; }
   $PY -c 'from soil_diskin.radiocarbon_utils import load_atm14c; print("tail", load_atm14c().tail_fm)'
   begin
   steps
@@ -96,8 +101,28 @@ constraint)
   done
   ;;
 
+jsbach)
+  REV=$(git rev-parse --short=7 "${2:-HEAD}")
+  scratch=$(mktemp -d "$OUT/jsbach-$REV-XXXX")
+  git worktree add -q --detach "$scratch" "$REV"
+  mkdir -p "$scratch/data/model_params"
+  ln -s "$PWD/data/model_params/JSBACH" "$scratch/data/model_params/JSBACH"
+  echo "-- TestJSBACHFnewAccuracy at $REV"
+  (cd "$scratch" && $PY -m pytest -q -p no:cacheprovider -rfs --durations=3 tests/test_JSBACH_model.py \
+    -k TestJSBACHFnewAccuracy 2>&1 | grep -E '^E  |^(FAILED|SKIPPED)|passed|failed|s (setup|call) ' || true)
+  git worktree remove --force "$scratch"
+  ;;
+
+clmslow)
+  RUN_SLOW_TESTS=1 $PY -m pytest -q -p no:cacheprovider -rfs --durations=5 tests/test_CLM_models.py \
+    -k TestCLM45FnewAccuracyMonthlyForcing 2>&1 | grep -E '^E  |^(FAILED|SKIPPED)|passed|failed|s (setup|call) ' || true
+  ;;
+
 tests)
-  "$UV_PROJECT_ENVIRONMENT/bin/ruff" check
+  # ruff on the files this note changes (the repository as a whole has 689 findings from before it, at 2c6dbcf);
+  # test_JSBACH_model.py's three (two unused imports, the name I) are from before it too.
+  "$UV_PROJECT_ENVIRONMENT/bin/ruff" check tests/test_lognormal_constraint_plots.py || echo "!! ruff exit $?"
+  "$UV_PROJECT_ENVIRONMENT/bin/ruff" check tests/test_JSBACH_model.py | tail -2 || true
   start=$(date +%s)
   status=0
   $PY -m pytest -q -p no:cacheprovider -rsfE tests > "$OUT/tests.log" 2>&1 || status=$?
@@ -107,7 +132,7 @@ tests)
   ;;
 
 *)
-  echo "usage: $0 oldtail|remake|constraint|tests" >&2
+  echo "usage: $0 oldtail|remake|constraint|jsbach|clmslow|tests" >&2
   exit 2
   ;;
 esac
