@@ -28,7 +28,7 @@ Until item 84 method (1) divided the labeled total by sum(X_ss), the annual-mean
 steady state, rather than by the stock at the same point of the year. Under the
 old month index, which ran through the twelve months inside every month, the
 two barely differed. With the calendar month the stock swings over the year,
-and that measure added the swing: across the 101 records its largest gap to (2)
+and that measure added the swing: across the Balesdent records its largest gap to (2)
 grew from 3.9e-3 to 5.2e-2, and at one 4,000-year record its tracer read
 F_new = 1.025 (note 0007, part 5).
 
