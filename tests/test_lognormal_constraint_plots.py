@@ -1,18 +1,22 @@
 """Both constraint plots run from a populated copy of the bulk shuffle run.
 
-The slopes figure refits the run's observations (original_inputs.csv; October's run
-has 99) under main's atmosphere. The isolines figure reads the run's own fits
+The slopes figure refits the run's observations (original_inputs.csv) under main's
+atmosphere. The isolines figure reads the run's own fits
 (original_refits.csv: model, mean_log_k, sd_log_k), as it did before the merge.
 Each is drawn into a scratch folder. The slopes tables are compared with the committed
 ones byte for byte; the figures' texts now name the shuffle run's inputs instead of
 calling them October's, so their images differ from the committed (October) ones, and
-the test checks that each figure is drawn and says which inputs it shows.
+the test checks that each figure is drawn and says which inputs it shows. The count it
+expects is the agreed cohort's (experiment_run.cohort()), never a number written here:
+the tests asserted October's 99 after item 68 committed the 101-site figures.
 """
 import filecmp
 import shutil
 from pathlib import Path
 
 import pytest
+
+from soil_diskin.experimental.experiment_run import cohort
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = 'results/experimental/bulk_log_rate_shuffle_completed'
@@ -45,7 +49,7 @@ def test_isolines_read_the_run_fits_and_redraw_the_committed_figure(scratch_root
     monkeypatch.setattr(isolines.plt.Figure, 'legend', lambda self, handles, texts, **kw: labels.extend(texts))
     isolines.main()
     assert (scratch_root / 'figures/experimental/lognormal_constraint_isolines.png').stat().st_size > 0
-    assert '99 shuffle-run fits' in labels
+    assert f'{len(cohort())} shuffle-run fits' in labels
 
 
 def test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure(scratch_root, monkeypatch):
@@ -62,4 +66,4 @@ def test_slopes_refit_the_run_inputs_and_redraw_the_committed_figure(scratch_roo
         committed = ROOT / 'figures/experimental' / f'lognormal_constraint_slopes{suffix}'
         assert filecmp.cmp(stem.with_suffix(suffix), committed, shallow=False), suffix
     assert stem.with_suffix('.png').stat().st_size > 0
-    assert any(t.startswith('The 99 bulk-soil inputs of the log-rate shuffle run,') for t in texts)
+    assert any(t.startswith(f'The {len(cohort())} bulk-soil inputs of the log-rate shuffle run,') for t in texts)
