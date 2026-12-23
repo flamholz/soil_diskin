@@ -29,7 +29,7 @@
 #   calendar [REV [EXPECT]]  this checkout's tests/test_month_index.py in a git worktree of REV (default HEAD),
 #               PYTHONPATH and the working directory inside it, with the CLM4.5 global input linked in: before and
 #               after a fix to the month index or to JSBACH.pA
-#   skips STAGE docs/decisions/0007-month-skips.py STAGE (tests, sasu, jsbach or means): which adaptive solves over the
+#   skips STAGE docs/decisions/0007-month-skips.py STAGE (tests, sasu, jsbach, means or notebooks): which adaptive solves over the
 #               calendar-month forcing step over months, against the exact monthly solve; tables in OUT
 #   tests       ruff on the changed tests, then the whole test suite: its log in OUT/tests.log, every skipped and failed test named
 #

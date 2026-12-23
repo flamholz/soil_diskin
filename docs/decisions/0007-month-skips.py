@@ -16,6 +16,10 @@ the exact monthly solve: each month's affine map composed through matrix exponen
              each part costs F_new at the labeling duration (j_fvz0jn's JSBACH gap against the exact table)
   means      at each record, CLM4.5's run from X_ss as .reports/month_clm_means.py did it (j_h0l7on), done exactly,
              against j_h0l7on's table and the exact orbit's yearly means (the table's 5e-4)
+  notebooks  notebooks/experimental/{jsbach,clm}_tracer_test.ipynb as committed (their long pair capped at a month)
+             and with the cap taken out (as before it): their code cells run in order up to the long pair (IPython
+             magics dropped, CSV writes skipped, solve_ivp traced), then each solve and their F_new against the same
+             pipeline done exactly
 
 usage (oort, from the repository's root): python docs/decisions/0007-month-skips.py STAGE [OUT_DIR]
 The jsbach and means stages compare with j_fvz0jn's and j_h0l7on's tables when OUT_DIR holds them
@@ -343,8 +347,56 @@ def stage_means():
     return out, cols
 
 
+NOTEBOOKS = ['notebooks/experimental/jsbach_tracer_test.ipynb', 'notebooks/experimental/clm_tracer_test.ipynb']
+
+
+def notebook_pair(path, capped):
+    """Run a tracer notebook's code cells through its long tracer pair, capped or with the cap taken out; judge it."""
+    import json
+    import scipy.integrate
+    cells = [''.join(c['source']) for c in json.load(open(path))['cells'] if c['cell_type'] == 'code']
+    if not capped:
+        cells = [c.replace(', max_step=1/12)', ')') for c in cells]
+    trace = Trace(orig=scipy.integrate.solve_ivp)
+    ns = {}
+    to_csv, pd.DataFrame.to_csv = pd.DataFrame.to_csv, lambda *a, **k: None
+    imports_solve_ivp = None
+    start = time.time()
+    try:
+        for src in cells:
+            src = '\n'.join(line for line in src.splitlines() if not line.lstrip().startswith('%'))
+            if 'labeled_long = solve_ivp(' in src:
+                imports_solve_ivp = 'solve_ivp' in ns
+                ns['solve_ivp'] = trace.run
+                exec(src, ns)
+                break
+            exec(src, ns)
+    finally:
+        pd.DataFrame.to_csv = to_csv
+    seconds = time.time() - start
+    orbits = {}
+    lab, unl = (judge(c, orbits) for c in trace.calls)
+    labeled = trace.calls[0]['fun'].__self__
+    orbit = orbits[id(labeled)]
+    ts = ns['ts_long']
+    lab_x = exact(orbit, np.zeros(orbit.n), ts)
+    unl_x = exact(YearlyOrbit(np.zeros_like(orbit.b), orbit.M), lab_x[-50:].mean(axis=0), ts)
+    fnew_x = lab_x.sum(1) / (lab_x.sum(1) + unl_x.sum(1))
+    kw = trace.calls[0]['kw']
+    return dict(notebook=os.path.basename(path), max_step=kw.get('max_step', 'none'),
+                imports_solve_ivp=imports_solve_ivp, seconds=round(seconds),
+                labeled_unsampled=f"{lab['unsampled']} of {lab['months']}",
+                unlabeled_unsampled=f"{unl['unsampled']} of {unl['months']}",
+                labeled_total_error=lab['total_error'], unlabeled_total_error=unl['total_error'],
+                fnew_error=float(np.max(np.abs(np.asarray(ns['age_CDF_long']) - fnew_x))))
+
+
 if __name__ == '__main__':
     stage = sys.argv[1]
+    if stage == 'notebooks':
+        show([notebook_pair(path, capped) for capped in (False, True) for path in NOTEBOOKS],
+             'the tracer notebooks\' long pair against the same pipeline done exactly')
+        sys.exit(0)
     out_dir = _CLM['out'] = sys.argv[2] if len(sys.argv) > 2 else '.'
     start = time.time()
     if stage == 'tests':
