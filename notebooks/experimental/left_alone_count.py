@@ -47,9 +47,44 @@ SCENARIOS = (('central', 'turnover', ''), ('q05', 'turnover_q05', '_05'), ('q95'
 
 # ---------------------------------------------------------------- the counter
 
+OUTER = 8  # steps of the piece between a run's last allowed sample and the allowed set's end
+
+
+def allowed_end(scalar, inside, outside):
+    """The allowed x nearest `outside` on the segment from an allowed sample `inside` (scalar finite) to `outside`
+    (scalar NaN), by bisection to the spacing of doubles, and scalar there (its one-sided limit at the end)."""
+    value = scalar(inside)
+    while True:
+        middle = (inside + outside) / 2
+        if middle in (inside, outside):
+            return inside, value
+        at = scalar(middle)
+        if np.isfinite(at):
+            inside, value = middle, at
+        else:
+            outside = middle
+
+
+def outer_piece(scalar, sample, beyond):
+    """The points from an allowed sample (excluded) to the allowed set's end toward `beyond`, a sample outside it:
+    OUTER steps, as fine as the mesh or finer, ending on the end itself."""
+    end, end_value = allowed_end(scalar, sample, beyond)
+    if end == sample:
+        return [], []
+    xs = list(np.linspace(sample, end, OUTER + 1)[1:-1])
+    values = [scalar(x) for x in xs]
+    keep = [k for k, v in enumerate(values) if np.isfinite(v)]
+    return [xs[k] for k in keep] + [end], [values[k] for k in keep] + [end_value]
+
+
 def roots_on(scalar, mesh, targets, values=None):
     """Every x on mesh's span with scalar(x) = target, for each target: the census's all_roots on each run of mesh
     points where scalar is finite (a width outside a fit's bounds, or one its Fm cannot resolve, is NaN).
+
+    A run that meets a NaN sample is extended to the allowed set's real end on that side (allowed_end), through a
+    piece of OUTER steps, so a root between the last allowed sample and the end counts, and so does a run of one
+    sample. An allowed stretch that holds no mesh sample at all is not seen. Two roots closer than SAME (relative)
+    are one, and two roots inside one step count only where the mesh's values turn there (all_roots).
 
     Returns (roots per target, ascending; the number of turns of scalar the mesh shows)."""
     mesh = np.asarray(mesh, dtype=float)
@@ -58,9 +93,12 @@ def roots_on(scalar, mesh, targets, values=None):
     found, turns = [[] for _ in targets], 0
     edges = np.flatnonzero(np.diff(np.r_[False, finite, False].astype(int)))
     for start, stop in zip(edges[::2], edges[1::2]):
-        if stop - start < 2:
+        below, below_values = outer_piece(scalar, mesh[start], mesh[start - 1]) if start > 0 else ([], [])
+        above, above_values = outer_piece(scalar, mesh[stop - 1], mesh[stop]) if stop < len(mesh) else ([], [])
+        run = np.r_[below[::-1], mesh[start:stop], above]
+        run_values = np.r_[below_values[::-1], values[start:stop], above_values]
+        if len(run) < 2:
             continue
-        run, run_values = mesh[start:stop], values[start:stop]
         roots, n_turns, _ = all_roots(lambda _, v=run_values: v, run, targets, scalar)
         turns += n_turns
         for k, r in enumerate(roots):
@@ -237,22 +275,24 @@ def _sensitivity_objective(params, fm, turnover):
 
 def sensitivity_simplex(fm, turnover):
     """06a_turnover_sensitivity.generate_prediction's fit: Nelder-Mead from (0.5, 10000), refit with bounds when it
-    ends invalid."""
+    ends invalid. Returns the parameters and the simplex's own status (06a uses the result without reading it)."""
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         res = minimize(_sensitivity_objective, [0.5, 10000], args=(fm, turnover), method='Nelder-Mead')
-        if not PowerLawDisKin(*res.x).params_valid():
+        refit = not PowerLawDisKin(*res.x).params_valid()
+        if refit:
             res = minimize(_sensitivity_objective, [0.5, 10000], args=(fm, turnover), method='Nelder-Mead',
                            bounds=[(0, None), (0, None)])
-    return res.x
+    return res.x, dict(simplex_success=bool(res.success), simplex_nfev=int(res.nfev), simplex_nit=int(res.nit),
+                       simplex_message=str(res.message), simplex_objective=float(res.fun), simplex_refit=refit)
 
 
 def sensitivity_input(turnover, fm, duration):
     """One input of the turnover sensitivity: its simplex fit, every exact width, and the run's exact fit."""
-    t_min, t_max = sensitivity_simplex(fm, turnover)
+    (t_min, t_max), status = sensitivity_simplex(fm, turnover)
     simplex = PowerLawDisKin(t_min, t_max, atm=atmosphere())
     out = dict(simplex_t_min=t_min, simplex_t_max=t_max, simplex_valid=simplex.params_valid(),
-               simplex_fnew=float(simplex.cdfA(duration)))
+               simplex_fnew=float(simplex.cdfA(duration))) | status
     if simplex.params_valid():
         out |= dict(simplex_width=np.log(t_max / t_min), simplex_T=simplex.T,
                     simplex_fm_error=powerlaw_sum().exact(simplex) - fm,
@@ -270,23 +310,56 @@ def sensitivity_input(turnover, fm, duration):
 
 # ---------------------------------------------------------------- row 3: the Fm jump
 
-def jump_scan(model_at, centre, fm, tol, half_width):
-    """The pipeline's exact_fm along a family on 2,001 widths across `centre`: its nearest approach to the target,
-    whether any width meets the tolerance, and where it crosses the target (by a jump, or continuously)."""
+def jump_scan(model_at, centre, fm, tol, half_width, smooth_roots=()):
+    """The pipeline's own Fm (exact_fm, stepped: adaptive quadrature) along a family on 2,001 widths across `centre`,
+    apart from the smooth model's roots.
+
+    Each crossing of the target between two neighbouring widths is narrowed by bisection on exact_fm itself to two
+    widths a double apart (or 60 halvings), and its residual is the smaller |exact_fm - target| at the two: a crossing
+    whose residual meets `tol` is an exact width of the pipeline's Fm, any other is a jump over the target."""
     widths = np.linspace(centre - half_width, centre + half_width, 2001)
-    errors = []
-    for w in widths:
+
+    def error(w):
         try:
-            errors.append(pipeline_exact_fm(model_at(w)) - fm)
+            return pipeline_exact_fm(model_at(w)) - fm
         except (ArithmeticError, ValueError):
-            errors.append(np.nan)
-    errors = np.array(errors)
+            return np.nan
+
+    errors = np.array([error(w) for w in widths])
     steps = np.abs(np.diff(errors))
-    crossings = np.flatnonzero(errors[:-1] * errors[1:] < 0)
+    at, residuals, jumps = [], [], []
+    for j in np.flatnonzero(errors[:-1] * errors[1:] < 0):
+        a, b, ea, eb = widths[j], widths[j + 1], errors[j], errors[j + 1]
+        for _ in range(60):
+            m = (a + b) / 2
+            if m in (a, b):
+                break
+            em = error(m)
+            if not np.isfinite(em):
+                break
+            if em == 0:
+                a = b = m
+                ea = eb = em
+                break
+            if em * ea < 0:
+                b, eb = m, em
+            else:
+                a, ea = m, em
+        at.append((a + b) / 2)
+        residuals.append(min(abs(ea), abs(eb)))
+        jumps.append(abs(eb - ea))
+    valid = [r <= tol for r in residuals]
+    lo, hi = widths[0], widths[-1]
     return dict(scan_min_abs_error=np.nanmin(np.abs(errors)), scan_meets_tol=bool(np.nanmin(np.abs(errors)) <= tol),
-                scan_crossings=len(crossings),
-                scan_crossing_step=float(steps[crossings].max()) if len(crossings) else np.nan,
-                scan_largest_step=float(np.nanmax(steps)), scan_step=float(widths[1] - widths[0]))
+                scan_crossings=len(at), scan_exact_crossings=int(sum(valid)), scan_jump_crossings=len(at) - sum(valid),
+                scan_crossing_widths=' '.join(repr(float(x)) for x in at),
+                scan_crossing_residuals=' '.join(repr(float(x)) for x in residuals),
+                scan_crossing_jumps=' '.join(repr(float(x)) for x in jumps),
+                scan_largest_crossing_residual=float(max(residuals)) if at else np.nan,
+                scan_crossing_step=float(max(jumps)) if at else np.nan,
+                scan_smooth_roots=int(sum(lo <= r <= hi for r in smooth_roots)),
+                scan_largest_step=float(np.nanmax(steps)), scan_step=float(widths[1] - widths[0]),
+                scan_lo=float(lo), scan_hi=float(hi))
 
 
 def jump_powerlaw(turnover, fm, t_min, t_max, status):
@@ -296,10 +369,10 @@ def jump_powerlaw(turnover, fm, t_min, t_max, status):
     found = powerlaw_roots(powerlaw_sum(), WIDTH_GRID[0], WIDTH_GRID[-1], turnover, [fm])[0]
     roots = [w for w in found['roots'] if powerlaw_allowed(turnover, w)]
     out['roots'] = roots
-    if status != 'calibrated' and roots:
+    if roots:
         nearest = min(roots, key=lambda w: abs(w - width))
         out |= dict(nearest_root=nearest) | jump_scan(lambda w: powerlaw_at(turnover, w), nearest, fm, EXACT,
-                                                       max(.01, 2 * abs(width - nearest)))
+                                                       max(.01, 2 * abs(width - nearest)), roots)
     return out
 
 
@@ -316,10 +389,10 @@ def jump_weibull(turnover, fm, k, alpha, status):
 
     (roots,), turns = roots_on(scalar, mesh, [fm])
     out |= dict(roots=roots, turns=turns)
-    if status != 'calibrated' and roots:
+    if roots:
         nearest = min(roots, key=lambda a: abs(a - alpha))
         out |= dict(nearest_root=nearest) | jump_scan(lambda a: weibull_at(turnover, a), nearest, fm, EXACT,
-                                                       max(.01 * nearest, 2 * abs(alpha - nearest)))
+                                                       max(.01 * nearest, 2 * abs(alpha - nearest)), roots)
     return out
 
 
@@ -328,14 +401,14 @@ def jump_loguniform(turnover, fm, k_min, log_width, status):
     found = loguniform_roots(turnover, fm, 1e-3, 5000., (1e-10, 1e4))
     out |= found
     roots = found['roots']
-    if status != 'calibrated' and roots:
+    if roots:
         nearest = min(roots, key=lambda w: abs(w - log_width))
 
         def at(w):
             return LogUniformDisKin(loguniform_k_min(turnover, w), w, atm=atmosphere())
 
         out |= dict(nearest_root=nearest) | jump_scan(at, nearest, fm, EXACT,
-                                                       max(.01 * nearest, 2 * abs(log_width - nearest)))
+                                                       max(.01 * nearest, 2 * abs(log_width - nearest)), roots)
     return out
 
 

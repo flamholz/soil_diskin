@@ -62,6 +62,24 @@ def sensitivity(frame):
                            RMSE_saved=before['RMSE'], RMSE_exact=after['RMSE'],
                            max_abs_fnew_move=float(panel.move.abs().max())))
     out['figure_s4_panels'] = panels
+    # What each loose fit is in Figure S4: a central scenario is a plotted marker, a q05 or q95 one an error-bar end
+    # (figS4.py draws the q05 and q95 predictions as the error bars of the SoilGrids-backfilled records).
+    kind = frame.scenario.map({'central': 'central marker', 'q05': 'error-bar end', 'q95': 'error-bar end'})
+    loose = frame.abs_fm > 1e-3
+    moved = frame.move.abs() > .01
+    out['loose_by_kind'] = kind[loose].value_counts().to_dict()
+    out['moved_0_01_by_kind'] = kind[moved].value_counts().to_dict()
+    out['largest_move']['kind'] = kind[frame.move.abs().idxmax()]
+    if 'simplex_success' in frame:
+        def status(part):
+            return dict(fits=len(part), converged=int(part.simplex_success.astype(bool).sum()),
+                        nfev=part.simplex_nfev.value_counts().sort_index().to_dict(),
+                        messages=part.simplex_message.value_counts().to_dict(), refit=int(part.simplex_refit.sum()))
+        out['simplex_status'] = dict(loose=status(frame[loose]), rest=status(frame[~loose]))
+        out['loose_fits'] = [{k: (v.item() if hasattr(v, 'item') else v) for k, v in row.items()} for _, row in frame[
+            loose].assign(kind=kind[loose])[['site_id', 'scenario', 'kind', 'ratio', 'turnover', 'simplex_fm_error',
+                                             'saved_fnew', 'exact_fnew', 'move', 'exact_status', 'simplex_success',
+                                             'simplex_nfev', 'simplex_objective']].iterrows()]
     return out
 
 
@@ -84,6 +102,11 @@ def to_root(frame, sites):
     moved = pd.DataFrame(rows)
     moved['move'] = moved.root_fnew - moved.saved_fnew
     return moved
+
+
+def residuals(scanned):
+    """Every crossing's residual: |the pipeline's Fm - target| at the nearer of its two bisected widths."""
+    return [float(x) for text in scanned.scan_crossing_residuals.fillna('') for x in str(text).split()]
 
 
 def jump(frame, sites):
@@ -113,6 +136,28 @@ def jump(frame, sites):
                                                         'scan_min_abs_error', 'scan_meets_tol', 'scan_crossings',
                                                         'scan_crossing_step', 'scan_largest_step', 'scan_step']
                                            if c in stalled]].iterrows()])
+        if 'scan_exact_crossings' in part:
+            scanned = part[part.scan_crossings.notna()]
+            out[model]['scan'] = dict(
+                fits=len(scanned), smooth_roots_in_window=int(scanned.scan_smooth_roots.sum()),
+                crossings=int(scanned.scan_crossings.sum()),
+                exact_crossings=int(scanned.scan_exact_crossings.sum()),
+                jump_crossings=int(scanned.scan_jump_crossings.sum()),
+                fits_with_crossings=scanned.scan_crossings.value_counts().sort_index().to_dict(),
+                fits_with_more_crossings_than_smooth_roots=int(
+                    (scanned.scan_crossings > scanned.scan_smooth_roots).sum()),
+                fits_with_no_exact_crossing=int(scanned.scan_exact_crossings.eq(0).sum()),
+                calibrated_with_no_exact_crossing=[{k: (v.item() if hasattr(v, 'item') else v) for k, v in r.items()}
+                                                   for _, r in scanned[scanned.scan_exact_crossings.eq(0)
+                                                                       & scanned.saved_status.eq('calibrated')][
+                                                       ['site_id', 'scenario', 'scan_crossings',
+                                                        'scan_crossing_residuals', 'saved_fm_error']].iterrows()],
+                largest_residual_of_an_exact_crossing=max(
+                    (x for x in residuals(scanned) if x <= 1e-6), default=float('nan')),
+                smallest_residual_of_a_jump_crossing=min(
+                    (x for x in residuals(scanned) if x > 1e-6), default=float('nan')),
+                largest_jump_at_a_crossing=float(scanned.scan_crossing_step.max()),
+                largest_step_in_a_window=float(scanned.scan_largest_step.max()))
     labelled = frame[frame.model.isin(['general', 'soft'])]
     flips = labelled[labelled.label_flips.eq(True)]
     out['labels'] = dict(fits=len(labelled), flips=len(flips),
