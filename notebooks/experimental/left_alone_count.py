@@ -679,9 +679,11 @@ def row_jump(args):
     frame = pd.DataFrame(rows)
     # A general or soft-cutoff fit's label (tolerance 1e-3, calibration._power_law_spec) under the smooth Fm.
     labelled = frame.model.isin(['general', 'soft'])
-    smooth_exact = (frame.saved_relative_turnover_error.abs() < 1e-3) & (frame.smooth_fm_error.abs() < 1e-3)
-    frame.loc[labelled, 'smooth_status'] = np.where(smooth_exact[labelled], 'calibrated', 'approximate_fit')
-    frame['label_flips'] = labelled & (frame.smooth_status != frame.saved_status)
+    frame['label_flips'] = False
+    if labelled.any():  # a smoke run's --limit can stop before the labels
+        smooth_exact = (frame.saved_relative_turnover_error.abs() < 1e-3) & (frame.smooth_fm_error.abs() < 1e-3)
+        frame.loc[labelled, 'smooth_status'] = np.where(smooth_exact[labelled], 'calibrated', 'approximate_fit')
+        frame['label_flips'] = labelled & (frame.smooth_status != frame.saved_status)
     return frame, paths
 
 
