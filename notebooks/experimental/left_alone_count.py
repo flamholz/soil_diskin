@@ -50,13 +50,17 @@ SCENARIOS = (('central', 'turnover', ''), ('q05', 'turnover_q05', '_05'), ('q95'
 OUTER = 8  # steps of the piece between a run's last allowed sample and the allowed set's end
 
 
+END = 1e-12  # how close (relative) the allowed end is found: well inside it, so that all_roots' solve in log x,
+#            whose exp(log(x)) can round a double past x, never lands outside
+
+
 def allowed_end(scalar, inside, outside):
     """The allowed x nearest `outside` on the segment from an allowed sample `inside` (scalar finite) to `outside`
-    (scalar NaN), by bisection to the spacing of doubles, and scalar there (its one-sided limit at the end)."""
+    (scalar NaN), by bisection to END (relative), and scalar there (its one-sided limit at the end, to END)."""
     value = scalar(inside)
     while True:
         middle = (inside + outside) / 2
-        if middle in (inside, outside):
+        if middle in (inside, outside) or abs(outside - inside) <= END * max(1., abs(inside)):
             return inside, value
         at = scalar(middle)
         if np.isfinite(at):

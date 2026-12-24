@@ -198,3 +198,11 @@ def test_the_jump_scan_tells_an_exact_crossing_from_a_jump_over_the_target(monke
     residuals = [float(x) for x in scan['scan_crossing_residuals'].split()]
     assert residuals[0] < 1e-12 and residuals[1] == pytest.approx(2e-5)
     assert scan['scan_smooth_roots'] == 1
+
+
+def test_a_root_near_the_end_of_a_piece_solved_in_log_width_is_found():
+    """all_roots solves a piece spanning a decade in log x, and exp(log(47.4)) rounds a double above 47.4: a search
+    to the last allowed double would step outside the bound 47.4 and meet a NaN."""
+    assert np.exp(np.log(47.4)) > 47.4
+    (roots,), _ = count.roots_on(on(lambda x: x - 47.39, hi=47.4), np.array([1., 10., 20., 30., 40., 47., 48.]), [0.])
+    np.testing.assert_allclose(roots, [47.39], rtol=1e-12)
