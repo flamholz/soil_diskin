@@ -97,7 +97,9 @@ def check(results, fits_from_0008=None, n_jobs=1):
     if fits.duplicated(['row', 'scenario', 'ratio']).any():
         print('FAIL: the record holds a fit twice')
         return 1
-    joined = plotted.merge(fits, on=['row', 'scenario', 'ratio'], how='left', indicator=True)
+    # Only the fit itself: the target and the prediction are recomputed, never read from the record.
+    fit_columns = ['row', 'scenario', 'ratio', 't_min', 't_max', 'calibration_status']
+    joined = plotted.merge(fits[fit_columns], on=['row', 'scenario', 'ratio'], how='left', indicator=True)
     failures = 0
     unmatched = joined[joined._merge != 'both']
     if len(unmatched):
