@@ -1,0 +1,148 @@
+{
+ "loguniform": {
+  "before": {
+   "inputs": 123,
+   "searched": 123,
+   "with_root": 123,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 123,
+   "searched": 123,
+   "with_root": 123,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "exp_loguniform": {
+  "before": {
+   "inputs": 123,
+   "searched": 123,
+   "with_root": 119,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 123,
+   "searched": 123,
+   "with_root": 119,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "sensitivity": {
+  "before": {
+   "inputs": 615,
+   "searched": 615,
+   "with_root": 615,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 615,
+   "searched": 615,
+   "with_root": 615,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "jump": {
+  "before": {
+   "inputs": 3444,
+   "searched": 369,
+   "with_root": 369,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 3444,
+   "searched": 369,
+   "with_root": 369,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "genlognormal": {
+  "before": {
+   "inputs": 2020,
+   "searched": 2020,
+   "with_root": 2020,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 2020,
+   "searched": 2020,
+   "with_root": 2020,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "gig": {
+  "before": {
+   "inputs": 2165,
+   "searched": 2165,
+   "with_root": 2165,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 2165,
+   "searched": 2165,
+   "with_root": 2165,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ },
+ "fixed_tmin": {
+  "before": {
+   "inputs": 1010,
+   "searched": 1010,
+   "with_root": 583,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 1010,
+   "searched": 1010,
+   "with_root": 584,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": [
+   {
+    "table": "general_powerlaw_model_optimization_results_fixed_tmin_1.29.csv",
+    "row": 99,
+    "t_min": 1.291549665014884,
+    "turnover": 12.9077955683723,
+    "fm": 0.8791602508255012,
+    "roots_before": NaN,
+    "roots_after": 10.570925866746054
+   }
+  ]
+ },
+ "hockey": {
+  "before": {
+   "inputs": 9801,
+   "searched": 9801,
+   "with_root": 9801,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "after": {
+   "inputs": 9801,
+   "searched": 9801,
+   "with_root": 9801,
+   "two_or_more": 0,
+   "took_narrower": 0
+  },
+  "changed": []
+ }
+}
