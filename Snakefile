@@ -912,7 +912,9 @@ rule turnover_sensitivity_analysis_powerlaw_gamma:
         sites="results/processed_balesdent_2018.csv",
         turnover="results/all_sites_14C_turnover.csv",
         atm='data/14C_atm_annot.csv',
-        code=["notebooks/06a_turnover_sensitivity.py", "soil_diskin/calibration.py"],
+        code=["notebooks/06a_turnover_sensitivity.py", "soil_diskin/calibration.py",
+              "soil_diskin/constants.py", "soil_diskin/continuum_models.py", "soil_diskin/exact_width.py",
+              "soil_diskin/powerlaw_calibration.py", "soil_diskin/radiocarbon_utils.py"],
     threads: workflow.cores
     output:
         "results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results.csv",
@@ -930,7 +932,9 @@ rule turnover_sensitivity_analysis_lognormal:
         turnover='results/all_sites_14C_turnover.csv',
         sites="results/processed_balesdent_2018.csv",
         atm='data/14C_atm_annot.csv',
-        code=["notebooks/06a_lognormal_turnover_sensitivity.py", "soil_diskin/calibration.py"],
+        code=["notebooks/06a_lognormal_turnover_sensitivity.py", "soil_diskin/calibration.py",
+              "soil_diskin/constants.py", "soil_diskin/continuum_models.py", "soil_diskin/exact_width.py",
+              "soil_diskin/powerlaw_calibration.py", "soil_diskin/radiocarbon_utils.py"],
     threads: workflow.cores
     output:
         "results/06_sensitivity_analysis/lognormal_age_predictions.csv",

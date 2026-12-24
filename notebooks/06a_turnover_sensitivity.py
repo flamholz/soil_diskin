@@ -7,10 +7,11 @@ ratio 1 the fits are those of 03a. The SoilGrids-backfilled sites are also fit w
 turnover estimates, which give their error bars in figS4.
 
 Until decision note 0009 this script fit each input with an unbounded Nelder-Mead simplex and used its result
-without reading whether it converged; 22 of 615 fits stopped on the simplex's evaluation cap, up to 0.24 off
-their fm (note 0008). calibrate() labels each fit 'calibrated' when it meets the turnover and fm to the
-pipeline's tolerance and 'approximate_fit' when it does not; both are kept, as in the pipeline's own figures,
-and the labels are written out. The script stops, before writing anything, on any 'fit_failed'.
+without reading whether it converged; 32 of 615 fits stopped on the simplex's evaluation cap, and 22 of
+those missed their fm by more than 1e-3, up to 0.24 (note 0008). calibrate() labels each fit 'calibrated' when
+it meets the turnover and fm to the pipeline's tolerance and 'approximate_fit' when it does not; both are kept,
+as in the pipeline's own figures, and the labels are written out. The script stops, before writing anything,
+on any 'fit_failed'.
 
 Outputs (in --output-dir):
   powerlaw_turnover_sensitivity_results.csv      F_new with the central turnover, a column per ratio (figS4)

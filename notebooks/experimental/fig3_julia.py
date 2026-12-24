@@ -121,15 +121,15 @@ def plot_model_predictions_cmap(ax, predictions, model_name, clabel, cmap, norm)
 fig, axs = plt.subplots(1, 3, figsize=(7.24, 2), dpi=300, constrained_layout=True)
 
 plt.sca(axs[0])
-powerlaw_err = powerlaw_predictions[['predicted_fnew_05','predicted_fnew_95']].sub(powerlaw_predictions['predicted_fnew'], axis=0).abs().fillna(0).values.T
+powerlaw_err = viz.scenario_yerr(powerlaw_predictions['predicted_fnew'], powerlaw_predictions[['predicted_fnew_05', 'predicted_fnew_95']])
 plot_model_predictions(axs[0], powerlaw_predictions['predicted_fnew'], 'power law model', pal['dark_blue'],powerlaw_err)
 
 plt.sca(axs[1])
-gen_powerlaw_err = gen_powerlaw_preds_alpha[['predicted_fnew_05','predicted_fnew_95']].sub(gen_powerlaw_preds_alpha['predicted_fnew'], axis=0).abs().fillna(0).values.T
+gen_powerlaw_err = viz.scenario_yerr(gen_powerlaw_preds_alpha['predicted_fnew'], gen_powerlaw_preds_alpha[['predicted_fnew_05', 'predicted_fnew_95']])
 plot_model_predictions(axs[1], gen_powerlaw_preds_alpha['predicted_fnew'], 'generalized power law model', pal['blue'], gen_powerlaw_err)
 
 plt.sca(axs[2])
-gen_powerlaw_err_half = gen_powerlaw_preds_alpha_half[['predicted_fnew_05','predicted_fnew_95']].sub(gen_powerlaw_preds_alpha_half['predicted_fnew'], axis=0).abs().fillna(0).values.T
+gen_powerlaw_err_half = viz.scenario_yerr(gen_powerlaw_preds_alpha_half['predicted_fnew'], gen_powerlaw_preds_alpha_half[['predicted_fnew_05', 'predicted_fnew_95']])
 plot_model_predictions(axs[2], gen_powerlaw_preds_alpha_half['predicted_fnew'], 'generalized power law model (alpha/2)', pal['light_blue'], gen_powerlaw_err_half)
 
 os.makedirs('figures/experimental', exist_ok=True)
@@ -147,7 +147,7 @@ continuum_model_titles = ['power law model', 'lognormal model', 'gamma model']
 
 for ax, predictions, title, color in zip(axs[:3], continuum_models,
                                          continuum_model_titles, continuum_model_colors):
-    err = predictions[['predicted_fnew_05','predicted_fnew_95']].sub(predictions['predicted_fnew'], axis=0).abs().fillna(0).values.T
+    err = viz.scenario_yerr(predictions['predicted_fnew'], predictions[['predicted_fnew_05', 'predicted_fnew_95']])
     plot_model_predictions(ax, predictions['predicted_fnew'], title, color, err)
 
 ESM_model_colors = [pal['dark_purple'], pal['purple']]
@@ -301,7 +301,7 @@ continuum_models = [lognormal_predictions, gamma_predictions, powerlaw_predictio
 continuum_model_titles = ['lognormal model', 'gamma model', 'power law model']
 for ax, predictions, title, color in zip(axs[:3], continuum_models,
                                          continuum_model_titles, continuum_model_colors):
-    err = predictions[['predicted_fnew_05','predicted_fnew_95']].sub(predictions['predicted_fnew'], axis=0).abs().fillna(0).values.T
+    err = viz.scenario_yerr(predictions['predicted_fnew'], predictions[['predicted_fnew_05', 'predicted_fnew_95']])
     plot_model_predictions(ax, predictions['predicted_fnew'], title, color, err) 
 
 for ax, predictions, title, color in zip(axs[3:5], ESM_models,

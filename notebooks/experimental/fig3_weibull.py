@@ -72,8 +72,7 @@ def plot_model_predictions(ax, predictions, model_name, color, pred_err=None):
 
 
 def err_of(df):
-    return (df[["predicted_fnew_05", "predicted_fnew_95"]]
-            .sub(df["predicted_fnew"], axis=0).abs().fillna(0).values.T)
+    return viz.scenario_yerr(df["predicted_fnew"], df[["predicted_fnew_05", "predicted_fnew_95"]])
 
 
 #%% 3x3 grid: A-D continuum (incl. Weibull), E-F ESMs, G-I reduced-complexity

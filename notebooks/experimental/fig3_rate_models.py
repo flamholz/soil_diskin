@@ -129,14 +129,7 @@ for ax, model_name, title, color in zip(
     pred_err = None
     uncertainty_cols = ['predicted_fnew_05', 'predicted_fnew_95']
     if all(col in predictions.columns for col in uncertainty_cols):
-        pred_err = (
-            predictions[uncertainty_cols]
-            .sub(predictions['predicted_fnew'], axis=0)
-            .abs()
-            .fillna(0)
-            .values
-            .T
-        )
+        pred_err = viz.scenario_yerr(predictions['predicted_fnew'], predictions[uncertainty_cols])
     plot_model_predictions(
         ax,
         predictions['predicted_fnew'],

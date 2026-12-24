@@ -15,7 +15,7 @@ from soil_diskin.experimental.pipeline_tables import read_output
 from permetrics.regression import RegressionMetric
 
 from notebooks.experimental.figure_paths import figure_dir_for
-from notebooks.viz import color_palette
+from notebooks.viz import color_palette, scenario_yerr
 from soil_diskin.data_wrangling import BULK_RECORD_KEYS, process_balesdent_data
 
 OUT = Path('results/fig4_stock_ratio')
@@ -84,8 +84,7 @@ def main():
         frame = read_output(PRED / filename)
         pd.testing.assert_frame_equal(frame[sites.columns], sites)
         prediction = frame.predicted_fnew.to_numpy()
-        error = frame[['predicted_fnew_05', 'predicted_fnew_95']].sub(
-            frame.predicted_fnew, axis=0).abs().fillna(0).to_numpy().T
+        error = scenario_yerr(prediction, frame[['predicted_fnew_05', 'predicted_fnew_95']])
         models.append((title, prediction, error, pal[color]))
     for filename, title, color in [('CLM45_fnew.csv', 'CLM4.5', 'dark_purple'),
                                    ('JSBACH_fnew.csv', 'JSBACH', 'purple')]:

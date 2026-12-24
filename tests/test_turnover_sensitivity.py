@@ -4,6 +4,7 @@ The scripts run through their command lines from a temporary project folder that
 read, with records copied from the 101-site run (item 27): N105, whose high-stock turnover the old simplex
 stopped short of (note 0008), and N078, whose turnover and Fm the pipeline's fit cannot meet together.
 """
+import ast
 import os
 import runpy
 import shutil
@@ -137,4 +138,62 @@ def test_a_failed_fit_stops_the_lognormal_script(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match='fit_failed'):
         lognormal.main(root/'results'/'all_sites_14C_turnover.csv', root/'results'/'processed_balesdent_2018.csv',
                        ROOT/'data'/'14C_atm_annot.csv', root/SENSITIVITY, n_jobs=1)
-    assert not (root/SENSITIVITY/'06a_lognormal_fnew.csv').exists()
+    assert list((root/SENSITIVITY).iterdir()) == []
+
+
+@pytest.mark.parametrize('name, params', [('06a_lognormal_turnover_sensitivity', dict(mu=1., sigma=2.)),
+                                          ('06a_turnover_sensitivity', dict(t_min=1., t_max=1000.))])
+@pytest.mark.parametrize('fails', [True, False], ids=['the last fit fails', 'every fit succeeds'])
+def test_a_late_failed_fit_leaves_the_output_folder_as_it_was(tmp_path, monkeypatch, name, params, fails):
+    """The high-stock fit at twice the turnover fails after every other ratio and scenario was fitted. Stand-in
+    fits: this tests what the script writes, not the fits."""
+    fitted = []
+
+    def fit(spec, turnover, *args, **kwargs):
+        fitted.append(turnover)
+        if fails and turnover == 2*N105['turnover_q95']:
+            return calibration._empty_record(spec, 'fit_failed')
+        return {**calibration._empty_record(spec, 'calibrated'), **params}
+    monkeypatch.setattr(calibration, 'fit_observation', fit)
+    root = project(tmp_path, [N105])
+    folder = root/SENSITIVITY
+    (folder/'before.csv').write_text('kept')
+    script = import_module(f'notebooks.{name}')
+    options = dict(turnover_path=root/'results'/'all_sites_14C_turnover.csv',
+                   sites_path=root/'results'/'processed_balesdent_2018.csv', output_dir=folder, n_jobs=1)
+    if fails:
+        with pytest.raises(RuntimeError, match='fit_failed'):
+            script.main(**options)
+        assert [path.name for path in folder.iterdir()] == ['before.csv']
+    else:
+        script.main(**options)
+        assert len(list(folder.iterdir())) > 1
+    assert (folder/'before.csv').read_text() == 'kept'
+    assert len(fitted) == 15 and fitted[-1] == 2*N105['turnover_q95']  # it did fail last
+
+
+def project_modules(path, seen=()):
+    """The project files a Python file imports, directly and through one another."""
+    found = set()
+    for node in ast.walk(ast.parse((ROOT/path).read_text())):
+        names = []
+        if isinstance(node, ast.ImportFrom) and node.module:
+            names = [node.module, *(f'{node.module}.{alias.name}' for alias in node.names)]
+        elif isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        found |= {f for f in (name.replace('.', '/') + '.py' for name in names) if (ROOT/f).is_file()}
+    for each in found - set(seen):
+        found |= project_modules(each, {*seen, *found})
+    return found
+
+
+@pytest.mark.parametrize('rule, script', [
+    ('turnover_sensitivity_analysis_powerlaw_gamma', 'notebooks/06a_turnover_sensitivity.py'),
+    ('turnover_sensitivity_analysis_lognormal', 'notebooks/06a_lognormal_turnover_sensitivity.py')])
+def test_the_06a_rules_list_every_project_module_their_script_runs(rule, script):
+    """A change to a module alone (the model, the atmosphere) must rerun the step, or Figure S4 goes stale."""
+    from soil_diskin.experimental.pipeline_tables import _rules
+    inputs = {str(path) for path in next(each for each in _rules() if each.name == rule).input}
+    modules = project_modules(script)
+    assert 'soil_diskin/continuum_models.py' in modules
+    assert {script, *modules} - inputs == set()

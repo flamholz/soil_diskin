@@ -22,7 +22,8 @@ For each ratio:
 The SoilGrids-backfilled sites are also fit with their scaled q05/q95 turnover
 estimates, which gives their error bars in figS4. Sites without such an estimate
 get NaN there. An approximate fit is kept, as in the pipeline's figures; the
-script stops on any 'fit_failed' (decision note 0009).
+script fits every ratio first and stops, before writing anything, on any
+'fit_failed' (decision note 0009).
 
 Outputs (in --output-dir):
   lognormal_age_predictions.csv   (unused)
@@ -88,14 +89,9 @@ def main(turnover_path=TURNOVER_PATH, sites_path=SITES_PATH, atm_path=ATM_PATH,
     atm = load_atm14c(atm_path)
     durations = pd.read_csv(sites_path)['Duration_labeling']
     turnover_14C = pd.read_csv(turnover_path)
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Calibrate and predict for all sites at each ratio. The CDFs are written out
-    # per ratio in the same layout the Julia script used. TODO: the ages and
-    # CDFs are unused (see the module docstring); delete them.
-    ages = {}
-    fnew = {suffix: {} for suffix in SCENARIOS}
+    # Calibrate all sites at each ratio, and judge every fit before any output is written.
+    fits_by_ratio, failures = {}, []
     for ratio, label in zip(RATIOS, RATIO_LABELS):
         print(f'Calibrating ratio {label} for {len(turnover_14C)} sites...')
         scaled = turnover_14C[['fm_obs']].copy()
@@ -106,8 +102,19 @@ def main(turnover_path=TURNOVER_PATH, sites_path=SITES_PATH, atm_path=ATM_PATH,
             print(f'  {suffix or "central"}: {fits["calibration_status"+suffix].value_counts().to_dict()}')
             failed = fits.index[fits['calibration_status'+suffix] == 'fit_failed'].tolist()
             if failed:
-                raise RuntimeError(f'ratio {label}, {suffix or "central"}: fit_failed at rows {failed}')
+                failures.append(f'ratio {label}, {suffix or "central"}: fit_failed at rows {failed}')
+        fits_by_ratio[ratio] = fits
+    if failures:
+        raise RuntimeError('nothing written; ' + '; '.join(failures))
 
+    # The CDFs are written out per ratio in the same layout the Julia script used.
+    # TODO: the ages and CDFs are unused (see the module docstring); delete them.
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    ages = {}
+    fnew = {suffix: {} for suffix in SCENARIOS}
+    for ratio, label in zip(RATIOS, RATIO_LABELS):
+        fits = fits_by_ratio[ratio]
         ages[label] = fits['model_A']
         cdfs = Parallel(n_jobs=n_jobs)(delayed(stock_younger_than_grid)(mu, sigma)
                                        for mu, sigma in zip(fits.mu, fits.sigma))

@@ -26,7 +26,7 @@ from permetrics.regression import RegressionMetric
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # Support direct execution.
 
-from notebooks.viz import color_palette
+from notebooks.viz import color_palette, scenario_yerr
 from soil_diskin.utils import file_digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,12 +62,8 @@ def plot_panel(ax, data, observed_column, source_column, title, color, fontsize=
     scenarios = pairs[['predicted_fnew_05', 'predicted_fnew_95']]
     available = np.isfinite(scenarios).sum(axis=1)
     bars = filled & available.gt(0)
-    # Stock quantiles need not map to ordered f_new quantiles. Enclose the central
-    # prediction and every available scenario, without reflecting either endpoint.
-    envelope = pd.concat([pairs.predicted_fnew, scenarios.where(np.isfinite(scenarios))], axis=1)
-    lower, upper = envelope.min(axis=1), envelope.max(axis=1)
     ax.errorbar(pairs.loc[bars, observed_column], pairs.loc[bars, 'predicted_fnew'],
-                yerr=np.vstack([(pairs.predicted_fnew-lower)[bars], (upper-pairs.predicted_fnew)[bars]]),
+                yerr=scenario_yerr(pairs.predicted_fnew, scenarios)[:, bars],
                 fmt='none', ecolor='black', elinewidth=.6, capsize=2, zorder=1)
     ax.scatter(observed, predicted, color=color, edgecolor='black', linewidth=.4,
                s=18, alpha=.8, zorder=2)

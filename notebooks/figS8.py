@@ -29,9 +29,7 @@ kge = RegressionMetric(
 ).kling_gupta_efficiency()
 rmse = root_mean_squared_error(observed[valid], predicted[valid])
 
-uncertainty = predictions[['predicted_fnew_05', 'predicted_fnew_95']].sub(
-    predictions['predicted_fnew'], axis=0
-).abs().fillna(0).to_numpy().T
+uncertainty = viz.scenario_yerr(predicted, predictions[['predicted_fnew_05', 'predicted_fnew_95']])
 
 plt.style.use('notebooks/style.mpl')
 palette = viz.color_palette()
