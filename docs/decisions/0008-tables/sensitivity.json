@@ -1,0 +1,18 @@
+{
+ "row": "sensitivity",
+ "inputs": 615,
+ "with_root": 615,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q05.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q95.csv"
+ ],
+ "reproduced": 615,
+ "reproduced_bit_for_bit": 363,
+ "max_abs_reproduced_difference": 8.326672684688674e-17,
+ "max_abs_simplex_fm_error": 0.2399623207328564,
+ "max_abs_fnew_move": 0.2729395760428919
+}

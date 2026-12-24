@@ -1,0 +1,12 @@
+{
+ "row": "gig",
+ "inputs": 2165,
+ "with_root": 2165,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/soft_cutoff_powerlaw/fits.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/soft_cutoff_alpha_sweep_interior/fits_and_predictions.csv"
+ ]
+}

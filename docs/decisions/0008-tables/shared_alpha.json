@@ -1,0 +1,9 @@
+{
+ "row": "shared_alpha",
+ "inputs": 101,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_shared_alpha_fixed_tmin.csv"
+ ],
+ "turnover_rises_with_t_max": true,
+ "exact": 0
+}

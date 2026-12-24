@@ -1,0 +1,11 @@
+{
+ "row": "genlognormal",
+ "inputs": 2020,
+ "with_root": 2020,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/generalized_lognormal_scan/fits_and_predictions.csv"
+ ]
+}

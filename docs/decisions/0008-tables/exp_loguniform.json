@@ -1,0 +1,11 @@
+{
+ "row": "exp_loguniform",
+ "inputs": 123,
+ "with_root": 119,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/loguniform_rate_model_optimization_results.csv"
+ ]
+}

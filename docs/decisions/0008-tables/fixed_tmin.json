@@ -1,0 +1,20 @@
+{
+ "row": "fixed_tmin",
+ "inputs": 1010,
+ "with_root": 583,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.1.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.17.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.28.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.46.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.77.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_1.29.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_10.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_2.15.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_3.59.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_5.99.csv"
+ ]
+}

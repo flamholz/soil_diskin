@@ -1,0 +1,22 @@
+{
+ "row": "jump",
+ "inputs": 3444,
+ "with_root": 369,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/powerlaw_model_optimization_results.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/weibull_model_optimization_results.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/loguniform_model_optimization_results.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_optimization_results.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_optimization_results_alpha_half.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_alpha_sweep.csv",
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/soft_cutoff_powerlaw_model_alpha_sweep.csv"
+ ],
+ "approximate": 2,
+ "approximate_with_root": 2,
+ "stalled_beside_jump": 2,
+ "label_flips": 0,
+ "max_abs_saved_minus_smooth": 0.0005659910224539155
+}

@@ -54,4 +54,64 @@ For each fit that took a narrower width: its parameters at the broadest root, an
 
 ## Runs
 
-(Filled in when the runs end.)
+All on oort, from `docs/decisions/0008-left-alone-count.sh`, each in a fresh `git archive` of its commit with `uv sync --frozen`:
+
+| Job | Commit | What | Outcome |
+|---|---|---|---|
+| `j_uy2clp` | `131654b` | smoke, 3 inputs a row, 8 cores | jump row failed (a column name), and a guard test that needs a git checkout; both fixed |
+| `j_kqkxjw` | `9c9d06c` | smoke | jump row failed: functions passed to the pool under `python -m` (note 0006's class); fixed by passing names |
+| `j_x6d3st` | `329438f` | jump row, its first 400 records (every power-law, Weibull and log-uniform fit) | exit 0 |
+| `j_z6rezj` | `329438f` | every row at full size, 16 cores | exit 0, 51 min (sensitivity 2,194 s of it, on a machine loaded to 50 by other jobs); 16 counter tests passed first |
+
+The full run's tables are in `docs/decisions/0008-tables/` (one `.csv` and `.json` a row, and the run's log), and `summary.json` there comes from `python docs/decisions/0008-summarize.py docs/decisions/0008-tables SITES`, SITES the run's `results/processed_balesdent_2018.csv`.
+
+## Results
+
+**No fit has an input with two exact widths, so no saved fit took a narrower width.** Each input has at most one exact width under the fit's own bounds; the inputs without one are fits that are compromises by design.
+
+| Row | Fit | Inputs | With an exact width | With two or more | Took a narrower width | Time |
+|---|---|---|---|---|---|---|
+| 1 | Log-uniform, 101-site run | 123 | 123 | 0 | 0 | 13 s |
+| 2 | Turnover sensitivity | 615 | 615 | 0 | 0 | 2,194 s |
+| 3 | The Fm jump | 3,444 records (369 width fits, 3,075 labels) | 369 | 0 | 0 | 210 s |
+| 4 | Generalized lognormal scan | 2,020 | 2,020 | 0 | 0 | 32 s |
+| 5 | Soft-cutoff (GIG) power law | 2,165 | 2,165 | 0 | 0 | 141 s |
+| 6 | Power law, fixed shortest age | 1,010 | 583 | 0 | 0 | 355 s |
+| 7 | Log-uniform, experimental copy | 123 | 119 | 0 | 0 | 53 s |
+| 8 | Hockey stick, log-rate shuffle | 9,801 | 9,801 | 0 | 0 | 78 s |
+| 9 | Power law, shared α | 101 | — (one width each) | 0 | 0 | 1 s |
+
+Row 8 has 9,801 inputs, not the 7,178 the item named: its table pairs 99 distinct turnovers with 99 distinct Fm values.
+
+**Row 3, the jump.** Two of the 369 power-law, Weibull and log-uniform fits are approximate, and each has one exact width that the jump hides from its search:
+
+- the power law at N078 (central; turnover 39.71 years, Fm 0.73735): saved width 11.037033, exact width 11.037082. Along the family, `exact_fm` jumps by 7.8e-4 where it crosses the target and comes no closer than 1.8e-5 on widths 1e-5 apart.
+- the log-uniform at N022 (central; turnover 10.91 years, Fm 0.88920): saved width 243.481, exact width 243.363. `exact_fm` jumps by 1.5e-4 and comes no closer than 5.3e-5.
+
+Neither is a twin. Of the 3,075 general and soft-cutoff power-law labels, none flips when the smooth Fm replaces `exact_fm` (their largest difference is 5.7e-4, inside their tolerance of 1e-3).
+
+**Row 2, the turnover sensitivity: no twin, but the simplex stops short, and Figure S4 would change.** The counter's copy of the script's simplex reproduced all 615 saved predictions (363 bit for bit, the rest within 8.3e-17). Each simplex fit misses its Fm by a median of 1.9e-4, but by more than 1e-3 at 22 inputs, all at records N102 to N112 and mostly at the high-stock turnover and the longer factors, up to 0.24. The script's objective adds the squared Fm error to the squared turnover error in years. At a turnover of hundreds of years the simplex ends where the turnover is met and Fm is not: at N105 (high stock, twice the turnover) the objective is 0.0507 where it stops and 2.6e-8 at the exact fit, and its own quadrature agrees with the exact Fm there to 3e-4 (checked on the Mac at those parameters). The run's exact fit (`calibration.fit_observation`, `power_law_spec`) moves 17 plotted new-carbon fractions by more than 0.01, the most from 0.47 to 0.75 at N105 (high stock, twice the turnover). Figure S4's central panels with the exact fit in place of the simplex:
+
+| Turnover | KGE saved | KGE exact | RMSE saved | RMSE exact | Largest move |
+|---|---|---|---|---|---|
+| × 0.5 | 0.4479 | 0.4480 | 0.1377 | 0.1377 | 2.1e-4 |
+| × 0.67 | 0.5046 | 0.5047 | 0.1284 | 0.1284 | 2.2e-4 |
+| × 1 | 0.5904 | 0.5918 | 0.1175 | 0.1171 | 0.016 |
+| × 1.5 | 0.6774 | 0.6856 | 0.1117 | 0.1096 | 0.076 |
+| × 2 | 0.7335 | 0.7507 | 0.1118 | 0.1077 | 0.118 |
+
+At × 1 the exact fit's KGE, 0.5918033458832244, is the pipeline's power-law KGE to every digit, which checks the exact side. This is a supplement figure that would change. It is not fixed here; fitting Figure S4 exactly is a new item.
+
+## The pipeline's Fm misses the model's Fm (outside this item)
+
+The count found a larger effect than the jump. `calibration.exact_fm` integrates the age density against the step-shaped atmosphere by adaptive quadrature (`quad`, limit 2000, `epsabs` 1e-6). It does not split at the atmosphere's steps, so it is off by up to about 1e-4 and jumps between nearby widths. Every fit it calibrates meets the target under `exact_fm`, and misses it under the model's true Fm:
+
+| Model | Calibrated fits | True Fm off by more than 1e-6 | Median | Largest | Largest new-carbon move to the exact width | Central KGE, saved → exact width |
+|---|---|---|---|---|---|---|
+| Power law | 122 | 122 | 1.5e-5 | 1.9e-5 | 2.2e-5 | 0.59180 → 0.59180 |
+| Weibull | 123 | 123 | 1.6e-5 | 2.2e-5 | 3.2e-5 | 0.57715 → 0.57719 |
+| Log-uniform | 122 | 122 | 1.0e-5 | 9.8e-5 | 1.1e-4 | −0.50988 → −0.50977 |
+
+An independent check at record N053's log-uniform fit (checked on the Mac): `exact_fm` − target = −1.2e-14, while a rate-space quadrature gives −9.8431e-5, an age quadrature split at every atmospheric step −9.8531e-5, and the fixed nodes −9.8431e-5. Its power-law fit: `exact_fm` 1.1e-16 off, the power law's exact sum −1.414e-5.
+
+**What it moves is small.** Moving each fit to its true exact width moves a plotted new-carbon fraction by at most 1.1e-4, and each model's central KGE in its fourth decimal at most. The class is every fit calibrated through `calibration.exact_fm` or an adaptive age quadrature of the same kind: the 101-site power law, Weibull and log-uniform, the general and soft-cutoff power laws, and the quadratures of the experimental `03e`, `03f` and `03g` scripts. This note reports it and changes nothing; whether to fix it is a new item.

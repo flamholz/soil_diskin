@@ -1,0 +1,11 @@
+{
+ "row": "hockey",
+ "inputs": 9801,
+ "with_root": 9801,
+ "two_or_more": 0,
+ "max_roots": 1,
+ "took_narrower": 0,
+ "compared": [
+  "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/bulk_log_rate_shuffle_completed/hockey_stick_pair_fits.csv"
+ ]
+}

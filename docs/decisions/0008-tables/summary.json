@@ -1,0 +1,354 @@
+{
+ "loguniform": {
+  "counts": {
+   "row": "loguniform",
+   "inputs": 123,
+   "with_root": 123,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/loguniform_model_optimization_results.csv"
+   ]
+  },
+  "narrower": [],
+  "saved_without_root": 0
+ },
+ "sensitivity": {
+  "counts": {
+   "row": "sensitivity",
+   "inputs": 615,
+   "with_root": 615,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q05.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q95.csv"
+   ],
+   "reproduced": 615,
+   "reproduced_bit_for_bit": 363,
+   "max_abs_reproduced_difference": 8.326672684688674e-17,
+   "max_abs_simplex_fm_error": 0.2399623207328564,
+   "max_abs_fnew_move": 0.2729395760428919
+  },
+  "narrower": [],
+  "inputs": 615,
+  "reproduced": 615,
+  "max_abs_reproduced_difference": 8.326672684688674e-17,
+  "simplex_fm_error": {
+   "median": 0.0001920824629931,
+   "max": 0.2399623207328564,
+   "above_1e_3": 22,
+   "above_1e_4": 588
+  },
+  "exact_status": {
+   "calibrated": 613,
+   "approximate_fit": 2
+  },
+  "fnew_move": {
+   "median": 7.820343008857478e-05,
+   "max": 0.2729395760428919,
+   "above_0_01": 17,
+   "above_0_001": 22
+  },
+  "largest_move": {
+   "site_id": "N105",
+   "scenario": "q95",
+   "ratio": 2.0,
+   "turnover": 301.8829103590439,
+   "fm": 0.948965797210161,
+   "saved_fnew": 0.4722110941453084,
+   "exact_fnew": 0.7451506701882002,
+   "move": 0.2729395760428919,
+   "simplex_fm_error": -0.2249089405009281,
+   "exact_status": "calibrated"
+  },
+  "figure_s4_panels": [
+   {
+    "ratio": 0.5,
+    "n": 101,
+    "KGE_saved": 0.4478839813531106,
+    "KGE_exact": 0.44801294356795385,
+    "RMSE_saved": 0.13770121492166434,
+    "RMSE_exact": 0.1376624525056841,
+    "max_abs_fnew_move": 0.00021373731784468664
+   },
+   {
+    "ratio": 0.67,
+    "n": 101,
+    "KGE_saved": 0.5045750992313853,
+    "KGE_exact": 0.5046669548047522,
+    "RMSE_saved": 0.12839255064254088,
+    "RMSE_exact": 0.12836552031778764,
+    "max_abs_fnew_move": 0.00021999212748502472
+   },
+   {
+    "ratio": 1.0,
+    "n": 101,
+    "KGE_saved": 0.5903985984483388,
+    "KGE_exact": 0.5918033458832244,
+    "RMSE_saved": 0.11745301257486977,
+    "RMSE_exact": 0.11710057826709695,
+    "max_abs_fnew_move": 0.01560793631727353
+   },
+   {
+    "ratio": 1.5,
+    "n": 101,
+    "KGE_saved": 0.6774420872898853,
+    "KGE_exact": 0.6855759000821928,
+    "RMSE_saved": 0.11170564742043577,
+    "RMSE_exact": 0.10961945570224678,
+    "max_abs_fnew_move": 0.07620690065501057
+   },
+   {
+    "ratio": 2.0,
+    "n": 101,
+    "KGE_saved": 0.7335492581255153,
+    "KGE_exact": 0.7507457147826351,
+    "RMSE_saved": 0.11184231273195015,
+    "RMSE_exact": 0.1076833867540483,
+    "max_abs_fnew_move": 0.11798551613577224
+   }
+  ]
+ },
+ "jump": {
+  "counts": {
+   "row": "jump",
+   "inputs": 3444,
+   "with_root": 369,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/powerlaw_model_optimization_results.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/weibull_model_optimization_results.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/loguniform_model_optimization_results.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_optimization_results.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_optimization_results_alpha_half.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/general_powerlaw_model_alpha_sweep.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo/results/03_calibrate_models/soft_cutoff_powerlaw_model_alpha_sweep.csv"
+   ],
+   "approximate": 2,
+   "approximate_with_root": 2,
+   "stalled_beside_jump": 2,
+   "label_flips": 0,
+   "max_abs_saved_minus_smooth": 0.0005659910224539155
+  },
+  "narrower": [],
+  "powerlaw": {
+   "fits": 123,
+   "approximate": 1,
+   "approximate_with_exact_width": 1,
+   "two_or_more": 0,
+   "took_narrower": 0,
+   "calibrated_but_smooth_error_above_1e_6": 122,
+   "max_abs_saved_minus_smooth": 1.9267688468382893e-05,
+   "max_abs_smooth_error_of_calibrated": 1.9267688468493915e-05,
+   "median_abs_smooth_error_of_calibrated": 1.4873399018844324e-05,
+   "fnew_move_to_exact_width": {
+    "fits": 123,
+    "median": 5.485374678038113e-06,
+    "max": 2.2002138576282526e-05,
+    "above_0_001": 0,
+    "central_scores": {
+     "n": 101,
+     "KGE_saved": 0.5918033458832244,
+     "KGE_exact_width": 0.5918002549791648,
+     "RMSE_saved": 0.11710057826709695,
+     "RMSE_exact_width": 0.1171013517022642
+    }
+   },
+   "stalled": [
+    {
+     "site_id": "N078",
+     "row": 77,
+     "scenario": "central",
+     "turnover": 39.71276131258615,
+     "fm": 0.7373540270239867,
+     "width": 11.037033377199942,
+     "nearest_root": 11.037082235138564,
+     "saved_fm_error": 1.7637246228940917e-05,
+     "smooth_fm_error": 2.625414526002956e-06,
+     "scan_min_abs_error": 1.7857889845318553e-05,
+     "scan_meets_tol": false,
+     "scan_crossings": 1.0,
+     "scan_crossing_step": 0.0007775623684141,
+     "scan_largest_step": 0.0007775623684141,
+     "scan_step": 9.999999999621425e-06
+    }
+   ]
+  },
+  "weibull": {
+   "fits": 123,
+   "approximate": 0,
+   "approximate_with_exact_width": 0,
+   "two_or_more": 0,
+   "took_narrower": 0,
+   "calibrated_but_smooth_error_above_1e_6": 123,
+   "max_abs_saved_minus_smooth": 2.2316125830701417e-05,
+   "max_abs_smooth_error_of_calibrated": 2.231612583036835e-05,
+   "median_abs_smooth_error_of_calibrated": 1.6395961295101458e-05,
+   "fnew_move_to_exact_width": {
+    "fits": 123,
+    "median": 8.52865895686894e-06,
+    "max": 3.153377756470732e-05,
+    "above_0_001": 0,
+    "central_scores": {
+     "n": 101,
+     "KGE_saved": 0.5771543680785646,
+     "KGE_exact_width": 0.5771922915650851,
+     "RMSE_saved": 0.13511128043539877,
+     "RMSE_exact_width": 0.1351050898634438
+    }
+   },
+   "stalled": []
+  },
+  "loguniform": {
+   "fits": 123,
+   "approximate": 1,
+   "approximate_with_exact_width": 1,
+   "two_or_more": 0,
+   "took_narrower": 0,
+   "calibrated_but_smooth_error_above_1e_6": 122,
+   "max_abs_saved_minus_smooth": 9.843108725338114e-05,
+   "max_abs_smooth_error_of_calibrated": 9.843108725293705e-05,
+   "median_abs_smooth_error_of_calibrated": 1.0333978966992063e-05,
+   "fnew_move_to_exact_width": {
+    "fits": 123,
+    "median": 5.321044478368009e-06,
+    "max": 0.00010788418153639956,
+    "above_0_001": 0,
+    "central_scores": {
+     "n": 101,
+     "KGE_saved": -0.5098755528070851,
+     "KGE_exact_width": -0.5097658854296674,
+     "RMSE_saved": 0.2095737390625313,
+     "RMSE_exact_width": 0.20956740260489876
+    }
+   },
+   "stalled": [
+    {
+     "site_id": "N022",
+     "row": 64,
+     "scenario": "central",
+     "turnover": 10.907082127388756,
+     "fm": 0.889198897955301,
+     "width": 243.48132367328648,
+     "nearest_root": 243.36339663525249,
+     "saved_fm_error": -5.250249241661731e-05,
+     "smooth_fm_error": -5.893676895307731e-05,
+     "scan_min_abs_error": 5.252258452970171e-05,
+     "scan_meets_tol": false,
+     "scan_crossings": 1.0,
+     "scan_crossing_step": 0.0001525167401431,
+     "scan_largest_step": 0.0001525167401431,
+     "scan_step": 0.0024336339663477
+    }
+   ]
+  },
+  "labels": {
+   "fits": 3075,
+   "flips": 0,
+   "max_abs_saved_minus_smooth": 0.0005659910224538346,
+   "flipped": []
+  }
+ },
+ "genlognormal": {
+  "counts": {
+   "row": "genlognormal",
+   "inputs": 2020,
+   "with_root": 2020,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/generalized_lognormal_scan/fits_and_predictions.csv"
+   ]
+  },
+  "narrower": [],
+  "saved_without_root": 0
+ },
+ "gig": {
+  "counts": {
+   "row": "gig",
+   "inputs": 2165,
+   "with_root": 2165,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/soft_cutoff_powerlaw/fits.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/soft_cutoff_alpha_sweep_interior/fits_and_predictions.csv"
+   ]
+  },
+  "narrower": [],
+  "saved_without_root": 0
+ },
+ "fixed_tmin": {
+  "counts": {
+   "row": "fixed_tmin",
+   "inputs": 1010,
+   "with_root": 583,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.1.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.17.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.28.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.46.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_0.77.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_1.29.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_10.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_2.15.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_3.59.csv",
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_fixed_tmin_5.99.csv"
+   ]
+  },
+  "narrower": [],
+  "saved_without_root": 427
+ },
+ "exp_loguniform": {
+  "counts": {
+   "row": "exp_loguniform",
+   "inputs": 123,
+   "with_root": 119,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/loguniform_rate_model_optimization_results.csv"
+   ]
+  },
+  "narrower": [],
+  "saved_without_root": 4
+ },
+ "hockey": {
+  "counts": {
+   "row": "hockey",
+   "inputs": 9801,
+   "with_root": 9801,
+   "two_or_more": 0,
+   "max_roots": 1,
+   "took_narrower": 0,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/experimental/bulk_log_rate_shuffle_completed/hockey_stick_pair_fits.csv"
+   ]
+  },
+  "narrower": []
+ },
+ "shared_alpha": {
+  "counts": {
+   "row": "shared_alpha",
+   "inputs": 101,
+   "compared": [
+    "/home/yinonmb/projects/soil_diskin_rerun_101_20261216/repo-exp/results/03_calibrate_models/general_powerlaw_model_optimization_results_shared_alpha_fixed_tmin.csv"
+   ],
+   "turnover_rises_with_t_max": true,
+   "exact": 0
+  },
+  "narrower": []
+ }
+}
