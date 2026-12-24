@@ -7,13 +7,19 @@ Date: 2026-12-24. Branch: `yinonbaron/s4-refit`, from `f330c5c` (`yinonbaron/lef
 Figure S4 shows how the power-law and lognormal models' predicted new-carbon fraction changes when each
 record's turnover is scaled by 0.5, 0.67, 1, 1.5 and 2, for the central, low (q05) and high (q95) stock
 scenarios. Its power-law row comes from step 06a (`notebooks/06a_turnover_sensitivity.py`), which fit each
-input with an unbounded Nelder–Mead simplex and never read whether it converged. Note 0008 found that 22 of
-its 615 fits stopped on scipy's cap of 400 evaluations and miss their Fm by more than 1e-3 (up to 0.24, all at
-records N102 to N112). Yinon chose on 24 Dec 2026 to refit it ("Refit S4").
+input with an unbounded Nelder–Mead simplex and never read whether it converged. Note 0008 found that 32 of
+its 615 fits stopped on scipy's cap of 400 evaluations, and that 22 of those miss their Fm by more than 1e-3 (up
+to 0.24, all at records N102 to N112). Yinon chose on 24 Dec 2026 to refit it ("Refit S4").
 
 The power-law row is refitted with the pipeline's own fit (`calibration.calibrate` with `power_law_spec`, as
-script 03a fits the model), so each fit matches its input's turnover and Fm as the pipeline's fits do, and the
-figure is redrawn.
+script 03a fits the model), and the figure is redrawn. Each fit is then judged as the pipeline judges its own: 613
+of the 615 predictions come from fits that meet both targets within the pipeline's tolerance; two approximate fits
+are kept, N078 at × 1 and N079 at × 1.5.
+
+Review round 1 (24 Dec 2026) found that the error bars, the two checks, the lognormal half's writes and the 06a
+rules' inputs each let a wrong result through. The rules that now hold are under Decisions ("Error bars", "The
+checks' key set", "Nothing is written until every fit is judged"), and what was looked at under "The classes of
+review round 1".
 
 ## The class
 
@@ -40,9 +46,23 @@ experimental and archive folders, and what this note does with each:
   row per record, scenario and ratio, with the target, the fit's parameters, its errors, its
   `calibration_status` and its prediction. The three tables Figure S4 reads keep their layout.
 - **Approximate fits stay in the figure**, as in the pipeline's own figures; they are named in the report.
-- **Both halves of 06a stop on any `fit_failed`**, with an error that names the fits, before writing anything.
-- **The 06a rule lists its code and takes threads**, as the lognormal rule does, so an edited script reruns
-  under `--rerun-triggers mtime`.
+- **Nothing is written until every fit is judged.** Both halves of 06a fit every ratio, then stop on any
+  `fit_failed` with an error that names the fits; only when none failed do they make the output folder and write.
+  (Until review round 1 the lognormal half judged and wrote one ratio at a time, so a failure at × 2 left four new
+  CDF tables beside the old predictions.)
+- **Error bars.** An error bar spans the lowest to the highest of a record's central, low-stock (q05) and
+  high-stock (q95) predictions, as in Figure 3, so both ends are predictions a fit gave. Every figure that draws
+  such a bar takes its arms from one function, `viz.scenario_yerr`. The low stock is not always the lower
+  prediction, and both can lie on one side of the central one.
+- **The checks' key set.** The exit check and the comparison start from the inputs, not from the values they
+  find: every record of the input table, in each of the three scenarios, at each of the five ratios 0.5, 2/3, 1,
+  1.5 and 2 (1,515 predictions). Each table's headers must be those ratios in that order, with a row per record,
+  and a value must be missing exactly where its input is invalid (turnover or fm not positive and finite) and
+  finite everywhere else. The record of the fits must hold each of those keys once. `--ratios 1` checks a smoke
+  run at one ratio. `figS4.py` reads its tables by header and refuses one that fails the first two tests.
+- **The 06a rules list the script and every project module it runs**, directly or through another module
+  (`calibration`, `constants`, `continuum_models`, `exact_width`, `powerlaw_calibration`, `radiocarbon_utils`),
+  and take threads, so an edit to any of them reruns the step under `--rerun-triggers mtime`.
 - **Note 0008's counter is left as it is.** Its row 2 reads item 27's saved tables, which stay on oort
   untouched; it measures the simplex this note retires.
 
@@ -51,23 +71,26 @@ Rejected:
 - **Raising the simplex's evaluation cap.** It moves the stop, not the missing check: a fit that ends on the new
   cap is still used without a word, and the simplex still has no tolerance of its own on Fm.
 - **Reweighting the simplex's objective** (its squared Fm error is added to a squared turnover error in years,
-  so at turnovers of hundreds of years the simplex spends its evaluations on the turnover). It makes the 22
+  so at turnovers of hundreds of years the simplex spends its evaluations on the turnover). It makes such
   stops rarer but keeps a second fit beside the pipeline's, with its own tolerance and no label.
 
 ## Exit check
 
 `docs/decisions/0009-exit-check.py RESULTS` reads 06a's three power-law tables and the record of their fits.
-For every plotted prediction it finds its fit, checks that the prediction is that fit's new-carbon fraction,
+It first holds the tables and the record to the full key set
+(Decisions). Then for every plotted prediction it finds its fit, checks that the prediction is that fit's new-carbon fraction,
 and recomputes the fit's turnover and Fm (the pipeline's `calibration.exact_fm`) against the target taken from
 the input table. It fails when any fit misses its target by more than the pipeline's tolerance (1e-6, relative
 turnover and absolute Fm, as `fit_observation` labels a fit) without the label `approximate_fit`, when any fit
-is labelled `fit_failed`, or when a plotted prediction has no fit or is not its fit's.
+is labelled `fit_failed`, when a plotted prediction has no fit or is not its fit's, or when the tables or the
+record do not hold exactly the predictions the inputs ask for.
 
 **Before the fix, on item 27's saved tables** (copied from oort's `soil_diskin_rerun_101_20261216/repo/results`,
-md5 `71dca72b…`, `dff62d5a…`, `0cabfa53…`), at `f330c5c` with the check added, 2026-12-24:
+md5 `71dca72b…`, `dff62d5a…`, `0cabfa53…`), as the check stands since review round 1 (`j_vos2b3` at `dce6701`):
 
 ```
-$ python docs/decisions/0009-exit-check.py ITEM27_RESULTS --n-jobs 4
+$ python docs/decisions/0009-exit-check.py ITEM27_RESULTS --n-jobs 8
+expected predictions: 1515 (101 records, 3 scenarios, 5 ratios); 615 with a valid input
 plotted predictions: 615 ({'central': 505, 'q05': 55, 'q95': 55})
 FAIL: no record of the fits (powerlaw_turnover_sensitivity_fits.csv): none of the 615 plotted predictions can show that its fit met its target
 exit code: 1
@@ -77,10 +100,11 @@ The old script wrote no record of its fits. With note 0008's reproduction of the
 script's simplex and matched each saved prediction):
 
 ```
-$ python docs/decisions/0009-exit-check.py ITEM27_RESULTS --fits-from-0008 docs/decisions/0008-tables/sensitivity.csv --n-jobs 4
+$ python docs/decisions/0009-exit-check.py ITEM27_RESULTS --fits-from-0008 docs/decisions/0008-tables/sensitivity.csv --n-jobs 8
+expected predictions: 1515 (101 records, 3 scenarios, 5 ratios); 615 with a valid input
 plotted predictions: 615 ({'central': 505, 'q05': 55, 'q95': 55})
 fits in the record: 615, by label {'no label': 615}
-plotted predictions that are their fit's: 615 of 615 (largest difference 1.11e-16)
+plotted predictions that are their fit's: 615 of 615 (largest difference 0)
 fits behind plotted predictions, by label and whether they meet the target (relative turnover and absolute Fm error below 1e-06, Fm by calibration.exact_fm):
 calibration_status  meets
 no label            False    615
@@ -95,10 +119,29 @@ more than 1e-3, as note 0008 counted.
 
 **After the fix** it passes on the refitted tables (Results, below).
 
-Tests (`tests/test_turnover_sensitivity.py`), each red at `f330c5c` in a git worktree of that commit and green
+Tests. `tests/test_figS4_checks.py` puts one fault at a time into a sound results folder (a reversed q05 table, a
+dropped ratio, a dropped record with its fits, a calibrated prediction blanked as if its input were invalid) and
+asks both scripts to fail: at `fe371c5` the exit check passed all four and the comparison three (at a dropped ratio
+it stopped on a `KeyError`). `tests/test_scenario_bars.py` runs each figure script on small tables and reads the
+drawn ends of its bars. In `tests/test_turnover_sensitivity.py`, each red at `f330c5c` in a git worktree of that commit and green
 after: the refit's ratio-1 predictions equal 03a's fits on the same input; a fit the simplex stopped short of
 (N105's high-stock turnover at twice its value) is refitted to its target, and a fit the pipeline cannot meet
-(N078 at its turnover) is labelled approximate and kept; and a `fit_failed` stops each half of 06a.
+(N078 at its turnover) is labelled approximate and kept; and a `fit_failed` stops each half of 06a, also when only
+the last ratio's last fit fails, with no file added to the output folder.
+
+## The classes of review round 1
+
+| Fails whenever | Members, and what was done |
+|---|---|
+| a scenario's prediction does not lie on the side of the marker its arm is assigned to | `figS4.py`, `figS8.py`, and in `notebooks/experimental/` `fig3_weibull`, `fig3_sasu`, `fig3_rate_models`, `fig3_julia` and `fig4_stock_ratio`: all take `viz.scenario_yerr`. `fig3.plot_panel` had the right span and uses it too |
+| the keys or the column order that reach the plot differ from those the checks assume | the exit check, the comparison and `figS4.py` |
+| a step writes part of a result before it has judged every fit that result needs | the lognormal half of 06a; the power-law half already judged first |
+| a module that 06a runs, directly or through another module, changes alone | both 06a rules |
+| the text gives a kept approximate fit, a capped fit or a drawn cap the name of another thing | this note, 06a's docstring, the page, and note 0008's decision line |
+
+The committed pictures of `fig3_weibull` and `fig3_sasu` still show the old bars. Their input tables have since been
+overwritten (the old code on October's tables differs from them by 84,713 and 57,855 pixels), so redrawing them
+would move their points as well; that is left for a later decision.
 
 ## Runs
 
@@ -112,14 +155,25 @@ inputs copied from item 27's run folder as note 0005 did (that folder is only re
 | `j_ddxplt` | `caf333e` | same | `0009-refit-figS4.sh run`: both halves of 06a and `plot_figS4`, 12 cores | exit 0; power law 38 min on a loaded machine (load 20–56) |
 | `j_onpl42` | `caf333e` | same | `check` | failed: the exit check's merge renamed the record's own `fnew` column (fixed in `3f229d3`) |
 | `j_dhbdq7` | `3f229d3` | `item83_figS4_check_3f229d3` | exit check and comparison on `j_ddxplt`'s tables | exit 0, both PASS |
+| `j_heayvp` | `dce6701` | `item83_figS4_fixes_dce6701` | `0009-redraw-figures.sh setup`: item 27's inputs and `j_ddxplt`'s power-law tables | exit 0 |
+| `j_kryg1s` | `dce6701` | same | `run`: the lognormal half of 06a, then Figures S4, S8, S7, 3, 4b and 4b with vegetation age | exit 0 |
+| `j_vos2b3` | `dce6701` | same | `check`: exit check, comparison, and the exit check on item 27's tables, bare and with note 0008's fits | exit 0: PASS, PASS, and both of item 27's fail as they must |
 
-`figures/figS4.png` is `j_ddxplt`'s (md5 `a04f4f3b…`), brought back with `on oort get`.
+The figure of `j_ddxplt` (md5 `a04f4f3b…`, committed in `fe371c5`) still had the old error bars.
+`figures/figS4.png` is `j_kryg1s`'s (md5 `c9744ddf…`). The power-law half of 06a was not run again: only its docstring
+changed after `caf333e`, and nothing in `soil_diskin/` did.
+
+**What the error-bar definition changed.** In `fe371c5`'s figure 8 of the 110 bars (5 power-law, 3 lognormal) had an
+end where no prediction lies, by at most 0.012 (N105 at × 1.5). The markers cover nearly all of it: 27 pixels
+changed, in the power-law panels at × 1.5 and × 2. Figure S8 had one such bar (N105, below 1e-4) and came out with
+the committed file's md5, as did Figures 3, 4b, 4b with vegetation age and S7, whose bars already had this span.
 
 ## Results
 
-**The exit check passes on the refitted tables** (`j_dhbdq7`):
+**The exit check passes on the refitted tables** (`j_vos2b3` at `dce6701`):
 
 ```
+expected predictions: 1515 (101 records, 3 scenarios, 5 ratios); 615 with a valid input
 plotted predictions: 615 ({'central': 505, 'q05': 55, 'q95': 55})
 fits in the record: 1515, by label {'invalid_input': 900, 'calibrated': 613, 'approximate_fit': 2}
 plotted predictions that are their fit's: 615 of 615 (largest difference 0)
@@ -137,29 +191,53 @@ The 900 `invalid_input` rows are the q05 and q95 scenarios of the 90 records wit
 plot nothing. The two approximate fits are the ones note 0008 named, and are kept in the figure.
 
 **What moved** (`docs/decisions/0009-compare.py`, item 27's tables against the refit's). Every one of the 615
-plotted power-law predictions moved; 235 by more than 1e-4, 17 by more than 0.01, the largest 0.27. The refit
+power-law scenario predictions moved; 235 by more than 1e-4, 17 by more than 0.01 (4 central, 13 high-stock), the
+largest 0.27. The refit
 equals note 0008's pipeline-fit column (`exact_fnew`) at all 615 to 0, and the 17 moves over 0.01 are exactly
-the points note 0008 predicted:
+the ones note 0008 predicted:
 
-| Record | Scenario | Turnover | Point in Figure S4 | Before | After |
+| Record | Scenario | Turnover | Old | New | Move |
 |---|---|---|---|---|---|
-| N105 | q95 | × 2 | error-bar end | 0.4722 | 0.7452 |
-| N106 | q95 | × 2 | error-bar end | 0.4351 | 0.6830 |
-| N105 | q95 | × 1.5 | error-bar end | 0.5111 | 0.7330 |
-| N106 | q95 | × 1.5 | error-bar end | 0.4863 | 0.6798 |
-| N105 | q95 | × 1 | error-bar end | 0.5946 | 0.7220 |
-| N106 | q95 | × 1 | error-bar end | 0.5547 | 0.6770 |
-| N105 | central | × 2 | marker (diamond) | 0.6032 | 0.7212 |
-| N105 | central | × 1.5 | marker (diamond) | 0.6412 | 0.7174 |
-| N112 | q95 | × 2 | error-bar end | 0.7749 | 0.8362 |
-| N105 | q95 | × 0.67 | error-bar end | 0.6609 | 0.7168 |
-| N106 | q95 | × 0.67 | error-bar end | 0.6217 | 0.6766 |
-| N106 | central | × 2 | marker (diamond) | 0.6301 | 0.6768 |
-| N109 | q95 | × 2 | error-bar end | 0.6698 | 0.7103 |
-| N112 | q95 | × 1.5 | error-bar end | 0.8075 | 0.8270 |
-| N105 | q95 | × 0.5 | error-bar end | 0.6967 | 0.7157 |
-| N105 | central | × 1 | marker (diamond) | 0.7001 | 0.7157 |
-| N106 | q95 | × 0.5 | error-bar end | 0.6651 | 0.6778 |
+| N105 | q95 | × 2 | 0.4722 | 0.7452 | +0.2729 |
+| N106 | q95 | × 2 | 0.4351 | 0.6830 | +0.2479 |
+| N105 | q95 | × 1.5 | 0.5111 | 0.7330 | +0.2219 |
+| N106 | q95 | × 1.5 | 0.4863 | 0.6798 | +0.1935 |
+| N105 | q95 | × 1 | 0.5946 | 0.7220 | +0.1274 |
+| N106 | q95 | × 1 | 0.5547 | 0.6770 | +0.1222 |
+| N105 | central | × 2 | 0.6032 | 0.7212 | +0.1180 |
+| N105 | central | × 1.5 | 0.6412 | 0.7174 | +0.0762 |
+| N112 | q95 | × 2 | 0.7749 | 0.8362 | +0.0613 |
+| N105 | q95 | × 0.67 | 0.6609 | 0.7168 | +0.0559 |
+| N106 | q95 | × 0.67 | 0.6217 | 0.6766 | +0.0550 |
+| N106 | central | × 2 | 0.6301 | 0.6768 | +0.0468 |
+| N109 | q95 | × 2 | 0.6698 | 0.7103 | +0.0405 |
+| N112 | q95 | × 1.5 | 0.8075 | 0.8270 | +0.0195 |
+| N105 | q95 | × 0.5 | 0.6967 | 0.7157 | +0.0190 |
+| N105 | central | × 1 | 0.7001 | 0.7157 | +0.0156 |
+| N106 | q95 | × 0.5 | 0.6651 | 0.6778 | +0.0127 |
+
+**What moved in the drawing** is counted apart, since a prediction and an error-bar cap are not the same thing: a
+bar spans the lowest to the highest of a record's three predictions, so a cap can be any of them. Of the 110 caps
+on the row's 55 bars, 15 moved by more than 0.01 between item 27's tables and the refit's, both under the
+definition below, the largest by 0.25:
+
+| Record | Turnover | Cap | Old | New | Move |
+|---|---|---|---|---|---|
+| N105 | × 2 | lower | 0.4722 | 0.7212 | +0.2490 |
+| N106 | × 2 | lower | 0.4351 | 0.6768 | +0.2417 |
+| N105 | × 1.5 | lower | 0.5111 | 0.7174 | +0.2063 |
+| N106 | × 1.5 | lower | 0.4863 | 0.6782 | +0.1920 |
+| N106 | × 1 | lower | 0.5547 | 0.6770 | +0.1222 |
+| N105 | × 1 | lower | 0.5946 | 0.7157 | +0.1211 |
+| N105 | × 0.67 | lower | 0.6609 | 0.7168 | +0.0559 |
+| N106 | × 0.67 | lower | 0.6217 | 0.6766 | +0.0550 |
+| N109 | × 2 | lower | 0.6698 | 0.7103 | +0.0405 |
+| N112 | × 2 | lower | 0.7749 | 0.8004 | +0.0255 |
+| N112 | × 2 | upper | 0.8142 | 0.8362 | +0.0221 |
+| N105 | × 2 | upper | 0.7261 | 0.7452 | +0.0191 |
+| N105 | × 0.5 | lower | 0.6967 | 0.7157 | +0.0190 |
+| N112 | × 1.5 | upper | 0.8098 | 0.8270 | +0.0172 |
+| N106 | × 0.5 | lower | 0.6651 | 0.6778 | +0.0127 |
 
 Figure S4's power-law panels:
 
@@ -175,8 +253,8 @@ At × 1 the KGE is 0.5918033458832244, the pipeline's own power-law KGE, and eve
 new-carbon fraction of item 27's 03a fits to 0 (central, q05 and q95). As printed in the figure (two decimals)
 the KGE changes at × 1.5 (0.68 to 0.69) and × 2 (0.73 to 0.75); the printed RMSE does not change.
 
-**Nothing else moved.** The lognormal tables (`06a_lognormal_fnew{,_q05,_q95}.csv`) are identical to item
-27's, every fit calibrated; in the figure, 14,549 pixels changed, all in rows 143 to 640 of 1,812 (the
+**Nothing else moved in the refit.** The lognormal tables (`06a_lognormal_fnew{,_q05,_q95}.csv`) are identical to item
+27's, every fit calibrated; in the figure of `fe371c5`, 14,549 pixels changed, all in rows 143 to 640 of 1,812 (the
 power-law row), none in the lognormal row. No other rule ran.
 
 **The rule's trigger.** Under item 27's command (`--rerun-triggers mtime`) in the fresh run folder, the dry run
