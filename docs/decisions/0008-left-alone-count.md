@@ -126,7 +126,7 @@ At the five fits with extra crossings, all central, `exact_fm` steps across the 
 | × 1.5 | 0.6774 | 0.6856 | 0.1117 | 0.1096 | 0.076 |
 | × 2 | 0.7335 | 0.7507 | 0.1118 | 0.1077 | 0.118 |
 
-At × 1 the pipeline's fit gives KGE 0.5918033458832244, the pipeline's own power-law KGE to every digit, which checks this side. This is a supplement figure that would change. It is not fixed here; fitting Figure S4 exactly is a new item.
+At × 1 the pipeline's fit gives KGE 0.5918033458832244, the pipeline's own power-law KGE to every digit, which checks this side. This is a supplement figure that would change. It is not fixed here; it is refitted on a separate track (see Decisions).
 
 ## The pipeline's Fm misses the model's Fm (outside this item)
 
@@ -140,4 +140,12 @@ The count found a larger effect than the jump. `calibration.exact_fm` integrates
 
 An independent check at record N053's log-uniform fit (checked on the Mac): `exact_fm` − target = −1.2e-14, while a rate-space quadrature gives −9.8431e-5, an age quadrature split at every atmospheric step −9.8531e-5, and the fixed nodes −9.8431e-5. Its power-law fit: `exact_fm` 1.1e-16 off, the power law's exact sum −1.414e-5.
 
-**What it moves is small.** Moving each fit to its true exact width moves a plotted new-carbon fraction by at most 1.1e-4, and each model's central KGE in its fourth decimal at most. The class is every fit calibrated through `calibration.exact_fm` or an adaptive age quadrature of the same kind: the 101-site power law, Weibull and log-uniform, the general and soft-cutoff power laws, and the quadratures of the experimental `03e`, `03f` and `03g` scripts. This note reports it and changes nothing; whether to fix it is a new item.
+**What it moves is small.** Moving each fit to its true exact width moves a plotted new-carbon fraction by at most 1.1e-4, and each model's central KGE in its fourth decimal at most. The class is every fit calibrated through `calibration.exact_fm` or an adaptive age quadrature of the same kind: the 101-site power law, Weibull and log-uniform, the general and soft-cutoff power laws, and the quadratures of the experimental `03e`, `03f` and `03g` scripts. This note reports it and changes nothing; it stays (see Decisions).
+
+## Decisions
+
+Yinon read the count and chose, on 24 Dec 2026:
+
+- **The nine fits stay as they are.** None has an input with two exact widths, so none took a narrower width, and there is nothing for the broadest-width rule to fix.
+- **The pipeline's Fm error stays** ("Leave it", 24 Dec). `calibration.exact_fm` misses the model's true Fm by a median of 1.0e-5 to 1.6e-5 per model and at most 9.8e-5 (the log-uniform fits). Moving every power-law, Weibull and log-uniform fit to its true exact width would move a plotted new-carbon fraction by at most 1.1e-4 and each model's central KGE by at most 1.1e-4, and flips none of the 3,075 general and soft-cutoff power-law labels. The second width it gives the log-uniform N095 moves its new carbon by 5.9e-5.
+- **Figure S4's fits are refitted on a separate track**, with its own decision note (0009, to come): the 22 sensitivity fits whose simplex stopped on its evaluation cap, and the figure they change. Nothing in this note's branch changes Figure S4.
