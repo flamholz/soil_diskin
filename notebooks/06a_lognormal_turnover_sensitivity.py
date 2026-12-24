@@ -20,7 +20,9 @@ For each ratio:
      the site's labeling duration to get F_new.
 
 The SoilGrids-backfilled sites are also fit with their scaled q05/q95 turnover
-estimates, which gives their error bars in figS4. Sites whose fit fails get NaN.
+estimates, which gives their error bars in figS4. Sites without such an estimate
+get NaN there. An approximate fit is kept, as in the pipeline's figures; the
+script stops on any 'fit_failed' (decision note 0009).
 
 Outputs (in --output-dir):
   lognormal_age_predictions.csv   (unused)
@@ -102,6 +104,9 @@ def main(turnover_path=TURNOVER_PATH, sites_path=SITES_PATH, atm_path=ATM_PATH,
         fits = calibrate(lognormal_spec(), scaled, atm=atm, n_jobs=n_jobs)
         for suffix in SCENARIOS:
             print(f'  {suffix or "central"}: {fits["calibration_status"+suffix].value_counts().to_dict()}')
+            failed = fits.index[fits['calibration_status'+suffix] == 'fit_failed'].tolist()
+            if failed:
+                raise RuntimeError(f'ratio {label}, {suffix or "central"}: fit_failed at rows {failed}')
 
         ages[label] = fits['model_A']
         cdfs = Parallel(n_jobs=n_jobs)(delayed(stock_younger_than_grid)(mu, sigma)

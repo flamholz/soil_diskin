@@ -909,14 +909,21 @@ rule RC_model_predictions:
 # Step 06a: Turnover Sensitivity analysis
 rule turnover_sensitivity_analysis_powerlaw_gamma:
     input:
-        "results/processed_balesdent_2018.csv",
-        "results/all_sites_14C_turnover.csv",
+        sites="results/processed_balesdent_2018.csv",
+        turnover="results/all_sites_14C_turnover.csv",
+        atm='data/14C_atm_annot.csv',
+        code=["notebooks/06a_turnover_sensitivity.py", "soil_diskin/calibration.py"],
+    threads: workflow.cores
     output:
         "results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results.csv",
         "results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q05.csv",
         "results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_q95.csv",
-    script:
-        "notebooks/06a_turnover_sensitivity.py"
+        "results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_fits.csv",
+    shell:
+        """
+        python notebooks/06a_turnover_sensitivity.py --input {input.turnover:q} \
+            --sites {input.sites:q} --output-dir results/06_sensitivity_analysis --n-jobs {threads}
+        """
 
 rule turnover_sensitivity_analysis_lognormal:
     input:

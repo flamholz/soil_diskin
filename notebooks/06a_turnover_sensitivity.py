@@ -1,151 +1,107 @@
-# %%
-import os
-if os.getcwd().endswith('notebooks'):
-    os.chdir('..')
+"""Turnover time sensitivity analysis for the power-law model (the top row of Figure S4).
 
-# %%
-# Load libraries
-import pandas as pd
+Scales the turnover time of every site by a set of ratios and fits the power-law model (PowerLawDisKin,
+alpha = 1) to each scaled turnover and the site's measured fm with the shared calibration
+(calibration.power_law_spec), as script 03a does, then predicts F_new at the site's labeling duration. At
+ratio 1 the fits are those of 03a. The SoilGrids-backfilled sites are also fit with their scaled q05/q95
+turnover estimates, which give their error bars in figS4.
+
+Until decision note 0009 this script fit each input with an unbounded Nelder-Mead simplex and used its result
+without reading whether it converged; 22 of 615 fits stopped on the simplex's evaluation cap, up to 0.24 off
+their fm (note 0008). calibrate() labels each fit 'calibrated' when it meets the turnover and fm to the
+pipeline's tolerance and 'approximate_fit' when it does not; both are kept, as in the pipeline's own figures,
+and the labels are written out. The script stops, before writing anything, on any 'fit_failed'.
+
+Outputs (in --output-dir):
+  powerlaw_turnover_sensitivity_results.csv      F_new with the central turnover, a column per ratio (figS4)
+  powerlaw_turnover_sensitivity_results_q05.csv  with the q05 turnover; NaN rows for sites without one (figS4)
+  powerlaw_turnover_sensitivity_results_q95.csv  with the q95 turnover; likewise (figS4)
+  powerlaw_turnover_sensitivity_fits.csv         every fit: site, scenario, ratio, target, parameters, errors,
+                                                 calibration_status and F_new (docs/decisions/0009-exit-check.py)
+
+Run from the project root directory:
+    python notebooks/06a_turnover_sensitivity.py [--n-jobs -1]
+"""
+import argparse
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
+
+from soil_diskin.calibration import FIT_COLUMNS, calibrate, power_law_spec
 from soil_diskin.continuum_models import PowerLawDisKin
-from scipy.integrate import quad
-from scipy.optimize import minimize
-from joblib import Parallel, delayed, parallel_backend
 
-#TODO: refactor the objective function and prediction code with the code in step 03 for both the Powerlaw and Gamma models so that we don't have code duplication
+TURNOVER_PATH = 'results/all_sites_14C_turnover.csv'
+SITES_PATH = 'results/processed_balesdent_2018.csv'
+OUTPUT_DIR = 'results/06_sensitivity_analysis'
 
-# %%
-
-# Define the objective function for optimization
-# optimize the two parameters of the model to match the turnover and 14C data
-def objective_function(params, model, merged_site_data, weights):
-    """
-    Objective function to minimize the difference between the model predictions and the observed data.
-    
-    Parameters
-    ----------
-    params : list
-        List of parameters [a, b] for the PowerLawDisKin model.
-    merged_site_data : pd.DataFrame
-        DataFrame containing the observed data for each site, including 'fm_obs' (14C ratio) and 'turnover'.
-    
-    Returns
-    -------
-    float
-        The sum of squared differences between the predicted and observed data.
-    """
-
-    # Create an instance of the PowerLawDisKin model with the given parameters
-    model = model(*params)
-    
-    # Calculate the predicted 14C ratio and turnover
-    predicted_14C_ratio = quad(model.radiocarbon_age_integrand,
-                               0, np.inf, limit=1500, epsabs=1e-3)[0]
-
-    # Calculate the difference between the predicted and observed data
-    diff_14C = np.nansum((predicted_14C_ratio - merged_site_data['fm_obs'])**2)
-    diff_turnover = np.nansum((model.T - merged_site_data['turnover'])**2)
-    
-    # Return the sum of squared differences
-    return weights[0] * diff_14C + weights[1] * diff_turnover
-
-# %%
-def generate_predictions(model, initial_guess, data):
-    """
-    Generate predictions for each site using the specified model and initial guess for parameters.
-
-    Parameters
-    ----------
-    model : class
-        The model class to use (e.g., PowerLawDisKin).
-    initial_guess : list
-        Initial guess for the model parameters.
-    data : pd.DataFrame
-        DataFrame containing the site data for which predictions are to be made.
-
-    Returns
-    -------
-    list
-        List of predictions for each site.
-    """
-    # optimize the parameters using a simple optimization method
-        
-        # Minimize the objective function for each site
-    def generate_prediction(model, initial_guess, row):
-        # First optimize the parameters for the given site
-        
-        # if isinstance(model, PowerLawDisKin):
-        if model == PowerLawDisKin:
-            res = minimize(objective_function, initial_guess, args=(model, row, [1, 1]), method='Nelder-Mead')
-            if not model(*res.x).params_valid():
-                # For short turnover times the unbounded simplex can end up at a
-                # negative t_min, which makes the prediction NaN. Refit with the
-                # parameters bounded to positive values.
-                res = minimize(objective_function, initial_guess, args=(model, row, [1, 1]),
-                               method='Nelder-Mead', bounds=[(0, None), (0, None)])
-        else:
-            print(model)
-            raise ValueError("Model type not recognized for optimization.")
-        # Generate the prediction using the optimized parameters
-        prediction = model(*res.x).cdfA(row['Duration_labeling'])
-        return prediction
-
-    # Use parallel processing to generate predictions for all sites
-    with parallel_backend('loky', n_jobs=-1):
-        predictions = Parallel(verbose=1)(
-                delayed(generate_prediction)(model, initial_guess, row) for i, row in data.iterrows()
-                    )
-
-    return predictions
+# Ratios by which the turnover time of each site is scaled.
+RATIOS = [0.5, 1/1.5, 1.0, 1.5, 2.0]
+# (scenario, its turnover column, calibrate's suffix, the F_new table)
+SCENARIOS = [('central', 'turnover', '', 'powerlaw_turnover_sensitivity_results.csv'),
+             ('q05', 'turnover_q05', '_05', 'powerlaw_turnover_sensitivity_results_q05.csv'),
+             ('q95', 'turnover_q95', '_95', 'powerlaw_turnover_sensitivity_results_q95.csv')]
+FITS_NAME = 'powerlaw_turnover_sensitivity_fits.csv'
 
 
-# %%
-# Load site data
-site_data = pd.read_csv('results/processed_balesdent_2018.csv')
-turnover_14C = pd.read_csv('results/all_sites_14C_turnover.csv')
-merged_df = turnover_14C.join(site_data['Duration_labeling'])
-
-# Define different turnover time scaling ratios to test sensitivity
-ratios = [0.5, 1/1.5, 1, 1.5, 2]
-
-# %%
-# Generate predictions for each scaling for the Powerlaw model
-pl_sensitivity_results = []
-initial_guess = [0.5, 10000]
-for ratio in ratios:
-    df = merged_df.copy()
-    df['turnover'] = df['turnover'] * ratio
-    pl_sensitivity_results.append(generate_predictions(PowerLawDisKin, initial_guess, df))
-
-# %%
-# Collect the results into DataFrames
-pl_df = pd.concat([pd.DataFrame(x) for x in pl_sensitivity_results], axis=1, keys=ratios)
-
-pl_df.columns = pl_df.columns.droplevel(1)
+def predict_fnew(t_min, t_max, duration):
+    """F_new at the labeling duration from a fitted model (NaN without one)."""
+    return PowerLawDisKin(t_min, t_max).cdfA(duration) if np.isfinite([t_min, t_max]).all() else np.nan
 
 
-# %%
-# Save the results to CSV files
-pl_df.to_csv('results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results.csv', index=False)
+def main(turnover_path=TURNOVER_PATH, sites_path=SITES_PATH, output_dir=OUTPUT_DIR, ratios=RATIOS, n_jobs=-1):
+    sites = pd.read_csv(sites_path)
+    turnover_14C = pd.read_csv(turnover_path)
 
-# %%
-# Repeat the scan for the SoilGrids-backfilled sites using their q05/q95 turnover
-# estimates, so that the sensitivity figure can show the C stock uncertainty of
-# those sites as error bars. Rows of sites without a backfilled estimate are NaN.
-backfilled_df = merged_df[merged_df['turnover_q05'].notna()]
+    # Every site at every ratio is one row of a single calibration, so the sites of all ratios share the
+    # workers. Sites without a q05/q95 turnover get 'invalid_input' and NaN there.
+    scaled = pd.concat([turnover_14C[['fm_obs']].assign(
+                            **{column: turnover_14C[column]*ratio for _, column, _, _ in SCENARIOS},
+                            row=turnover_14C.index, ratio=ratio)
+                        for ratio in ratios], ignore_index=True)
+    print(f'Calibrating {len(turnover_14C)} sites at {len(ratios)} ratios...')
+    fits = calibrate(power_law_spec(), scaled, n_jobs=n_jobs)
 
-for quantile in ['q05', 'q95']:
-    quantile_results = []
-    for ratio in ratios:
-        df = backfilled_df.copy()
-        df['turnover'] = df[f'turnover_{quantile}'] * ratio
-        quantile_results.append(generate_predictions(PowerLawDisKin, initial_guess, df))
+    records = []
+    for scenario, column, suffix, _ in SCENARIOS:
+        fit = fits[['t_min'+suffix, 't_max'+suffix] + [name+suffix for name in FIT_COLUMNS]]
+        fit.columns = ['t_min', 't_max'] + FIT_COLUMNS
+        duration = sites['Duration_labeling'].to_numpy()[scaled.row]
+        records.append(pd.concat([
+            pd.DataFrame({'row': scaled.row, 'site_id': sites['site_id'].to_numpy()[scaled.row],
+                          'scenario': scenario, 'ratio': scaled.ratio, 'turnover': scaled[column],
+                          'fm_obs': scaled.fm_obs, 'duration': duration}),
+            fit,
+            pd.DataFrame({'fnew': [predict_fnew(a, b, d) for a, b, d in zip(fit.t_min, fit.t_max, duration)]})],
+            axis=1))
+    record = pd.concat(records, ignore_index=True)
+    print(record.groupby(['scenario', 'ratio']).calibration_status.value_counts().unstack(fill_value=0).to_string())
 
-    quantile_df = pd.DataFrame(np.array(quantile_results).T,
-                               index=backfilled_df.index, columns=ratios)
-    quantile_df = quantile_df.reindex(merged_df.index)
-    fname = f'results/06_sensitivity_analysis/powerlaw_turnover_sensitivity_results_{quantile}.csv'
-    quantile_df.to_csv(fname, index=False)
+    failed = record[record.calibration_status == 'fit_failed']
+    if len(failed):
+        raise RuntimeError(f'{len(failed)} fits are fit_failed; nothing written:\n'
+                           + failed[['site_id', 'scenario', 'ratio', 'turnover', 'fm_obs']].to_string(index=False))
+    approximate = record[record.calibration_status == 'approximate_fit']
+    if len(approximate):
+        print('approximate fits, kept:')
+        print(approximate[['site_id', 'scenario', 'ratio', 'relative_turnover_error', 'relative_fm_error']]
+              .to_string(index=False))
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for scenario, _, _, name in SCENARIOS:
+        fnew = record[record.scenario == scenario].pivot(index='row', columns='ratio', values='fnew')
+        fnew.reindex(index=turnover_14C.index, columns=ratios).to_csv(output_dir/name, index=False)
+    record.to_csv(output_dir/FITS_NAME, index=False)
+    print(f'wrote results to {output_dir}')
 
 
-
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--input', default=TURNOVER_PATH, help='Turnover and fm table from script 02.')
+    parser.add_argument('--sites', default=SITES_PATH, help='Processed sites, for the site ids and labeling durations.')
+    parser.add_argument('--output-dir', default=OUTPUT_DIR, help='Directory for the outputs.')
+    parser.add_argument('--ratios', type=float, nargs='+', default=RATIOS, help='Turnover ratios (default: all five).')
+    parser.add_argument('--n-jobs', type=int, default=-1, help='Parallel jobs over sites (-1 uses all cores).')
+    args = parser.parse_args()
+    main(args.input, args.sites, args.output_dir, args.ratios, args.n_jobs)
